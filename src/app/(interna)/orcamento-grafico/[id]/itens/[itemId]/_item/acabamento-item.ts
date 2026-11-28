@@ -140,6 +140,64 @@ export interface EscolhaAtual {
   pendente: boolean
 }
 
+// ============================================================================
+// Materiais guardados na própria linha (plano: sem seleção de material gravada)
+// ============================================================================
+
+/** Material escolhido guardado na linha da atividade (`acabamentosRicos[i].materiais`). */
+export interface MaterialDaLinha {
+  materialId: string
+  nome?: string | null
+  tipoParam?: number
+  param1?: number | null
+  param2?: number | null
+}
+
+type LinhaComMateriais = AcabamentoRicoSelecionado & { materiais?: MaterialDaLinha[] }
+
+/** Materiais escolhidos na linha da atividade, no formato da tela (todos já "gravados" no plano). */
+export function materiaisDaLinha(selecionados: Selecionados, ac: Pick<AtividadeCadastro, 'id' | 'nome'>): EscolhaAtual[] {
+  const linha = (selecionados ?? []).find((s) => casa(s, ac)) as LinhaComMateriais | undefined
+  return (linha?.materiais ?? []).map((m) => ({
+    materialId: m.materialId,
+    restricaoId: linha?.restricaoAcabamentoId ?? null,
+    tipoParam: m.tipoParam ?? 0,
+    param1: m.param1 ?? null,
+    param2: m.param2 ?? null,
+    gramaturaKgM2: null,
+    pecasPorCaixa: null,
+    pendente: false,
+  }))
+}
+
+/**
+ * Marca/atualiza (com `escolha`) ou desmarca (com `null`) um material na linha da atividade. Vários
+ * materiais convivem (ex.: Cola Branca e Cola Quente). O 1º material também vai para `materialNome`/
+ * `medidaMm` (campos informativos já existentes). Atividade desmarcada não muda nada.
+ */
+export function definirMaterialNaLinha(
+  selecionados: Selecionados,
+  ac: Pick<AtividadeCadastro, 'id' | 'nome'>,
+  materialId: string,
+  escolha: { tipoParam?: number; param1?: number | null; param2?: number | null; nome?: string | null } | null,
+): AcabamentoRicoSelecionado[] {
+  return (selecionados ?? []).map((s) => {
+    if (!casa(s, ac)) return s
+    const linha = s as LinhaComMateriais
+    const outros = (linha.materiais ?? []).filter((m) => m.materialId !== materialId)
+    const materiais: MaterialDaLinha[] = escolha
+      ? [...outros, { materialId, nome: escolha.nome ?? null, tipoParam: escolha.tipoParam ?? 0, param1: escolha.param1 ?? null, param2: escolha.param2 ?? null }]
+      : outros
+    const primeiro = materiais[0]
+    return {
+      ...linha,
+      materiais,
+      materialNome: primeiro?.nome ?? null,
+      medidaMm: primeiro?.param1 ?? null,
+    } as AcabamentoRicoSelecionado
+  })
+}
+
 /**
  * TODAS as seleções de material da atividade (a atividade pode ter vários materiais, ex.: Cola Branca e
  * Cola Quente): as gravadas e as pendentes ainda não gravadas (sem remoção), uma por material.

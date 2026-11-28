@@ -66,7 +66,7 @@ export interface RestricoesEMateriaisProps {
    * Grava a escolha do material (ou remove, com `null`) e devolve `false` se a gravação falhar.
    * `materialId` = material clicado (no modo vários, `null` remove só ele).
    */
-  onMaterialChange?: (escolha: EscolhaMaterial | null, materialId: string) => Promise<boolean> | boolean
+  onMaterialChange?: (escolha: EscolhaMaterial | null, materialId: string, nome?: string) => Promise<boolean> | boolean
   /** Gravação em andamento. */
   ocupado?: boolean
   /** Último erro de gravação da seleção (inclui os materiais permitidos do 422). */
@@ -131,7 +131,8 @@ export default function RestricoesEMateriais({
 
   /** Envia a escolha do material; se a gravação falhar, restaura os campos para a seleção anterior. */
   async function enviar(escolha: EscolhaMaterial | null, materialId: string) {
-    const ok = await onMaterialChange?.(escolha, materialId)
+    const nome = materiais.find((m) => m.id === materialId)?.nome
+    const ok = await onMaterialChange?.(escolha, materialId, nome)
     if (ok === false) {
       setRascunhos(rascunhosDaLista())
       setErrosParametros({})
