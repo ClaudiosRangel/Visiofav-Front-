@@ -205,11 +205,11 @@ export const selecaoMaterialApi = {
       .then((r) => r.data.dados),
   salvar: (dados: SalvarSelecaoMaterialInput, signal?: AbortSignal) =>
     api.put<SalvarSelecaoMaterialResposta>(`${BASE}/selecao-material`, dados, { signal }).then((r) => r.data),
-  /** Remove a seleção do par (item, plano, atividade). Idempotente. */
-  remover: (itemId: string, acabamentoId: string, planoId?: string | null, signal?: AbortSignal) =>
+  /** Remove a seleção do par (item, plano, atividade); com `materialId`, só a daquele material. Idempotente. */
+  remover: (itemId: string, acabamentoId: string, planoId?: string | null, signal?: AbortSignal, materialId?: string | null) =>
     api
       .delete<RemoverSelecaoMaterialResposta>(`${BASE}/selecao-material`, {
-        params: { itemId, acabamentoId, ...(planoId ? { planoId } : {}) },
+        params: { itemId, acabamentoId, ...(planoId ? { planoId } : {}), ...(materialId ? { materialId } : {}) },
         signal,
       })
       .then((r) => r.data),

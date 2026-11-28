@@ -158,7 +158,16 @@ describe('RestricoesEMateriais (R11)', () => {
       const onMaterialChange = vi.fn().mockResolvedValue(true)
       render(<Pagina onMaterialChange={onMaterialChange} escolhaAtual={escolhaCola(5)} />)
       fireEvent.click(await screen.findByLabelText('Cola Branca'))
-      await waitFor(() => expect(onMaterialChange).toHaveBeenCalledWith(null))
+      await waitFor(() => expect(onMaterialChange).toHaveBeenCalledWith(null, 'm1'))
+    })
+    it('vários materiais ao mesmo tempo: os dois marcados, marcar/desmarcar mexe só no clicado', async () => {
+      const onMaterialChange = vi.fn().mockResolvedValue(true)
+      const fita = { ...escolhaCola(null), materialId: 'm2', tipoParam: 2 }
+      render(<Pagina onMaterialChange={onMaterialChange} escolhas={[escolhaCola(5), fita]} />)
+      expect(await screen.findByLabelText('Cola Branca')).toBeChecked()
+      expect(screen.getByLabelText('Fita Dupla Face')).toBeChecked()
+      fireEvent.click(screen.getByLabelText('Fita Dupla Face'))
+      await waitFor(() => expect(onMaterialChange).toHaveBeenCalledWith(null, 'm2'))
     })
 
     it.each(['', '0', '-2', '100000', 'abc', '1,234'])('valor inválido "%s" não grava e mostra o intervalo', async (texto) => {

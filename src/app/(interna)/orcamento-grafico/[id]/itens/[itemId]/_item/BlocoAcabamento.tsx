@@ -31,7 +31,7 @@ import {
   estaMarcada,
   filtrarAtividades,
   restricaoDaAtividade,
-  selecaoDaAtividade,
+  selecoesDaAtividade,
   type AtividadeCadastro,
   type RestricaoEscolhida,
 } from './acabamento-item'
@@ -82,7 +82,10 @@ export default function BlocoAcabamento({
   valueRef.current = value
 
   const marcadas = value.acabamentosRicos ?? []
-  const visiveis = filtrarAtividades(atividades, busca)
+  // Atividades sempre em ordem alfabética (como no sistema de referência).
+  const visiveis = [...filtrarAtividades(atividades, busca)].sort((a, b) =>
+    a.nome.localeCompare(b.nome, 'pt-BR', { sensitivity: 'base' }),
+  )
   const emFoco = atividades.find((a) => a.id === foco) ?? null
   const chaveFoco = emFoco ? chaveSelecao(emFoco.id) : null
   const preMarcadaNoCatalogo = (id: string) => catalogoDoPlano?.atividades.find((a) => a.id === id)?.preMarcada === true
@@ -105,18 +108,24 @@ export default function BlocoAcabamento({
   async function mudarRestricao(ac: AtividadeCadastro, restricao: RestricaoEscolhida | null): Promise<boolean> {
     const anterior = restricaoDaAtividade(valueRef.current.acabamentosRicos, ac)
     onChange({ acabamentosRicos: definirRestricao(valueRef.current.acabamentosRicos, ac, restricao) })
-    const atual = selecaoDaAtividade(selecao?.selecoes, selecao?.pendentes, ac.id)
-    if (!selecao || !atual) return true // sem material escolhido, a restrição fica só no item
-    const ok = await selecao.escolher({
-      acabamentoId: ac.id,
-      materialId: atual.materialId,
-      tipoParam: atual.tipoParam,
-      param1: atual.param1,
-      param2: atual.param2,
-      gramaturaKgM2: atual.gramaturaKgM2,
-      pecasPorCaixa: atual.pecasPorCaixa,
-      restricaoId: restricao?.id ?? null,
-    })
+    const atuais = selecoesDaAtividade(selecao?.selecoes, selecao?.pendentes, ac.id)
+    if (!selecao || atuais.length === 0) return true // sem material escolhido, a restrição fica só no item
+    let ok = true
+    // A restrição vale para todos os materiais escolhidos da atividade.
+    for (const atual of atuais) {
+      const gravou = await selecao.escolher({
+        acabamentoId: ac.id,
+        materialId: atual.materialId,
+        tipoParam: atual.tipoParam,
+        param1: atual.param1,
+        param2: atual.param2,
+        gramaturaKgM2: atual.gramaturaKgM2,
+        pecasPorCaixa: atual.pecasPorCaixa,
+        restricaoId: restricao?.id ?? null,
+        adicionar: true,
+      })
+      ok = ok && gravou
+    }
     if (!ok) {
       // Gravação falhou: a restrição volta ao que era antes da tentativa.
       onChange({ acabamentosRicos: definirRestricao(valueRef.current.acabamentosRicos, ac, anterior) })
@@ -125,13 +134,14 @@ export default function BlocoAcabamento({
     return true
   }
 
-  async function mudarMaterial(ac: AtividadeCadastro, escolha: EscolhaMaterial | null): Promise<boolean> {
+  /** Vários materiais por atividade (ex.: Cola Branca e Cola Quente): mexe só no material clicado. */
+  async function mudarMaterial(ac: AtividadeCadastro, escolha: EscolhaMaterial | null, materialId: string): Promise<boolean> {
     if (!selecao) return false
     if (escolha === null) {
-      await selecao.limpar(ac.id)
+      await selecao.limpar(ac.id, null, materialId)
       return true
     }
-    return selecao.escolher({ ...escolha, acabamentoId: ac.id })
+    return selecao.escolher({ ...escolha, acabamentoId: ac.id, adicionar: true })
   }
 
   const painelFoco = (
@@ -143,10 +153,10 @@ export default function BlocoAcabamento({
       restricoesRecolhidas={layout.restricoes === 'RECOLHIDA'}
       restricaoId={emFoco ? (restricaoDaAtividade(marcadas, emFoco)?.id ?? null) : null}
       onRestricaoChange={emFoco ? (r) => mudarRestricao(emFoco, r) : undefined}
-      escolhaAtual={emFoco ? selecaoDaAtividade(selecao?.selecoes, selecao?.pendentes, emFoco.id) : null}
+      escolhas={emFoco ? selecoesDaAtividade(selecao?.selecoes, selecao?.pendentes, emFoco.id) : []}
       ocupado={chaveFoco ? selecao?.ocupados[chaveFoco] === true : false}
       erroSelecao={chaveFoco ? (selecao?.erros[chaveFoco] ?? null) : null}
-      onMaterialChange={emFoco && selecao ? (escolha) => mudarMaterial(emFoco, escolha) : undefined}
+      onMaterialChange={emFoco && selecao ? (escolha, materialId) => mudarMaterial(emFoco, escolha, materialId) : undefined}
       disabled={disabled}
     />
   )
@@ -340,10 +350,10 @@ export default function BlocoAcabamento({
             restricoesRecolhidas={layout.restricoes === 'RECOLHIDA'}
             restricaoId={emFoco ? (restricaoDaAtividade(marcadas, emFoco)?.id ?? null) : null}
             onRestricaoChange={emFoco ? (r) => mudarRestricao(emFoco, r) : undefined}
-            escolhaAtual={emFoco ? selecaoDaAtividade(selecao?.selecoes, selecao?.pendentes, emFoco.id) : null}
+            escolhas={emFoco ? selecoesDaAtividade(selecao?.selecoes, selecao?.pendentes, emFoco.id) : []}
             ocupado={chaveFoco ? selecao?.ocupados[chaveFoco] === true : false}
             erroSelecao={chaveFoco ? (selecao?.erros[chaveFoco] ?? null) : null}
-            onMaterialChange={emFoco && selecao ? (escolha) => mudarMaterial(emFoco, escolha) : undefined}
+            onMaterialChange={emFoco && selecao ? (escolha, materialId) => mudarMaterial(emFoco, escolha, materialId) : undefined}
             disabled={disabled}
           />
         </SimpleGrid>

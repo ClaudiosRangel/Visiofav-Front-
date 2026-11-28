@@ -55,14 +55,22 @@ export interface RestricoesEMateriaisProps {
   restricaoId?: string | null
   /** Grava a restrição (ou limpa, com `null`). Devolver `false` indica que a gravação falhou. */
   onRestricaoChange?: (restricao: RestricaoEscolhida | null) => Promise<boolean | void> | boolean | void
-  /** Seleção de material atual (gravada ou pendente). */
+  /** Seleção de material atual (gravada ou pendente) — modo de UM material por atividade. */
   escolhaAtual?: EscolhaAtual | null
+  /**
+   * Seleções atuais quando a atividade aceita VÁRIOS materiais ao mesmo tempo (ex.: Cola Branca e Cola
+   * Quente). Informado = modo vários: marcar/desmarcar mexe só no material clicado.
+   */
+  escolhas?: ReadonlyArray<EscolhaAtual>
+  /**
+   * Grava a escolha do material (ou remove, com `null`) e devolve `false` se a gravação falhar.
+   * `materialId` = material clicado (no modo vários, `null` remove só ele).
+   */
+  onMaterialChange?: (escolha: EscolhaMaterial | null, materialId: string) => Promise<boolean> | boolean
   /** Gravação em andamento. */
   ocupado?: boolean
   /** Último erro de gravação da seleção (inclui os materiais permitidos do 422). */
   erroSelecao?: ErroSelecaoMaterial | null
-  /** Grava (ou limpa, com `null`) a escolha de material. Devolve `false` se a gravação falhar. */
-  onMaterialChange?: (escolha: EscolhaMaterial | null) => Promise<boolean> | boolean
   disabled?: boolean
 }
 
@@ -87,6 +95,7 @@ export default function RestricoesEMateriais({
   restricaoId,
   onRestricaoChange,
   escolhaAtual,
+  escolhas,
   ocupado = false,
   erroSelecao,
   onMaterialChange,
@@ -97,30 +106,34 @@ export default function RestricoesEMateriais({
     catalogoDoPlano,
   )
 
+  // Seleções atuais (uma ou várias) e a de cada material.
+  const lista = useMemo<EscolhaAtual[]>(
+    () => (escolhas ? [...escolhas] : escolhaAtual ? [escolhaAtual] : []),
+    [escolhas, escolhaAtual],
+  )
+  const escolhaDe = (materialId: string) => lista.find((e) => e.materialId === materialId) ?? null
+
   const [expandido, setExpandido] = useState(false)
-  const [rascunho, setRascunho] = useState<RascunhoParametros>(() => rascunhoDaSelecao(escolhaAtual))
-  const [errosParametros, setErrosParametros] = useState<ErrosParametros>({})
+  const rascunhosDaLista = () => Object.fromEntries(lista.map((e) => [e.materialId, rascunhoDaSelecao(e)]))
+  const [rascunhos, setRascunhos] = useState<Record<string, RascunhoParametros>>(rascunhosDaLista)
+  const [errosParametros, setErrosParametros] = useState<Record<string, ErrosParametros>>({})
   const [naoGravada, setNaoGravada] = useState(false)
 
   // A seleção gravada é a fonte da verdade dos campos: mudou (gravou, falhou, trocou), volta a ela.
-  const chaveEscolha = JSON.stringify(escolhaAtual ?? null)
+  const chaveEscolha = JSON.stringify(lista)
   useEffect(() => {
-    setRascunho(rascunhoDaSelecao(escolhaAtual))
+    setRascunhos(rascunhosDaLista())
     setErrosParametros({})
   }, [chaveEscolha]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const bloqueado = disabled || ocupado || !marcada
   const restricoesAbertas = !restricoesRecolhidas || expandido
-  const materialEscolhido = useMemo(
-    () => materiais.find((m) => m.id === escolhaAtual?.materialId) ?? null,
-    [materiais, escolhaAtual?.materialId],
-  )
 
-  /** Envia a escolha; se a gravação falhar, restaura os campos para a seleção anterior. */
-  async function enviar(escolha: EscolhaMaterial | null) {
-    const ok = await onMaterialChange?.(escolha)
+  /** Envia a escolha do material; se a gravação falhar, restaura os campos para a seleção anterior. */
+  async function enviar(escolha: EscolhaMaterial | null, materialId: string) {
+    const ok = await onMaterialChange?.(escolha, materialId)
     if (ok === false) {
-      setRascunho(rascunhoDaSelecao(escolhaAtual))
+      setRascunhos(rascunhosDaLista())
       setErrosParametros({})
       setNaoGravada(true)
     } else {
@@ -129,26 +142,25 @@ export default function RestricoesEMateriais({
   }
 
   async function alternarMaterial(id: string, marcarMaterial: boolean) {
-    if (!marcarMaterial) return enviar(null)
+    if (!marcarMaterial) return enviar(null, id)
     const material = materiais.find((m) => m.id === id)
-    if (material) await enviar(escolhaInicial(material, restricaoId))
+    if (material) await enviar(escolhaInicial(material, restricaoId), id)
   }
 
-  async function confirmarParametros() {
-    if (!materialEscolhido) return
-    const { escolha, erros } = escolhaDosParametros(materialEscolhido, rascunho, restricaoId)
-    setErrosParametros(erros)
+  async function confirmarParametros(materialId: string) {
+    const material = materiais.find((m) => m.id === materialId)
+    if (!material) return
+    const { escolha, erros } = escolhaDosParametros(material, rascunhos[materialId] ?? rascunhoVazio(), restricaoId)
+    setErrosParametros((e) => ({ ...e, [materialId]: erros }))
     if (!escolha) return // inválido: não grava e a seleção anterior permanece
-    if (mesmaEscolha(escolha, escolhaAtual)) return
-    await enviar(escolha)
+    if (mesmaEscolha(escolha, escolhaDe(materialId))) return
+    await enviar(escolha, materialId)
   }
 
   async function alternarRestricao(r: { id: string; nome: string }, marcarRestricao: boolean) {
     const ok = await onRestricaoChange?.(marcarRestricao ? { id: r.id, nome: r.nome } : null)
     setNaoGravada(ok === false)
   }
-
-  const camposMaterial = camposDoMaterial(materialEscolhido)
 
   let corpo
   if (!atividade) {
@@ -228,7 +240,10 @@ export default function RestricoesEMateriais({
               </Text>
             ) : (
               materiais.map((m) => {
-                const escolhido = escolhaAtual?.materialId === m.id
+                const atual = escolhaDe(m.id)
+                const escolhido = atual !== null
+                const camposMaterial = escolhido ? camposDoMaterial(m) : []
+                const rascunho = rascunhos[m.id] ?? rascunhoVazio()
                 return (
                   <Stack key={m.id} gap={4}>
                     <Checkbox
@@ -247,15 +262,18 @@ export default function RestricoesEMateriais({
                             inputMode="decimal"
                             w={150}
                             value={rascunho[c.chave]}
-                            onChange={(e) => setRascunho((r) => ({ ...r, [c.chave]: e.currentTarget.value }))}
-                            onBlur={() => void confirmarParametros()}
-                            error={errosParametros[c.chave]}
+                            onChange={(e) => {
+                              const v = e.currentTarget.value
+                              setRascunhos((r) => ({ ...r, [m.id]: { ...(r[m.id] ?? rascunhoVazio()), [c.chave]: v } }))
+                            }}
+                            onBlur={() => void confirmarParametros(m.id)}
+                            error={errosParametros[m.id]?.[c.chave]}
                             disabled={bloqueado}
                           />
                         ))}
                       </Group>
                     )}
-                    {escolhido && escolhaAtual?.pendente && (
+                    {escolhido && atual?.pendente && (
                       <Text size="xs" c="dimmed" pl="xl">
                         Será gravado ao salvar o item.
                       </Text>

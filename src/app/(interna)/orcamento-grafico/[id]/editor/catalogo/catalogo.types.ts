@@ -34,6 +34,8 @@ export interface SelecaoPendente {
   pecasPorCaixa?: number | null
   /** Remoção pendente (atividade desmarcada / material limpo). */
   remover?: boolean
+  /** A atividade aceita vários materiais: grava este material sem trocar os demais da atividade. */
+  adicionar?: boolean
 }
 
 export type { AtividadeCatalogo, AtividadeCatalogoPlano }

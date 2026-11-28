@@ -49,7 +49,8 @@ export interface ControleSelecao {
   /** Há escolhas gravadas que ainda não entraram no preço do item. */
   sujo: boolean
   escolher: (escolha: SelecaoPendente) => Promise<boolean>
-  limpar: (acabamentoId: string, planoId?: string | null) => Promise<void>
+  /** Remove a escolha da atividade; com `materialId`, só a daquele material (vários materiais). */
+  limpar: (acabamentoId: string, planoId?: string | null, materialId?: string | null) => Promise<void>
   /** Grava pendentes e remoções com o id do item recém-salvo. Devolve as linhas mescladas quando algo mudou. */
   aplicarPendentes: (itemId: string, opcoes?: OpcoesAplicarPendentes) => Promise<ResultadoAplicarPendentes>
   /** Reenvia só as seleções `NAO_GRAVADA` (Req 10.5). */
@@ -222,16 +223,22 @@ export function useSelecaoMaterial({ itemId, itemPuxado, formData, updateForm, c
         param2: e.param2 ?? null,
         gramaturaKgM2: e.gramaturaKgM2 ?? null,
         pecasPorCaixa: e.pecasPorCaixa ?? null,
+        ...(e.adicionar ? { adicionar: true } : {}),
       },
       signal,
     )
 
+  /** Pendente da mesma escolha: mesma atividade/plano e, no modo vários materiais, o mesmo material. */
+  const mesmaPendente = (p: SelecaoPendente, chave: string, materialId: string | null) =>
+    chaveSelecao(p.acabamentoId, p.planoId) === chave && (materialId === null || p.materialId === materialId)
+
   const escolher = useCallback(
     async (escolha: SelecaoPendente): Promise<boolean> => {
       const chave = chaveSelecao(escolha.acabamentoId, escolha.planoId)
+      const porMaterial = escolha.adicionar ? escolha.materialId : null
       if (!itemId) {
         const restantes = (formRef.current._selecoesPendentes ?? []).filter(
-          (p) => chaveSelecao(p.acabamentoId, p.planoId) !== chave,
+          (p) => !mesmaPendente(p, chave, porMaterial),
         )
         updateForm({ _selecoesPendentes: [...restantes, { ...escolha, remover: false }] })
         limparErro(chave)
@@ -243,7 +250,7 @@ export function useSelecaoMaterial({ itemId, itemPuxado, formData, updateForm, c
         await gravar(itemId, escolha)
         // Escolha antes não gravada (item já criado): sai da lista de pendentes e das falhas.
         const pend = formRef.current._selecoesPendentes ?? []
-        const semChave = pend.filter((p) => chaveSelecao(p.acabamentoId, p.planoId) !== chave)
+        const semChave = pend.filter((p) => !mesmaPendente(p, chave, porMaterial))
         if (semChave.length !== pend.length) updateForm({ _selecoesPendentes: semChave })
         esquecerChave(chave)
         await sincronizar(itemId)
@@ -269,27 +276,28 @@ export function useSelecaoMaterial({ itemId, itemPuxado, formData, updateForm, c
   )
 
   const limpar = useCallback(
-    async (acabamentoId: string, planoId?: string | null): Promise<void> => {
+    async (acabamentoId: string, planoId?: string | null, materialId?: string | null): Promise<void> => {
       const chave = chaveSelecao(acabamentoId, planoId)
+      const porMaterial = materialId ?? null
       limparErro(chave)
       // Remover a escolha encerra a marcação "não gravada" dela.
       if (passeRef.current.falhas.some((f) => f.chave === chave)) {
         atualizarPasse((atual) => ({ ...atual, falhas: atual.falhas.filter((f) => f.chave !== chave) }))
       }
       const restantes = (formRef.current._selecoesPendentes ?? []).filter(
-        (p) => chaveSelecao(p.acabamentoId, p.planoId) !== chave,
+        (p) => !mesmaPendente(p, chave, porMaterial),
       )
       if (restantes.length !== (formRef.current._selecoesPendentes ?? []).length) {
         updateForm({ _selecoesPendentes: restantes })
       }
       if (!itemId) return
       const gravada = selecoesRef.current.some(
-        (s) => chaveSelecao(s.acabamentoId, s.planoId) === chave,
+        (s) => chaveSelecao(s.acabamentoId, s.planoId) === chave && (porMaterial === null || s.materialId === porMaterial),
       )
       if (!gravada) return
       marcarOcupado(chave, true)
       try {
-        await selecaoMaterialApi.remover(itemId, acabamentoId, planoId)
+        await selecaoMaterialApi.remover(itemId, acabamentoId, planoId, undefined, porMaterial)
         await sincronizar(itemId)
         if (!itemPuxado) setSujo(true)
       } catch (err) {

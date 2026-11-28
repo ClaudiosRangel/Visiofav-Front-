@@ -510,6 +510,8 @@ export interface SalvarSelecaoMaterialInput {
   param2?: number | null
   gramaturaKgM2?: number | null
   pecasPorCaixa?: number | null
+  /** true = mantém os demais materiais da atividade (vários materiais ao mesmo tempo). */
+  adicionar?: boolean
 }
 
 export interface RemoverSelecaoMaterialResposta {

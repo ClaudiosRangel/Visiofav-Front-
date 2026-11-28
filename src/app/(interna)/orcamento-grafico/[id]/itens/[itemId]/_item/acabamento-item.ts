@@ -140,6 +140,54 @@ export interface EscolhaAtual {
   pendente: boolean
 }
 
+/**
+ * TODAS as seleções de material da atividade (a atividade pode ter vários materiais, ex.: Cola Branca e
+ * Cola Quente): as gravadas e as pendentes ainda não gravadas (sem remoção), uma por material.
+ */
+export function selecoesDaAtividade(
+  gravadas: ReadonlyArray<SelecaoMaterial> | null | undefined,
+  pendentes: ReadonlyArray<SelecaoPendente> | null | undefined,
+  acabamentoId: string,
+  planoId: string | null = null,
+): EscolhaAtual[] {
+  const saida: EscolhaAtual[] = []
+  const removidos = new Set(
+    (pendentes ?? [])
+      .filter((p) => p.acabamentoId === acabamentoId && (p.planoId ?? null) === planoId && p.remover)
+      .map((p) => p.materialId),
+  )
+  for (const g of gravadas ?? []) {
+    if (g.acabamentoId !== acabamentoId || (g.planoId ?? null) !== planoId || removidos.has(g.materialId)) continue
+    saida.push({
+      materialId: g.materialId,
+      restricaoId: g.restricaoId ?? null,
+      tipoParam: g.tipoParam,
+      param1: g.param1 ?? null,
+      param2: g.param2 ?? null,
+      gramaturaKgM2: null,
+      pecasPorCaixa: null,
+      pendente: false,
+    })
+  }
+  for (const p of pendentes ?? []) {
+    if (p.acabamentoId !== acabamentoId || (p.planoId ?? null) !== planoId || p.remover) continue
+    const idx = saida.findIndex((s) => s.materialId === p.materialId)
+    const escolha: EscolhaAtual = {
+      materialId: p.materialId,
+      restricaoId: p.restricaoId ?? null,
+      tipoParam: p.tipoParam ?? 2,
+      param1: p.param1 ?? null,
+      param2: p.param2 ?? null,
+      gramaturaKgM2: p.gramaturaKgM2 ?? null,
+      pecasPorCaixa: p.pecasPorCaixa ?? null,
+      pendente: true,
+    }
+    if (idx >= 0) saida[idx] = escolha
+    else saida.push(escolha)
+  }
+  return saida
+}
+
 /** Seleção gravada da atividade (item sem plano) ou, na falta, a pendente que não é remoção. */
 export function selecaoDaAtividade(
   gravadas: ReadonlyArray<SelecaoMaterial> | null | undefined,
