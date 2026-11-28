@@ -97,3 +97,28 @@ body {
     max-width: 100%;
   }
 }
+
+/* Módulo Orçamento Gráfico: fonte maior nos títulos dos campos, valores dos campos e grids
+   (classe ligada no <body> pelo layout do módulo; vale também nas janelas e gavetas). */
+body.orcamento-fonte-maior .mantine-InputWrapper-label {
+  font-size: 15px;
+}
+body.orcamento-fonte-maior .mantine-InputWrapper-description {
+  font-size: 13px;
+}
+body.orcamento-fonte-maior .mantine-Input-input {
+  --input-fz: 15px;
+  font-size: 15px;
+}
+body.orcamento-fonte-maior .mantine-Combobox-option,
+body.orcamento-fonte-maior .mantine-Checkbox-label,
+body.orcamento-fonte-maior .mantine-Switch-label,
+body.orcamento-fonte-maior .mantine-Radio-label {
+  font-size: 15px;
+}
+body.orcamento-fonte-maior .mantine-Table-th,
+body.orcamento-fonte-maior .mantine-Table-td,
+body.orcamento-fonte-maior .mantine-Table-td .mantine-Text-root,
+body.orcamento-fonte-maior .mantine-Table-th .mantine-Text-root {
+  font-size: 15px !important;
+}

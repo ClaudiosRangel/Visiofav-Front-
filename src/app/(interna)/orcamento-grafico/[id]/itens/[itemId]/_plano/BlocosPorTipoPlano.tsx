@@ -54,6 +54,8 @@ export interface CamposImpressaoProps {
   /** Janela Pré-Impressão (botão Pré). Sem onPreImpressao o Pré só aplica o processo padrão. */
   preImpressao?: PreImpressao | null
   onPreImpressao?: (valor: PreImpressao) => void
+  /** Sem os botões Pré e cadeado (ex.: capa interna). */
+  semPre?: boolean
 }
 
 export function CamposImpressao({
@@ -69,6 +71,7 @@ export function CamposImpressao({
   onTintas,
   preImpressao,
   onPreImpressao,
+  semPre = false,
 }: CamposImpressaoProps) {
   const [travado, setTravado] = useState(false)
   const [preAberta, setPreAberta] = useState(false)
@@ -103,6 +106,7 @@ export function CamposImpressao({
           required
           style={{ flex: 1, minWidth: 0 }}
         />
+        {!semPre && (<>
         <Tooltip label={onPreImpressao ? 'Pré-Impressão: CTP, fotolito, contatos e montagem' : 'Aplicar o processo padrão do produto'}>
           <Button
             variant="default"
@@ -128,6 +132,7 @@ export function CamposImpressao({
             {travado ? <IconLock size={16} /> : <IconLockOpen size={16} />}
           </ActionIcon>
         </Tooltip>
+        </>)}
       </Group>
   )
   const campoCobertura = (
@@ -414,6 +419,7 @@ export default function BlocosPorTipoPlano({
           />
           <CamposImpressao
             compacto
+            semPre
             sufixoRotulo="(Interna)"
             value={value.capaInterna}
             onChange={(p) => onChange('capaInterna', p, Object.keys(p))}
