@@ -184,8 +184,12 @@ export default function EditorCalculo({ orcamentoId, itemId }: { orcamentoId: st
             <Table.Tr>
               <Table.Td>{visao.item.descricao || '—'}</Table.Td>
               <Table.Td ta="right">{visao.item.tiragem.toLocaleString('pt-BR')}</Table.Td>
-              <Table.Td>{Object.values(visao.item.medidas ?? {}).filter((v) => Number(v) > 0).join(' x ') || '—'}</Table.Td>
-              <Table.Td>{visao.atividades.filter((a) => a.folhaId === null).map((a) => a.nome).join(', ') || '—'}</Table.Td>
+              <Table.Td>
+                {visao.item.formatoProduto || Object.values(visao.item.medidas ?? {}).filter((v) => Number(v) > 0).join(' x ') || '—'}
+              </Table.Td>
+              <Table.Td>
+                {[...visao.atividades.filter((a) => a.folhaId === null).map((a) => a.nome), ...(visao.item.acondicionamento ?? [])].join(', ') || '—'}
+              </Table.Td>
             </Table.Tr>
           </Table.Tbody>
         </Table>
@@ -235,7 +239,12 @@ export default function EditorCalculo({ orcamentoId, itemId }: { orcamentoId: st
                     </Table.Td>
                     <Table.Td ta="right">{(f.tiragem ?? visao.item.tiragem).toLocaleString('pt-BR')}</Table.Td>
                     <Table.Td>{f.suporteNc?.nome ? `${f.suporteNc.nome} (NC)` : f.suporteNome ?? '—'}</Table.Td>
-                    <Table.Td>{textoFormato(f.formatoFolhaLarguraMm, f.formatoFolhaAlturaMm)}</Table.Td>
+                    {/* Formato do plano = formato aberto (planificado), como no sistema de referência; sem ele, a folha. */}
+                    <Table.Td>
+                      {f.formatoLarguraMm && f.formatoAlturaMm
+                        ? textoFormato(f.formatoLarguraMm, f.formatoAlturaMm)
+                        : textoFormato(f.formatoFolhaLarguraMm, f.formatoFolhaAlturaMm)}
+                    </Table.Td>
                     <Table.Td>{textoImpressao(f)}</Table.Td>
                     <Table.Td><Text size="sm" lineClamp={1}>{visao.atividades.filter((a) => a.folhaId === f.id).map((a) => a.nome).join(', ') || '—'}</Text></Table.Td>
                     <Table.Td ta="right">{f.opcoes?.naoCalcular ? '—' : moeda(f.custoTotal)}</Table.Td>

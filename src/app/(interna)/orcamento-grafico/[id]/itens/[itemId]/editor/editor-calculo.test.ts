@@ -24,7 +24,7 @@ describe('editor-calculo (puro)', () => {
     expect(lerFormato('abc')).toBeNull()
     expect(textoFormato(490, 790)).toBe('490 x 790')
     expect(textoFormato(null, 790)).toBe('—')
-    expect(textoImpressao({ papel: 'CAPA', impressao: [{ cores: '6x0', processoImpressao: 'Offset Plana' }] })).toBe('6x0 · Offset Plana')
+    expect(textoImpressao({ papel: 'CAPA', impressao: [{ cores: '6x0', processoImpressao: 'Offset Plana' }] })).toBe('6x0 - Offset Plana')
     expect(textoImpressao({ papel: 'MICRO', impressao: [{ cores: '6x0' }] })).toBe('—')
   })
 })

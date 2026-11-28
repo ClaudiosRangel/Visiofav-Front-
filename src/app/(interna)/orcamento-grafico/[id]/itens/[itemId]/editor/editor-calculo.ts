@@ -106,6 +106,10 @@ export interface VisaoEditor {
     tiragem: number
     siglaAcabado: string | null
     medidas: Record<string, number> | null
+    /** Comp x Larg x Alt do produto (ex.: `47x24x94`). */
+    formatoProduto?: string | null
+    /** Acondicionamento do item (ex.: Caixa Padrão), exibido no Acabamento do Produto. */
+    acondicionamento?: string[]
     custoProducao: number | null
     valorTotal: number | null
     numeroOrcamento: number | null
@@ -157,7 +161,7 @@ export function textoImpressao(f: Pick<FolhaApi, 'impressao' | 'papel'>): string
   const i = f.impressao?.[0]
   if (!i || f.papel === 'MICRO') return '—'
   const partes = [i.cores || (i.numCores ? `${i.numCores} cor(es)` : ''), i.processoImpressao || ''].filter(Boolean)
-  return partes.length > 0 ? partes.join(' · ') : '—'
+  return partes.length > 0 ? partes.join(' - ') : '—'
 }
 
 /** Texto "x,yy x z" → [x, z] em mm; inválido → null. Puro. */
