@@ -363,7 +363,8 @@ export default function BlocosPorTipoPlano({
             rotuloSuporte="Suporte Microondulado"
             onChange={(p, c) => onChange('microondulado', p, c)}
             erro={erros['microondulado.suporteId']}
-            suportesPermitidos={suportesPermitidos}
+            // Como no sistema de referência, esta camada lista todos os papéis (ex.: os Micros), qualquer
+            // que seja o tipo de plano; a restrição do tipo de plano vale só para a capa externa.
             disabled={disabled}
           />
           <Grid gutter="sm" align="flex-end">
@@ -407,7 +408,8 @@ export default function BlocosPorTipoPlano({
             rotuloSuporte="Suporte Capa Interna"
             onChange={(p, c) => onChange('capaInterna', p, c)}
             erro={erros['capaInterna.suporteId']}
-            suportesPermitidos={suportesPermitidos}
+            // Como no sistema de referência, esta camada lista todos os papéis (ex.: os Micros), qualquer
+            // que seja o tipo de plano; a restrição do tipo de plano vale só para a capa externa.
             disabled={disabled}
           />
           <CamposImpressao

@@ -141,7 +141,12 @@ function visaoGravavel(estado: EstadoTelaItem, inicial: EstadoTelaItem, layout: 
   if ('coberturaTinta' in gravavel) plano.coberturaTintaTexto = estado.planoUnico.coberturaTintaTexto
   if ('fabricante' in gravavel) plano.fabricante = estado.planoUnico.fabricante
   if ('fornecido' in gravavel) plano.fornecido = estado.planoUnico.fornecido
-  if ('microondulado' in gravavel) plano.microondulado = estado.planoUnico.microondulado
+  if ('microondulado' in gravavel) {
+    plano.microondulado = estado.planoUnico.microondulado
+    // O suporte do microondulado acompanha o campo Microondulado (era descartado ao salvar).
+    plano.microSuporteId = estado.planoUnico.microSuporteId
+    plano.microSuporteNome = estado.planoUnico.microSuporteNome
+  }
   if ('fibra' in gravavel) plano.fibra = estado.planoUnico.fibra
   if ('ajusteCorteMicro' in gravavel) plano.ajusteCorteMicro = estado.planoUnico.ajusteCorteMicro
   return { formato: formato as ValorFormato, planoUnico: plano }
