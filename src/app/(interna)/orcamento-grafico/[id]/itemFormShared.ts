@@ -149,6 +149,8 @@ export interface ItemParaEditar {
   coberturaTintaTexto?: string | null
   fabricante?: string | null
   microondulado?: boolean | null
+  microSuporteId?: string | null
+  microSuporteNome?: string | null
   materialMicroonduladoId?: string | null
   /** Suporte de produção do item (troca de suporte). Reenviado ao salvar só quando definido. */
   suporteProducaoId?: string | null
@@ -276,6 +278,8 @@ export function itemParaForm(
     fabricante: item.fabricante ?? '',
     microondulado: item.microondulado ?? false,
     materialMicroonduladoId: item.materialMicroonduladoId ?? null,
+    microSuporteId: item.microSuporteId ?? null,
+    microSuporteNome: item.microSuporteNome ?? null,
     fornecido: item.fornecido ?? false,
     qtdModelos: item.qtdModelos != null ? Number(item.qtdModelos) : null,
     arte: item.arte ?? '',

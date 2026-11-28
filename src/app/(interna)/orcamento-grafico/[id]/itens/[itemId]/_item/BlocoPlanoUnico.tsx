@@ -32,6 +32,7 @@ import PreImpressaoModal from './PreImpressaoModal'
 import type { PreImpressao } from './pre-impressao'
 import type { CorGravada } from './tintas-item'
 import BotaoSuporteNc from './BotaoSuporteNc'
+import SeletorSuportePlano from '../_plano/SeletorSuportePlano'
 import type { SuporteNcCriadoInfo } from './SuporteNcModal'
 import {
   MAX_COBERTURA,
@@ -199,20 +200,28 @@ export default function BlocoPlanoUnico({
           </Group>
         )}
 
+        {mostra('microondulado') && (
+          <div data-testid="bloco-plano-unico-micro">
+            <SeletorSuportePlano
+              label="Microondulado"
+              value={value.microSuporteId}
+              nomeAtual={value.microSuporteNome || null}
+              onChange={(id, nome) => onChange({ microSuporteId: id, microSuporteNome: nome ?? '', microondulado: !!id })}
+              disabled={disabled}
+            />
+            <Text size="xs" c="dimmed" mt={4}>
+              Suporte do microondulado acoplado (ex.: Micro Branco Bobina 242). Vazio = sem microondulado. No Editor do
+              cálculo ele vira o plano "(M)".
+            </Text>
+          </div>
+        )}
+
         <Group gap="xl">
           {mostra('fornecido') && (
             <Switch
               label="Fornecido"
               checked={value.fornecido}
               onChange={(e) => onChange({ fornecido: e.currentTarget.checked })}
-              disabled={disabled}
-            />
-          )}
-          {mostra('microondulado') && (
-            <Switch
-              label="Microondulado"
-              checked={value.microondulado}
-              onChange={(e) => onChange({ microondulado: e.currentTarget.checked })}
               disabled={disabled}
             />
           )}

@@ -179,6 +179,8 @@ describe('11.3 — payload de referência (formulário sem produtoGraficoId)', (
       aproveitamentoManual: 3,
       tinta: { modo: 'COBERTURA' },
       materialMicroonduladoId: null,
+      microSuporteId: null,
+      microSuporteNome: null,
       siglaAcabado: 'ABC',
       comprimentoMm: 190,
       formatoCorteLarguraMm: 650,

@@ -31,6 +31,9 @@ export type ValorPlanoUnico = {
   fabricante: string
   fornecido: boolean
   microondulado: boolean
+  /** Suporte (papel) do microondulado, como o combo "Microondulado" do sistema de referÃªncia. */
+  microSuporteId: string | null
+  microSuporteNome: string
   fibra: boolean
   /** Ajuste Corte Micro (mm): 0 a 100,00 com até 2 casas (texto digitado). */
   ajusteCorteMicro: string
@@ -47,6 +50,8 @@ export function planoUnicoVazio(): ValorPlanoUnico {
     fabricante: '',
     fornecido: false,
     microondulado: false,
+    microSuporteId: null,
+    microSuporteNome: '',
     fibra: false,
     ajusteCorteMicro: '',
   }
@@ -59,6 +64,8 @@ type FontePlanoUnico = {
   fabricante?: string | null
   fornecido?: boolean | null
   microondulado?: boolean | null
+  microSuporteId?: string | null
+  microSuporteNome?: string | null
   fibra?: boolean | null
   ajusteCorteMicroMm?: number | string | null
 }
@@ -81,7 +88,9 @@ export function planoUnicoDoItem(item: FontePlanoUnico | null | undefined): Valo
     coberturaTintaTexto: item.coberturaTintaTexto ?? '',
     fabricante: item.fabricante ?? '',
     fornecido: item.fornecido === true,
-    microondulado: item.microondulado === true,
+    microondulado: item.microondulado === true || !!item.microSuporteId,
+    microSuporteId: item.microSuporteId ?? null,
+    microSuporteNome: item.microSuporteNome ?? '',
     fibra: item.fibra === true,
     ajusteCorteMicro: numeroParaTexto(item.ajusteCorteMicroMm),
   }
@@ -175,7 +184,7 @@ export function coresDoValor(valor: Pick<ValorPlanoUnico, 'cores'>): { frente: n
 export type CamposFormPlanoUnico = Partial<
   Pick<
     WizardFormData,
-    'processoImpressao' | 'coberturaTintaTexto' | 'fabricante' | 'fornecido' | 'microondulado' | 'fibra' | 'ajusteCorteMicroMm'
+    'processoImpressao' | 'coberturaTintaTexto' | 'fabricante' | 'fornecido' | 'microondulado' | 'microSuporteId' | 'microSuporteNome' | 'fibra' | 'ajusteCorteMicroMm'
   >
 >
 
@@ -190,7 +199,11 @@ export function planoUnicoParaForm(valor: ValorPlanoUnico, layout: LayoutPlanoUn
   if (campoVisivel(layout, 'coberturaTinta')) saida.coberturaTintaTexto = valor.coberturaTintaTexto.trim()
   if (campoVisivel(layout, 'fabricante')) saida.fabricante = valor.fabricante.trim()
   if (campoVisivel(layout, 'fornecido')) saida.fornecido = valor.fornecido
-  if (campoVisivel(layout, 'microondulado')) saida.microondulado = valor.microondulado
+  if (campoVisivel(layout, 'microondulado')) {
+    saida.microSuporteId = valor.microSuporteId
+    saida.microSuporteNome = valor.microSuporteId ? valor.microSuporteNome.trim() || null : null
+    saida.microondulado = !!valor.microSuporteId || valor.microondulado
+  }
   if (campoVisivel(layout, 'fibra')) saida.fibra = valor.fibra
   if (campoVisivel(layout, 'ajusteCorteMicro')) {
     const r = validarFaixa(valor.ajusteCorteMicro, AJUSTE_MICRO_ITEM)

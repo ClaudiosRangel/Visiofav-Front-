@@ -66,6 +66,8 @@ describe('planoUnicoDoItem', () => {
       fabricante: 'Fabricante X',
       fornecido: true,
       microondulado: false,
+      microSuporteId: null,
+      microSuporteNome: '',
       fibra: true,
       ajusteCorteMicro: '2,5',
     })
@@ -195,9 +197,16 @@ describe('planoUnicoParaForm', () => {
       fabricante: 'X',
       fornecido: true,
       microondulado: false,
+      microSuporteId: null,
+      microSuporteNome: null,
       fibra: true,
       ajusteCorteMicroMm: 2.5,
     })
+  })
+
+  it('suporte do microondulado escolhido grava o id, o nome e marca microondulado', () => {
+    const r = planoUnicoParaForm(valor({ microSuporteId: 'micro-242', microSuporteNome: 'Micro Branco Bobina 242' }), layout())
+    expect(r).toMatchObject({ microSuporteId: 'micro-242', microSuporteNome: 'Micro Branco Bobina 242', microondulado: true })
   })
 
   it('Ajuste vazio ou inválido não grava número', () => {

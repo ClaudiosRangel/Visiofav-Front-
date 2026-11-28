@@ -39,6 +39,8 @@ export function montarPayloadDadosTecnicos(formData: WizardFormData): Record<str
     // Preserva o material gravado independente do flag `microondulado` (o back só
     // persiste o dado; o cálculo não usa o flag nem o material).
     materialMicroonduladoId: formData.materialMicroonduladoId || null,
+    microSuporteId: formData.microSuporteId || null,
+    microSuporteNome: formData.microSuporteNome || null,
     fornecido: formData.fornecido || undefined,
     qtdModelos: num(formData.qtdModelos),
     arte: str(formData.arte),

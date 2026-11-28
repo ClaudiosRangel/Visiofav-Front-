@@ -171,6 +171,9 @@ export interface WizardFormData {
   microondulado?: boolean
   /** Material microondulado selecionado (cadastro) quando `microondulado` = true. */
   materialMicroonduladoId?: string | null
+  /** Suporte (papel) do microondulado do item de plano Ãºnico e o nome exibido. */
+  microSuporteId?: string | null
+  microSuporteNome?: string | null
   fornecido?: boolean
   qtdModelos?: number | null
   arte?: string

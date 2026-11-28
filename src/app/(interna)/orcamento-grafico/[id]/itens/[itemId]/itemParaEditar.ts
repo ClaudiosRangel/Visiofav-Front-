@@ -67,6 +67,8 @@ export function itemParaEditar(
     coberturaTintaTexto: item.coberturaTintaTexto ?? null,
     fabricante: item.fabricante ?? null,
     microondulado: item.microondulado ?? null,
+    microSuporteId: item.microSuporteId ?? null,
+    microSuporteNome: item.microSuporteNome ?? null,
     materialMicroonduladoId: item.materialMicroonduladoId ?? null,
     suporteProducaoId: item.suporteProducaoId ?? null,
     fornecido: item.fornecido ?? null,
