@@ -777,6 +777,17 @@ export default function TelaItem({ orcamentoId, itemId, linhaProdutoIdNovo = nul
           layout={layout}
           montagem={montagem}
           formatoCorte={formatoCorte}
+          // Montagem/Formato de Corte: o que o usuário digitar tem preferência sobre o calculado.
+          onMontagemChange={
+            podeEditar
+              ? (v) => atualizarForm({ montagemLinhas: v?.linhas ?? null, montagemColunas: v?.colunas ?? null })
+              : undefined
+          }
+          onFormatoCorteChange={
+            podeEditar
+              ? (v) => atualizarForm({ formatoCorteLarguraMm: v?.largura ?? null, formatoCorteAlturaMm: v?.altura ?? null })
+              : undefined
+          }
           suporte={<StepPapel formData={form} updateForm={atualizarForm} />}
           processoPre={processoPre}
           orcamentoId={orcamentoId}

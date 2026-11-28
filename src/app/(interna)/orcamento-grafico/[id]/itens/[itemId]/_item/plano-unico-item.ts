@@ -257,6 +257,36 @@ export function textoFormatoCorte(largura: Numero, altura: Numero): string {
   return l !== null && a !== null ? `${numeroParaTexto(l)} x ${numeroParaTexto(a)}` : ''
 }
 
+/** Resultado da leitura de um campo digitado: `vazio` = usar o valor do cálculo; `erro` = texto inválido. */
+export type LeituraDigitada<T> = { ok: true; valor: T | null } | { ok: false; erro: string }
+
+/**
+ * Montagem digitada pelo usuário: `13x1`, `13 x 1` ou só `13` (peças por folha = 13x1). Coluna 0
+ * (como o legado mostra, ex.: `11 x 0`) vale 1. Vazio = volta ao valor calculado.
+ */
+export function lerMontagemDigitada(texto: string): LeituraDigitada<{ linhas: number; colunas: number }> {
+  const t = texto.trim().toLowerCase()
+  if (t === '') return { ok: true, valor: null }
+  const m = t.match(/^(\d+)\s*(?:[x×*]\s*(\d+))?$/)
+  if (!m) return { ok: false, erro: 'Use linhas x colunas (ex.: 13x1)' }
+  const linhas = Number(m[1])
+  const colunas = m[2] == null || Number(m[2]) === 0 ? 1 : Number(m[2])
+  if (!(linhas >= 1) || linhas > 999 || colunas > 999) return { ok: false, erro: 'Montagem inválida' }
+  return { ok: true, valor: { linhas, colunas } }
+}
+
+/** Formato de Corte digitado em mm: `660 x 960` (aceita vírgula decimal). Vazio = volta ao calculado. */
+export function lerFormatoCorteDigitado(texto: string): LeituraDigitada<{ largura: number; altura: number }> {
+  const t = texto.trim().toLowerCase()
+  if (t === '') return { ok: true, valor: null }
+  const m = t.match(/^(\d+(?:[.,]\d+)?)\s*[x×*]\s*(\d+(?:[.,]\d+)?)$/)
+  if (!m) return { ok: false, erro: 'Use largura x altura em mm (ex.: 660 x 960)' }
+  const largura = Number(m[1].replace(',', '.'))
+  const altura = Number(m[2].replace(',', '.'))
+  if (!(largura > 0) || !(altura > 0) || largura > 5000 || altura > 5000) return { ok: false, erro: 'Formato inválido' }
+  return { ok: true, valor: { largura, altura } }
+}
+
 /** Texto de Montagem e Formato de Corte a partir do formulário do item (que já os traz do cálculo). */
 export function leituraCalculada(
   form: Partial<

@@ -485,10 +485,17 @@ export function montarPayloadCalculo(formData: WizardFormData): Record<string, u
     ...(formData.tiragens != null ? { tiragens: formData.tiragens } : {}),
     tabelaMargemId: formData.tabelaMargemId || undefined,
     maquinaId: formData.maquinaId || undefined,
-    aproveitamentoManual: formData.aproveitamentoManual || undefined,
+    // Montagem digitada vira as peças por folha (a prévia sem item só conhece o aproveitamento).
+    aproveitamentoManual:
+      Number(formData.montagemLinhas) >= 1 && Number(formData.montagemColunas) >= 1
+        ? Number(formData.montagemLinhas) * Number(formData.montagemColunas)
+        : formData.aproveitamentoManual || undefined,
     itensDiversos: itensDiversos.length ? itensDiversos : undefined,
     formatoCorteLarguraMm: formData.formatoCorteLarguraMm || undefined,
     formatoCorteAlturaMm: formData.formatoCorteAlturaMm || undefined,
+    // Montagem digitada (linhas x colunas) tem preferência sobre o encaixe calculado.
+    montagemLinhas: Number(formData.montagemLinhas) >= 1 ? Number(formData.montagemLinhas) : undefined,
+    montagemColunas: Number(formData.montagemColunas) >= 1 ? Number(formData.montagemColunas) : undefined,
     // Fase 2 — só com Produto Gráfico: os KPIs ao vivo passam a considerar os
     // materiais (manuais e de seleção) com custo computado. Sem produto, o
     // payload fica idêntico ao anterior.

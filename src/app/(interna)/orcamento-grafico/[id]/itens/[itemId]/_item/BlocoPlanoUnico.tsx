@@ -19,7 +19,7 @@
  * - Cadeado: trava/destrava o campo Processo contra edição acidental (só visual, não grava).
  */
 
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { ActionIcon, Anchor, Autocomplete, Button, Group, SimpleGrid, Stack, Switch, Text, TextInput, Tooltip } from '@mantine/core'
 import { IconLock, IconLockOpen, IconPrinter } from '@tabler/icons-react'
 import CartaoSecao from './CartaoSecao'
@@ -39,7 +39,10 @@ import {
   MAX_FABRICANTE,
   MAX_PROCESSO,
   campoVisivel,
+  lerFormatoCorteDigitado,
+  lerMontagemDigitada,
   validarPlanoUnico,
+  type LeituraDigitada,
   type ValorPlanoUnico,
 } from './plano-unico-item'
 
@@ -51,6 +54,10 @@ export interface BlocoPlanoUnicoProps {
   montagem?: string | null
   /** Formato de Corte calculado (somente leitura), ex.: `650 x 1225`. */
   formatoCorte?: string | null
+  /** Montagem digitada pelo usuário (tem preferência sobre a calculada); null = volta ao cálculo. */
+  onMontagemChange?: (valor: { linhas: number; colunas: number } | null) => void
+  /** Formato de Corte digitado (mm, preferência sobre o calculado); null = volta ao cálculo. */
+  onFormatoCorteChange?: (valor: { largura: number; altura: number } | null) => void
   /** Seletor de Suporte existente (papel + gramatura + preço), sem botão NC. */
   suporte?: ReactNode
   /** Processo padrão do cadastro do produto (botão Pré). */
@@ -74,6 +81,8 @@ export default function BlocoPlanoUnico({
   layout,
   montagem,
   formatoCorte,
+  onMontagemChange,
+  onFormatoCorteChange,
   suporte,
   processoPre,
   orcamentoId,
@@ -237,23 +246,27 @@ export default function BlocoPlanoUnico({
 
         <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }} spacing="md">
           {mostra('montagem') && (
-            <TextInput
+            <CampoDigitavel
               label="Montagem"
-              description="Calculada"
-              value={montagem ?? ''}
+              description="Calculada; digite para fixar (ex.: 13x1)"
+              valor={montagem ?? ''}
               placeholder="—"
-              readOnly
-              data-testid="plano-unico-montagem"
+              ler={lerMontagemDigitada}
+              onConfirmar={onMontagemChange}
+              disabled={disabled}
+              testId="plano-unico-montagem"
             />
           )}
           {mostra('formatoCorte') && (
-            <TextInput
+            <CampoDigitavel
               label="Formato de Corte"
-              description="Calculado, em mm"
-              value={formatoCorte ?? ''}
+              description="Calculado, em mm; digite para fixar"
+              valor={formatoCorte ?? ''}
               placeholder="—"
-              readOnly
-              data-testid="plano-unico-formato-corte"
+              ler={lerFormatoCorteDigitado}
+              onConfirmar={onFormatoCorteChange}
+              disabled={disabled}
+              testId="plano-unico-formato-corte"
             />
           )}
           {mostra('ajusteCorteMicro') && (
@@ -305,5 +318,74 @@ export default function BlocoPlanoUnico({
         )}
       </Stack>
     </CartaoSecao>
+  )
+}
+
+/**
+ * Campo calculado que o usuário pode sobrescrever (Montagem, Formato de Corte). Mostra o valor
+ * vigente (o digitado, ou o do cálculo); a edição só é aplicada ao sair do campo ou com Enter.
+ * Texto vazio devolve null (volta ao cálculo). Sem `onConfirmar` o campo fica só leitura.
+ */
+function CampoDigitavel<T>({
+  label,
+  description,
+  valor,
+  placeholder,
+  ler,
+  onConfirmar,
+  disabled,
+  testId,
+}: {
+  label: string
+  description: string
+  valor: string
+  placeholder?: string
+  ler: (texto: string) => LeituraDigitada<T>
+  onConfirmar?: (valor: T | null) => void
+  disabled?: boolean
+  testId?: string
+}) {
+  const [texto, setTexto] = useState(valor)
+  const [editando, setEditando] = useState(false)
+  const [erro, setErro] = useState<string | null>(null)
+  useEffect(() => {
+    if (!editando) setTexto(valor)
+  }, [valor, editando])
+
+  const confirmar = () => {
+    setEditando(false)
+    if (!onConfirmar || texto === valor) {
+      setErro(null)
+      return
+    }
+    const r = ler(texto)
+    if (!r.ok) {
+      setErro(r.erro)
+      return
+    }
+    setErro(null)
+    onConfirmar(r.valor)
+  }
+
+  return (
+    <TextInput
+      label={label}
+      description={onConfirmar ? description : 'Calculado'}
+      value={texto}
+      placeholder={placeholder}
+      readOnly={!onConfirmar}
+      disabled={disabled}
+      error={erro}
+      onFocus={() => setEditando(true)}
+      onChange={(e) => {
+        setTexto(e.currentTarget.value)
+        if (erro) setErro(null)
+      }}
+      onBlur={confirmar}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') (e.currentTarget as HTMLInputElement).blur()
+      }}
+      data-testid={testId}
+    />
   )
 }

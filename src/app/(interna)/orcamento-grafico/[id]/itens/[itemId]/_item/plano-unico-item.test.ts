@@ -9,6 +9,8 @@ import {
   coresTextoDoItem,
   leituraCalculada,
   leituraDoResultado,
+  lerFormatoCorteDigitado,
+  lerMontagemDigitada,
   planoUnicoDoItem,
   planoUnicoParaForm,
   planoUnicoVazio,
@@ -323,5 +325,27 @@ describe('leituraDoResultado (Montagem e Formato de Corte do cálculo)', () => {
   })
   it('sem resultado fica vazio', () => {
     expect(leituraDoResultado(null)).toEqual({ montagem: '', formatoCorte: '' })
+  })
+})
+describe('Montagem e Formato de Corte digitados (preferência sobre o cálculo)', () => {
+  it('lê montagem em vários formatos', () => {
+    expect(lerMontagemDigitada('13x1')).toEqual({ ok: true, valor: { linhas: 13, colunas: 1 } })
+    expect(lerMontagemDigitada(' 2 x 3 ')).toEqual({ ok: true, valor: { linhas: 2, colunas: 3 } })
+    expect(lerMontagemDigitada('11 x 0')).toEqual({ ok: true, valor: { linhas: 11, colunas: 1 } })
+    expect(lerMontagemDigitada('8')).toEqual({ ok: true, valor: { linhas: 8, colunas: 1 } })
+    expect(lerMontagemDigitada('')).toEqual({ ok: true, valor: null })
+    expect(lerMontagemDigitada('abc').ok).toBe(false)
+    expect(lerMontagemDigitada('0x2').ok).toBe(false)
+  })
+  it('lê formato de corte em mm', () => {
+    expect(lerFormatoCorteDigitado('660 x 960')).toEqual({ ok: true, valor: { largura: 660, altura: 960 } })
+    expect(lerFormatoCorteDigitado('650,5x1225')).toEqual({ ok: true, valor: { largura: 650.5, altura: 1225 } })
+    expect(lerFormatoCorteDigitado('')).toEqual({ ok: true, valor: null })
+    expect(lerFormatoCorteDigitado('660').ok).toBe(false)
+    expect(lerFormatoCorteDigitado('0 x 960').ok).toBe(false)
+  })
+  it('o texto exibido volta a ser lido igual', () => {
+    expect(lerMontagemDigitada(textoMontagem(4, 2))).toEqual({ ok: true, valor: { linhas: 4, colunas: 2 } })
+    expect(lerFormatoCorteDigitado(textoFormatoCorte(660, 960))).toEqual({ ok: true, valor: { largura: 660, altura: 960 } })
   })
 })
