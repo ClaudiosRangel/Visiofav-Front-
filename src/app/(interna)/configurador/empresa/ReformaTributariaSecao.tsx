@@ -98,12 +98,12 @@ export function ReformaTributariaSecao() {
             data={cfg.enquadramentos.map((e) => ({ value: e.value, label: e.label }))}
             value={cfg.enquadramento}
             allowDeselect={false}
-            onChange={(v) => v && set({ enquadramento: v as Enquadramento, informarEm2026: !ehSimples(v as Enquadramento) && cfg.informarEm2026 })}
+            onChange={(v) => v && set({ enquadramento: v as Enquadramento })}
           />
           <Switch
             mt="lg"
             label="Informar IBS/CBS em 2026 (ano de teste)"
-            description="Destaque informativo: CBS 0,9% e IBS 0,1%, sem cobrança"
+            description="Destaque informativo (CBS 0,9% e IBS 0,1%, sem cobrança). Ligue depois de testar um CT-e em homologação."
             checked={cfg.informarEm2026}
             onChange={(e) => set({ informarEm2026: e.currentTarget.checked })}
           />
