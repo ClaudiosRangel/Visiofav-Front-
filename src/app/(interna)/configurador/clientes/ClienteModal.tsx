@@ -1,6 +1,6 @@
 'use client'
 
-import { Modal, TextInput, Button, Group, Select, Tabs, Tooltip, NumberInput, Textarea } from '@mantine/core'
+import { Modal, TextInput, Button, Group, Select, Tabs, Tooltip, NumberInput, Textarea, Switch } from '@mantine/core'
 import { useForm, Controller } from 'react-hook-form'
 import { z } from 'zod'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -34,6 +34,8 @@ const schema = z.object({
   shelfLifeMinimoExpedicaoDias: z.number().int().min(0).nullable().optional(),
   // Observação livre do cliente. Exibida como alerta de atenção no orçamento.
   observacao: z.string().max(1000, 'Observação até 1000 caracteres').optional(),
+  // Diferimento total do ICMS nas vendas internas (a NF-e sai com CST 51).
+  icmsDiferimento: z.boolean().optional(),
 })
 
 type FormValues = z.infer<typeof schema>
@@ -81,6 +83,7 @@ export default function ClienteModal({ opened, onClose, editData }: Props) {
         telefone: editData.telefone || '', email: editData.email || '',
         shelfLifeMinimoExpedicaoDias: editData.shelfLifeMinimoExpedicaoDias ?? null,
         observacao: editData.observacao || '',
+        icmsDiferimento: editData.icmsDiferimento === true,
       })
     } else {
       reset({ razaoSocial: '', cpfCnpj: '', rotaId: null, codigoMunicipio: '', observacao: '' })
@@ -255,6 +258,15 @@ export default function ClienteModal({ opened, onClose, editData }: Props) {
                     onChange={(v) => field.onChange(v === '' ? null : typeof v === 'number' ? v : null)}
                   />
                 </Tooltip>
+              )} />
+              <Controller name="icmsDiferimento" control={control} render={({ field }) => (
+                <Switch
+                  mt="lg"
+                  label="Diferimento do ICMS (vendas internas)"
+                  description="A NF-e sai com CST 51 e ICMS diferido. Defina com a contabilidade."
+                  checked={!!field.value}
+                  onChange={(e) => field.onChange(e.currentTarget.checked)}
+                />
               )} />
             </div>
           </Tabs.Panel>
