@@ -27,11 +27,13 @@ interface Config {
   baseExcluiPisCofins: boolean
   pisCofinsPerc: number
   aliquotas: Record<string, Aliquotas>
+  cBenefPorCst: Record<string, string>
   aliquotasPadrao: Record<string, Required<Aliquotas>>
   enquadramentos: Array<{ value: Enquadramento; label: string; crt: number }>
 }
 
 const ANOS = ['2026', '2027', '2028', '2029', '2030', '2031', '2032']
+const CSTS_CBENEF = ['00', '10', '20', '30', '40', '41', '50', '51', '60', '70', '90']
 const ehSimples = (e: Enquadramento) => e === 'MEI' || e === 'SIMPLES' || e === 'SIMPLES_EXCESSO'
 
 export function ReformaTributariaSecao() {
@@ -74,6 +76,7 @@ export function ReformaTributariaSecao() {
         baseExcluiPisCofins: cfg.baseExcluiPisCofins,
         pisCofinsPerc: cfg.pisCofinsPerc,
         aliquotas: cfg.aliquotas,
+        cBenefPorCst: cfg.cBenefPorCst,
       })
       setCfg(data)
       notifications.show({ title: 'Configuração tributária salva', message: `CRT dos documentos: ${data.crt}`, color: 'green' })
@@ -177,6 +180,30 @@ export function ReformaTributariaSecao() {
               })}
             </Table.Tbody>
           </Table>
+        </div>
+
+        <div>
+          <Text size="sm" fw={600} mb={4}>Código de benefício fiscal (cBenef) por CST de ICMS</Text>
+          <Text size="xs" c="dimmed" mb="xs">
+            Exigido por algumas UFs em cada item da NF-e (ex.: RJ). Deixe em branco o CST que não leva código.
+          </Text>
+          <Group gap="sm">
+            {CSTS_CBENEF.map((cst) => (
+              <TextInput
+                key={cst}
+                size="xs"
+                w={130}
+                label={`CST ${cst}`}
+                placeholder="ex.: RJ822377"
+                maxLength={10}
+                value={cfg.cBenefPorCst?.[cst] ?? ''}
+                onChange={(e) => {
+                  const v = e.currentTarget.value.toUpperCase()
+                  setCfg((c) => (c ? { ...c, cBenefPorCst: { ...(c.cBenefPorCst ?? {}), [cst]: v } } : c))
+                }}
+              />
+            ))}
+          </Group>
         </div>
 
         <Alert variant="light" icon={<IconInfoCircle size={16} />}>
