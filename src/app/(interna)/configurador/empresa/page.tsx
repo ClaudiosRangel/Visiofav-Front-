@@ -16,6 +16,7 @@ import { GEO_KEYS } from '@/data/types/geo'
 import { getUserPerfil } from '@/hooks/usePerfilGuard'
 import { IntegracaoTabContent } from './IntegracaoTabContent'
 import { ReformaTributariaSecao } from './ReformaTributariaSecao'
+import { CredencialReceitaSecao } from './CredencialReceitaSecao'
 
 const UFS = ['AC','AL','AP','AM','BA','CE','DF','ES','GO','MA','MT','MS','MG','PA','PB','PR','PE','PI','RJ','RN','RS','RO','RR','SC','SP','SE','TO'].map(u => ({ value: u, label: u }))
 
@@ -327,6 +328,7 @@ export default function EmpresaPage() {
               <div className="flex flex-col gap-4">
                 {/* Enquadramento (MEI, Simples, Presumido, Real…) e Reforma Tributária: gravados à parte. */}
                 <ReformaTributariaSecao />
+                <CredencialReceitaSecao />
                 <div className="grid grid-cols-2 gap-4">
                   <Controller name="ambienteNfe" control={control} render={({ field }) => (
                     <Select

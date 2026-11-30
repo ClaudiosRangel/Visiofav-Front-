@@ -47,6 +47,128 @@ const SIT: Record<Situacao, { texto: string; cor: string }> = {
 }
 const MODELO: Record<string, string> = { '55': 'NF-e', '65': 'NFC-e', '57': 'CT-e' }
 
+interface Solicitacao {
+  id: string
+  tipo: 'DEBITO' | 'CREDITO'
+  situacao: string
+  mensagem: string | null
+  linhas: number | null
+  solicitadoEm: string
+}
+interface Solicitacoes {
+  ultimas: Solicitacao[]
+  usoHoje: { DEBITO: number; CREDITO: number; limite: number }
+}
+const SIT_SOL: Record<string, { texto: string; cor: string }> = {
+  PENDENTE: { texto: 'Aguardando a Receita', cor: 'gray' },
+  EM_PROCESSAMENTO: { texto: 'Receita processando', cor: 'blue' },
+  CONCLUIDA: { texto: 'Pronto, baixando', cor: 'cyan' },
+  IMPORTADA: { texto: 'Importado', cor: 'green' },
+  ERRO: { texto: 'Erro', cor: 'red' },
+  EXPIRADA: { texto: 'Expirou', cor: 'orange' },
+}
+
+/** Busca automática na Receita: solicitar → acompanhar → importar. */
+function BuscaReceita({ onImportado }: { onImportado: () => void }) {
+  const [cred, setCred] = useState<{ configurada: boolean } | null>(null)
+  const [sol, setSol] = useState<Solicitacoes | null>(null)
+  const [ocupado, setOcupado] = useState<'solicitar' | 'atualizar' | null>(null)
+
+  const carregar = useCallback(async () => {
+    try {
+      const [c, s] = await Promise.all([
+        api.get<{ configurada: boolean }>('/fiscal/reforma-tributaria/fisco/credencial'),
+        api.get<Solicitacoes>('/fiscal/reforma-tributaria/fisco/solicitacoes'),
+      ])
+      setCred(c.data)
+      setSol(s.data)
+    } catch {
+      setCred({ configurada: false })
+    }
+  }, [])
+
+  useEffect(() => {
+    void carregar()
+  }, [carregar])
+
+  const solicitar = async () => {
+    setOcupado('solicitar')
+    try {
+      const { data } = await api.post<{ resultado: Array<{ tipo: string; ok: boolean; mensagem: string }> }>('/fiscal/reforma-tributaria/fisco/solicitar', {})
+      for (const r of data.resultado) {
+        notifications.show({ title: r.tipo === 'CREDITO' ? 'Créditos' : 'Débitos', message: r.mensagem, color: r.ok ? 'green' : 'yellow' })
+      }
+      await carregar()
+    } catch (e: any) {
+      notifications.show({ title: 'Erro', message: e?.response?.data?.message || 'Falha ao solicitar', color: 'red' })
+    } finally {
+      setOcupado(null)
+    }
+  }
+
+  const atualizar = async () => {
+    setOcupado('atualizar')
+    try {
+      const { data } = await api.post<{ verificadas: number; importadas: number }>('/fiscal/reforma-tributaria/fisco/atualizar')
+      notifications.show({
+        title: 'Receita consultada',
+        message: data.importadas > 0 ? `${data.importadas} arquivo(s) importado(s)` : data.verificadas > 0 ? 'Ainda processando na Receita; tente mais tarde' : 'Nada pendente',
+        color: data.importadas > 0 ? 'green' : 'blue',
+      })
+      await carregar()
+      if (data.importadas > 0) onImportado()
+    } catch (e: any) {
+      notifications.show({ title: 'Erro', message: e?.response?.data?.message || 'Falha ao consultar', color: 'red' })
+    } finally {
+      setOcupado(null)
+    }
+  }
+
+  if (!cred) return null
+  if (!cred.configurada) {
+    return (
+      <Alert color="blue" variant="light">
+        Para buscar direto da Receita, cadastre a credencial em Configurador → Empresa → aba Fiscal → &quot;Credencial da
+        Receita Federal&quot;.
+      </Alert>
+    )
+  }
+  const pendentes = sol?.ultimas.filter((s) => ['PENDENTE', 'EM_PROCESSAMENTO', 'CONCLUIDA'].includes(s.situacao)).length ?? 0
+  return (
+    <Paper withBorder p="sm">
+      <Group justify="space-between" align="flex-start">
+        <div>
+          <Text fw={600}>Buscar na Receita Federal</Text>
+          <Text size="xs" c="dimmed">
+            1) Clique em &quot;Solicitar&quot;. 2) A Receita leva de minutos a algumas horas. 3) Clique em &quot;Buscar resultado&quot;.
+            Limite de {sol?.usoHoje.limite ?? 4} pedidos por dia (hoje: débitos {sol?.usoHoje.DEBITO ?? 0}, créditos {sol?.usoHoje.CREDITO ?? 0}).
+          </Text>
+        </div>
+        <Group>
+          <Button loading={ocupado === 'solicitar'} disabled={!!ocupado} onClick={() => void solicitar()}>Solicitar à Receita</Button>
+          <Button variant="light" loading={ocupado === 'atualizar'} disabled={!!ocupado} onClick={() => void atualizar()}>
+            Buscar resultado{pendentes > 0 ? ` (${pendentes})` : ''}
+          </Button>
+        </Group>
+      </Group>
+      {sol && sol.ultimas.length > 0 && (
+        <Table mt="xs" verticalSpacing={2} fz="xs">
+          <Table.Tbody>
+            {sol.ultimas.slice(0, 6).map((s) => (
+              <Table.Tr key={s.id}>
+                <Table.Td>{new Date(s.solicitadoEm).toLocaleString('pt-BR')}</Table.Td>
+                <Table.Td>{s.tipo === 'CREDITO' ? 'Créditos' : 'Débitos'}</Table.Td>
+                <Table.Td><Badge size="xs" variant="light" color={SIT_SOL[s.situacao]?.cor ?? 'gray'}>{SIT_SOL[s.situacao]?.texto ?? s.situacao}</Badge></Table.Td>
+                <Table.Td c="dimmed">{s.linhas != null ? `${s.linhas} documento(s) · ` : ''}{s.mensagem ?? ''}</Table.Td>
+              </Table.Tr>
+            ))}
+          </Table.Tbody>
+        </Table>
+      )}
+    </Paper>
+  )
+}
+
 export function ConferenciaFisco({ competencia }: { competencia: string }) {
   const [dados, setDados] = useState<Conferencia | null>(null)
   const [carregando, setCarregando] = useState(false)
@@ -98,15 +220,16 @@ export function ConferenciaFisco({ competencia }: { competencia: string }) {
   const bloco = dados?.[visao]
   return (
     <Stack gap="sm">
+      <BuscaReceita onImportado={() => void carregar()} />
       <Group justify="space-between" align="flex-end">
         <Text size="sm" c="dimmed" maw={700}>
-          Importe os arquivos JSON de débitos e de créditos baixados das APIs da apuração assistida da Receita (pode
-          ser mais de um: as consultas são incrementais e cada arquivo atualiza o anterior).
+          Sem a credencial, importe aqui os arquivos JSON de débitos e de créditos baixados da Receita (pode ser mais de
+          um: as consultas são incrementais e cada arquivo atualiza o anterior).
         </Text>
         <FileButton resetRef={resetRef} onChange={(f) => void importar(f)} accept="application/json,.json" multiple>
           {(props) => (
-            <Button {...props} leftSection={<IconUpload size={16} />} loading={enviando} variant="light">
-              Importar arquivos da Receita
+            <Button {...props} leftSection={<IconUpload size={16} />} loading={enviando} variant="default">
+              Importar arquivo manualmente
             </Button>
           )}
         </FileButton>
