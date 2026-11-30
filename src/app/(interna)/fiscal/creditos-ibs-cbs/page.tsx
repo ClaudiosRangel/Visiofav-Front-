@@ -7,7 +7,8 @@
  * fornecedor. Itens de uso ou consumo pessoal podem ser marcados como "sem direito".
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Alert, Badge, Button, Card, Group, Loader, Modal, Paper, Select, SimpleGrid, Stack, Table, Text, TextInput, Tooltip } from '@mantine/core'
+import { Alert, Badge, Button, Card, Group, Loader, Modal, Paper, Select, SimpleGrid, Stack, Table, Tabs, Text, TextInput, Tooltip } from '@mantine/core'
+import { LiberacaoCreditos } from './LiberacaoCreditos'
 import { IconAlertCircle, IconRefresh } from '@tabler/icons-react'
 import { notifications } from '@mantine/notifications'
 import { api } from '@/lib/api'
@@ -31,6 +32,26 @@ interface Credito {
   valorCbs: number
   status: Status
   motivo: string | null
+  competencia?: string
+  liberacaoModo?: string | null
+  liberadoEm?: string | null
+  competenciaApropriacao?: string | null
+}
+
+const MODO_TEXTO: Record<string, string> = {
+  PAGAMENTO_FORNECEDOR: 'pagamento pelo fornecedor',
+  SPLIT_PAYMENT: 'split payment',
+  RECOLHIMENTO_ADQUIRENTE: 'recolhimento pela empresa',
+  COMPENSACAO: 'compensação do fornecedor',
+  RESPONSAVEL: 'pagamento por responsável',
+}
+
+function dicaItem(c: Credito, padrao: string) {
+  if (c.status === 'LIBERADO' && c.liberadoEm) {
+    const modo = MODO_TEXTO[c.liberacaoModo ?? ''] ?? c.liberacaoModo ?? ''
+    return `Liberado em ${new Date(c.liberadoEm).toLocaleDateString('pt-BR')} (${modo}); entra na apuração de ${c.competenciaApropriacao ?? c.competencia}`
+  }
+  return c.motivo || padrao
 }
 interface Resposta {
   competencia: string
@@ -107,6 +128,16 @@ export default function CreditosIbsCbsPage() {
     }
   }
 
+  const desfazerLiberacao = async (c: Credito) => {
+    try {
+      await api.post(`/fiscal/reforma-tributaria/creditos/nota/${c.chaveAcesso}/reverter`)
+      notifications.show({ title: 'Liberação desfeita', message: 'Os créditos da nota voltaram a aguardar pagamento', color: 'blue' })
+      await carregar()
+    } catch (e: any) {
+      notifications.show({ title: 'Erro', message: e?.response?.data?.message || 'Falha ao desfazer', color: 'red' })
+    }
+  }
+
   const r = dados?.resumo
   return (
     <Stack gap="md">
@@ -153,6 +184,15 @@ export default function CreditosIbsCbsPage() {
         </Group>
       )}
 
+      <Tabs defaultValue="itens" keepMounted={false}>
+        <Tabs.List>
+          <Tabs.Tab value="itens">Itens da competência</Tabs.Tab>
+          <Tabs.Tab value="liberacao">Aguardando pagamento do fornecedor</Tabs.Tab>
+        </Tabs.List>
+        <Tabs.Panel value="liberacao" pt="sm">
+          <LiberacaoCreditos onAlterado={() => void carregar()} />
+        </Tabs.Panel>
+        <Tabs.Panel value="itens" pt="sm">
       <Paper withBorder p="sm">
         {carregando && !dados ? (
           <Group><Loader size="sm" /><Text size="sm">Lendo as notas de compra…</Text></Group>
@@ -187,12 +227,14 @@ export default function CreditosIbsCbsPage() {
                     <Table.Td ta="right">{moeda(c.valorIbsUf + c.valorIbsMun)}</Table.Td>
                     <Table.Td ta="right">{moeda(c.valorCbs)}</Table.Td>
                     <Table.Td>
-                      <Tooltip label={c.motivo || ROTULO[c.status].dica} multiline w={260}>
+                      <Tooltip label={dicaItem(c, ROTULO[c.status].dica)} multiline w={260}>
                         <Badge color={ROTULO[c.status].cor} variant="light">{ROTULO[c.status].texto}</Badge>
                       </Tooltip>
                     </Table.Td>
                     <Table.Td>
-                      {c.status === 'SEM_DIREITO' ? (
+                      {c.status === 'LIBERADO' && c.liberadoEm ? (
+                        <Button size="compact-xs" variant="subtle" onClick={() => void desfazerLiberacao(c)}>Desfazer</Button>
+                      ) : c.status === 'SEM_DIREITO' ? (
                         <Button size="compact-xs" variant="subtle" onClick={() => void alternarDireito(c, false)}>Reativar</Button>
                       ) : c.status !== 'SEM_DESTAQUE' ? (
                         <Button size="compact-xs" variant="subtle" color="red" onClick={() => { setMarcando(c); setMotivo('') }}>Sem direito</Button>
@@ -205,6 +247,8 @@ export default function CreditosIbsCbsPage() {
           </Table.ScrollContainer>
         )}
       </Paper>
+        </Tabs.Panel>
+      </Tabs>
 
       <Modal opened={!!marcando} onClose={() => setMarcando(null)} title="Marcar item sem direito a crédito">
         <Stack>
