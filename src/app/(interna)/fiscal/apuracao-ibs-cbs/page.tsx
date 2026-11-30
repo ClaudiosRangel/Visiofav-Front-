@@ -6,7 +6,8 @@
  * ressarcimento (art. 39) é informado no fechamento.
  */
 import { useCallback, useEffect, useState } from 'react'
-import { Alert, Badge, Button, Card, Checkbox, Group, Loader, Modal, NumberInput, Paper, Select, SimpleGrid, Stack, Table, Text, TextInput } from '@mantine/core'
+import { Alert, Badge, Button, Card, Checkbox, Group, Loader, Modal, NumberInput, Paper, Select, SimpleGrid, Stack, Table, Tabs, Text, TextInput } from '@mantine/core'
+import { ConferenciaFisco } from './ConferenciaFisco'
 import { IconAlertCircle, IconLock, IconLockOpen, IconRefresh } from '@tabler/icons-react'
 import { notifications } from '@mantine/notifications'
 import { api } from '@/lib/api'
@@ -169,6 +170,16 @@ export default function ApuracaoIbsCbsPage() {
 
       {erro && <Alert color="red" icon={<IconAlertCircle size={16} />}>{erro}</Alert>}
 
+      <Tabs defaultValue="apuracao" keepMounted={false}>
+        <Tabs.List>
+          <Tabs.Tab value="apuracao">Apuração</Tabs.Tab>
+          <Tabs.Tab value="conferencia">Conferência com a Receita (CBS)</Tabs.Tab>
+        </Tabs.List>
+        <Tabs.Panel value="conferencia" pt="sm">
+          <ConferenciaFisco competencia={competencia} />
+        </Tabs.Panel>
+        <Tabs.Panel value="apuracao" pt="sm">
+        <Stack gap="md">
       {dados && (
         <Group gap="xs">
           <Badge color={dados.status === 'FECHADA' ? 'green' : 'gray'} variant="light" size="lg">
@@ -237,6 +248,9 @@ export default function ApuracaoIbsCbsPage() {
           </Table.ScrollContainer>
         )}
       </Paper>
+        </Stack>
+        </Tabs.Panel>
+      </Tabs>
 
       <Modal opened={fechando} onClose={() => setFechando(false)} title={`Fechar competência ${competencia}`}>
         <Stack>
