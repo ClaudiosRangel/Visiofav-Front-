@@ -187,6 +187,7 @@ const MODULE_MENUS: Record<string, ModuleConfig> = {
         label: 'Obrigações', icon: IconClipboardCheck, items: [
           { icon: IconFileText, label: 'SPED', href: '/fiscal/sped' },
           { icon: IconChartBar, label: 'Apuração', href: '/fiscal/apuracao' },
+          { icon: IconReceipt, label: 'Créditos IBS/CBS', href: '/fiscal/creditos-ibs-cbs' },
           { icon: IconReceipt, label: 'GNRE', href: '/fiscal/gnre' },
         ],
       },
