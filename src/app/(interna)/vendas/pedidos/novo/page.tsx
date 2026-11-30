@@ -113,6 +113,11 @@ function NovoPedidoVendaContent() {
         acrescimoGeral: pedidoExistente.acrescimoGeral ?? undefined,
         observacao: pedidoExistente.observacao || undefined,
         observacaoNota: pedidoExistente.observacaoNota || undefined,
+        volumeQuantidade: pedidoExistente.volumeQuantidade ?? undefined,
+        volumeEspecie: pedidoExistente.volumeEspecie ?? undefined,
+        pesoLiquido: pedidoExistente.pesoLiquido != null ? Number(pedidoExistente.pesoLiquido) : undefined,
+        pesoBruto: pedidoExistente.pesoBruto != null ? Number(pedidoExistente.pesoBruto) : undefined,
+        vencimentos: pedidoExistente.vencimentos ?? undefined,
         orcamentoOrigemId: undefined,
         itens: (pedidoExistente.itens || []).map((item) => ({
           produtoId: item.produtoId,

@@ -40,6 +40,7 @@ export function getProgressColor(quantidadeFaturada: number, quantidade: number)
 // === Status-Based Field Disabling ===
 const CAMPOS_EDITAVEIS_CONFIRMADO = [
   'observacao', 'observacaoNota', 'prioridade',
+  'volumeQuantidade', 'volumeEspecie', 'pesoLiquido', 'pesoBruto', 'vencimentos',
   'dataEntrega', 'transportadoraId', 'modalidadeFrete', 'enderecoEntrega',
 ] as const
 
@@ -79,6 +80,11 @@ export const FIELD_TO_TAB: Record<string, string> = {
   itens: 'itens',
   observacao: 'observacoes',
   observacaoNota: 'observacoes',
+  volumeQuantidade: 'observacoes',
+  volumeEspecie: 'observacoes',
+  pesoLiquido: 'observacoes',
+  pesoBruto: 'observacoes',
+  vencimentos: 'observacoes',
 }
 
 /** @deprecated Use FIELD_TO_TAB — kept for backward compatibility */

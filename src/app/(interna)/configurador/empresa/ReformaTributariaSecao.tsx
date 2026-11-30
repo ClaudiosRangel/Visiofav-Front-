@@ -28,6 +28,11 @@ interface Config {
   pisCofinsPerc: number
   aliquotas: Record<string, Aliquotas>
   cBenefPorCst: Record<string, string>
+  orcAplicar: boolean
+  orcAno: number | null
+  orcRemoverPisCofins: boolean
+  orcCreditoMateriais: boolean
+  orcIcmsPerc: number
   aliquotasPadrao: Record<string, Required<Aliquotas>>
   enquadramentos: Array<{ value: Enquadramento; label: string; crt: number }>
 }
@@ -77,6 +82,11 @@ export function ReformaTributariaSecao() {
         pisCofinsPerc: cfg.pisCofinsPerc,
         aliquotas: cfg.aliquotas,
         cBenefPorCst: cfg.cBenefPorCst,
+        orcAplicar: cfg.orcAplicar,
+        orcAno: cfg.orcAno,
+        orcRemoverPisCofins: cfg.orcRemoverPisCofins,
+        orcCreditoMateriais: cfg.orcCreditoMateriais,
+        orcIcmsPerc: cfg.orcIcmsPerc,
       })
       setCfg(data)
       notifications.show({ title: 'Configuração tributária salva', message: `CRT dos documentos: ${data.crt}`, color: 'green' })
@@ -205,6 +215,51 @@ export function ReformaTributariaSecao() {
             ))}
           </Group>
         </div>
+
+        <Paper withBorder p="sm" bg="var(--mantine-color-default)">
+          <Stack gap="xs">
+            <Switch
+              label="Aplicar a Reforma Tributária no orçamento gráfico"
+              description="Ligado: o IBS/CBS do ano escolhido entra no custo e no valor de todos os orçamentos em aberto. Em 2026 o valor só aparece como informação."
+              checked={cfg.orcAplicar}
+              onChange={(e) => set({ orcAplicar: e.currentTarget.checked })}
+            />
+            {cfg.orcAplicar && (
+              <Group grow align="flex-start">
+                <Select
+                  label="Ano de referência do orçamento"
+                  data={[{ value: '', label: 'Ano corrente' }, ...ANOS.map((a) => ({ value: a, label: a }))]}
+                  value={cfg.orcAno ? String(cfg.orcAno) : ''}
+                  allowDeselect={false}
+                  onChange={(v) => set({ orcAno: v ? Number(v) : null })}
+                />
+                <Switch
+                  mt="lg"
+                  label="Tirar PIS/Cofins do custo de venda (2027+)"
+                  checked={cfg.orcRemoverPisCofins}
+                  onChange={(e) => set({ orcRemoverPisCofins: e.currentTarget.checked })}
+                />
+                <Switch
+                  mt="lg"
+                  label="Abater o crédito de IBS/CBS dos materiais"
+                  checked={cfg.orcCreditoMateriais}
+                  onChange={(e) => set({ orcCreditoMateriais: e.currentTarget.checked })}
+                />
+                <NumberInput
+                  label="ICMS fora da base (%)"
+                  description="Só vale com 'Base do IBS/CBS sem o ICMS'"
+                  value={cfg.orcIcmsPerc}
+                  min={0}
+                  max={100}
+                  decimalScale={2}
+                  decimalSeparator=","
+                  disabled={!cfg.baseExcluiIcms}
+                  onChange={(v) => set({ orcIcmsPerc: typeof v === 'number' ? v : 0 })}
+                />
+              </Group>
+            )}
+          </Stack>
+        </Paper>
 
         <Alert variant="light" icon={<IconInfoCircle size={16} />}>
           O CT-e já sai com o grupo IBS/CBS conforme esta configuração. Confirme com a contabilidade o CST e a classificação tributária

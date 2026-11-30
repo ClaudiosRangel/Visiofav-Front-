@@ -78,6 +78,11 @@ export interface PedidoVenda {
   acrescimoGeral?: number
   observacao?: string
   observacaoNota?: string
+  volumeQuantidade?: number | null
+  volumeEspecie?: string | null
+  pesoLiquido?: number | string | null
+  pesoBruto?: number | string | null
+  vencimentos?: string | null
   dataLimiteAtendimento?: string
   valorTotal: number
   itens: ItemPedidoVenda[]

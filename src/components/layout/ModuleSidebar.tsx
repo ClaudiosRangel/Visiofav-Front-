@@ -189,6 +189,7 @@ const MODULE_MENUS: Record<string, ModuleConfig> = {
           { icon: IconChartBar, label: 'Apuração', href: '/fiscal/apuracao' },
           { icon: IconReceipt, label: 'Créditos IBS/CBS', href: '/fiscal/creditos-ibs-cbs' },
           { icon: IconChartBar, label: 'Apuração IBS/CBS', href: '/fiscal/apuracao-ibs-cbs' },
+          { icon: IconFileText, label: 'Diagnóstico do cadastro', href: '/fiscal/diagnostico-cadastro' },
           { icon: IconReceipt, label: 'GNRE', href: '/fiscal/gnre' },
         ],
       },

@@ -69,6 +69,18 @@ export const pedidoVendaSchema = z.object({
   // Observações
   observacao: z.string().max(1000).optional(),
   observacaoNota: z.string().max(2000).optional(),
+
+  // Nota fiscal: volumes e vencimentos das duplicatas
+  volumeQuantidade: z.number().int().min(0).optional().nullable(),
+  volumeEspecie: z.string().max(60).optional().nullable(),
+  pesoLiquido: z.number().min(0).optional().nullable(),
+  pesoBruto: z.number().min(0).optional().nullable(),
+  vencimentos: z
+    .string()
+    .max(120)
+    .regex(/^\s*(\d{1,3}\s*[/;, ]\s*)*\d{1,3}\s*$|^\s*$/, 'Use os dias separados por barra, ex.: 28/35/42')
+    .optional()
+    .nullable(),
 }).superRefine((data, ctx) => {
   // Cross-field: endereço parcial exige todos os campos
   if (data.enderecoEntrega) {

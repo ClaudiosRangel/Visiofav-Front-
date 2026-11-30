@@ -30,6 +30,7 @@ import RelatorioItem from './RelatorioItem'
 import EncaixeArquivoModal from './EncaixeArquivoModal'
 import EditarCabecalhoModal from './EditarCabecalhoModal'
 import FechamentoOrcamento from './FechamentoOrcamento'
+import { ReformaTributariaOrcamento, type ReformaOrcamento } from './ReformaTributariaOrcamento'
 import { OpModalOpcoes, useEmissaoOp, type OpcoesEmissaoOp } from './EmitirOp'
 
 import { useOrcamentoHierarquia } from './_hooks/useOrcamentoHierarquia'
@@ -94,6 +95,7 @@ interface OrcamentoDetalhe {
   itens?: Array<{ id: string }> | null
   custoProducaoConsolidado?: number | string | null
   valorTotalConsolidado?: number | string | null
+  reformaTributaria?: ReformaOrcamento | null
   calculoOrigem?: { id: string; numero: number | null; numeroCalcgraf: number | null } | null
   prazoPagamentoId?: string | null
   prazoPagamento?: string | null
@@ -553,6 +555,8 @@ function OrcamentoDetalheConteudo() {
                 ) : null
               }
               detalhe={
+                <>
+                <ReformaTributariaOrcamento reforma={orcamento.reformaTributaria ?? null} />
                 <FechamentoOrcamento
                   orcamentoId={id}
                   resultado={orcamento.resultadoCalculo}
@@ -562,6 +566,7 @@ function OrcamentoDetalheConteudo() {
                   podeEditar={['RASCUNHO', 'ENVIADO', 'APROVADO'].includes(orcamento.status)}
                   onRecalculado={() => { void atualizarTudo() }}
                 />
+                </>
               }
             />
           </Tabs.Panel>

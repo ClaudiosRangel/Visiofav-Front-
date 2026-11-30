@@ -1,6 +1,6 @@
 'use client'
 
-import { Textarea, Stack, Text } from '@mantine/core'
+import { Group, NumberInput, Textarea, TextInput, Stack, Text } from '@mantine/core'
 import { Controller, useFormContext } from 'react-hook-form'
 import type { PedidoVendaFormValues } from '@/lib/schemas/pedidoVendaSchema'
 
@@ -54,6 +54,54 @@ export function SecaoObservacoes({ disabled }: SecaoObservacoesProps) {
               {(field.value ?? '').length}/2000
             </Text>
           </div>
+        )}
+      />
+
+      <Text size="sm" fw={600}>Nota fiscal: volumes e vencimentos</Text>
+      <Group grow align="flex-start">
+        <Controller
+          name="volumeQuantidade"
+          control={control}
+          render={({ field }) => (
+            <NumberInput label="Qtd. de volumes" min={0} allowDecimal={false} disabled={disabled} value={field.value ?? ''} onChange={(v) => field.onChange(typeof v === 'number' ? v : null)} />
+          )}
+        />
+        <Controller
+          name="volumeEspecie"
+          control={control}
+          render={({ field }) => (
+            <TextInput label="Espécie" placeholder="ex.: CAIXA, FARDO" maxLength={60} disabled={disabled} value={field.value ?? ''} onChange={(e) => field.onChange(e.currentTarget.value || null)} />
+          )}
+        />
+        <Controller
+          name="pesoLiquido"
+          control={control}
+          render={({ field }) => (
+            <NumberInput label="Peso líquido (kg)" min={0} decimalScale={3} decimalSeparator="," disabled={disabled} value={field.value ?? ''} onChange={(v) => field.onChange(typeof v === 'number' ? v : null)} />
+          )}
+        />
+        <Controller
+          name="pesoBruto"
+          control={control}
+          render={({ field }) => (
+            <NumberInput label="Peso bruto (kg)" min={0} decimalScale={3} decimalSeparator="," disabled={disabled} value={field.value ?? ''} onChange={(v) => field.onChange(typeof v === 'number' ? v : null)} />
+          )}
+        />
+      </Group>
+      <Controller
+        name="vencimentos"
+        control={control}
+        render={({ field, fieldState }) => (
+          <TextInput
+            label="Vencimentos das duplicatas (dias)"
+            description="Dias após a emissão, separados por barra (ex.: 28/35/42). Em branco: usa o prazo do orçamento ou 30 dias por parcela da condição de pagamento."
+            placeholder="28/35/42"
+            maxLength={120}
+            disabled={disabled}
+            error={fieldState.error?.message}
+            value={field.value ?? ''}
+            onChange={(e) => field.onChange(e.currentTarget.value || null)}
+          />
         )}
       />
     </Stack>
