@@ -15,14 +15,9 @@ import { GeocodificarEmpresaButton } from '@/components/geo/GeocodificarEmpresaB
 import { GEO_KEYS } from '@/data/types/geo'
 import { getUserPerfil } from '@/hooks/usePerfilGuard'
 import { IntegracaoTabContent } from './IntegracaoTabContent'
+import { ReformaTributariaSecao } from './ReformaTributariaSecao'
 
 const UFS = ['AC','AL','AP','AM','BA','CE','DF','ES','GO','MA','MT','MS','MG','PA','PB','PR','PE','PI','RJ','RN','RS','RO','RR','SC','SP','SE','TO'].map(u => ({ value: u, label: u }))
-
-const REGIMES_TRIBUTARIOS = [
-  { value: '1', label: '1 - Simples Nacional / MEI (Microempresa)' },
-  { value: '2', label: '2 - Lucro Presumido' },
-  { value: '3', label: '3 - Lucro Real' },
-]
 
 const AMBIENTES_NFE = [
   { value: '1', label: '1 - Produção' },
@@ -153,7 +148,7 @@ export default function EmpresaPage() {
     const { cnpj, regimeTributario, ambienteNfe, ambienteCte, serieNfe, proximoNumeroNfe, serieCte, proximoNumeroCte, codigoMunicipio, ...rest } = data
     const payload: any = {
       ...rest,
-      regimeTributario: regimeTributario ? Number(regimeTributario) : undefined,
+      // O regime é gravado pela seção de enquadramento (que mantém o campo antigo coerente).
       ambienteNFe: ambienteNfe ? Number(ambienteNfe) : undefined,
       ambienteCTe: ambienteCte ? Number(ambienteCte) : undefined,
       serieNFe: serieNfe ? Number(serieNfe) : undefined,
@@ -330,16 +325,9 @@ export default function EmpresaPage() {
             {/* ABA FISCAL */}
             <Tabs.Panel value="fiscal">
               <div className="flex flex-col gap-4">
+                {/* Enquadramento (MEI, Simples, Presumido, Real…) e Reforma Tributária: gravados à parte. */}
+                <ReformaTributariaSecao />
                 <div className="grid grid-cols-2 gap-4">
-                  <Controller name="regimeTributario" control={control} render={({ field }) => (
-                    <Select
-                      label="Regime Tributário"
-                      data={REGIMES_TRIBUTARIOS}
-                      clearable
-                      value={field.value || null}
-                      onChange={(v) => field.onChange(v || '')}
-                    />
-                  )} />
                   <Controller name="ambienteNfe" control={control} render={({ field }) => (
                     <Select
                       label="Ambiente NF-e"
