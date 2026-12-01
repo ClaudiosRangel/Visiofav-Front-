@@ -8,6 +8,7 @@ import { ListagemFiscal, type ColumnDef, type FilterConfig } from '@/components/
 import { StatusBadge, FISCAL_STATUS_COLORS } from '@/components/fiscal/StatusBadge'
 import { ModalCancelamento } from '@/components/fiscal/ModalCancelamento'
 import { ModalCartaCorrecao } from '@/components/fiscal/ModalCartaCorrecao'
+import { ModalNotaAjusteIbsCbs } from '@/components/fiscal/ModalNotaAjusteIbsCbs'
 import { useNfe, abrirDanfe, baixarXmlNfe } from '@/data/hooks/fiscal/useNfe'
 
 interface NfeItem {
@@ -84,6 +85,7 @@ export default function NfePage() {
 
   const [cancelarItemId, setCancelarItemId] = useState<string | null>(null)
   const [cceItemId, setCceItemId] = useState<string | null>(null)
+  const [ajusteItemId, setAjusteItemId] = useState<string | null>(null)
 
   async function handleDanfe(id: string) {
     try {
@@ -194,6 +196,9 @@ export default function NfePage() {
                   <Button size="compact-xs" variant="subtle" color="teal" onClick={() => setCceItemId(item.id)}>
                     Carta de Correção
                   </Button>
+                  <Button size="compact-xs" variant="subtle" color="violet" onClick={() => setAjusteItemId(item.id)}>
+                    Crédito/Débito IBS/CBS
+                  </Button>
                 </>
               )}
               {rejeitada && (
@@ -218,6 +223,8 @@ export default function NfePage() {
         onConfirm={handleCancelar}
         loading={cancelarMutation.isPending}
       />
+
+      <ModalNotaAjusteIbsCbs documentoId={ajusteItemId} onClose={() => setAjusteItemId(null)} onEmitida={() => window.location.reload()} />
 
       <ModalCartaCorrecao
         opened={!!cceItemId}

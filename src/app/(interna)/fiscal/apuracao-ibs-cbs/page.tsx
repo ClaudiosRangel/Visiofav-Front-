@@ -22,6 +22,7 @@ interface Tributo {
   saldoCredor: number
   ressarcimento: number
   saldoTransportar: number
+  compensacaoPisCofins?: number
 }
 interface Documento {
   chaveAcesso: string
@@ -43,6 +44,7 @@ interface Apuracao {
   saldoAnteriorOrigem: string | null
   ressarcimento: { enquadramento: string; data: string; limiteAnalise: string } | null
   fechadoEm: string | null
+  saldoPisCofins?: { informado: boolean; valor: number; referencia: string | null; utilizado: number; disponivel: number }
   documentos: Documento[]
   avisos: string[]
 }
@@ -78,6 +80,7 @@ function CardTributo({ nome, t, pendente }: { nome: string; t: Tributo; pendente
           <Text fw={600}>{t.aPagar > 0 ? 'A pagar' : 'Saldo a recuperar'}</Text>
           <Text fw={700} c={t.aPagar > 0 ? 'red' : 'green'}>{moeda(t.aPagar > 0 ? t.aPagar : t.saldoCredor)}</Text>
         </Group>
+        {(t.compensacaoPisCofins ?? 0) > 0 && linha('Pago com saldo de PIS/Cofins (já descontado)', t.compensacaoPisCofins ?? 0)}
         {t.ressarcimento > 0 && linha('Ressarcimento pedido', t.ressarcimento)}
         {t.saldoTransportar > 0 && linha('Saldo para a próxima competência', t.saldoTransportar)}
         {pendente > 0 && <Text size="xs" c="yellow.8">Créditos aguardando pagamento do fornecedor: {moeda(pendente)}</Text>}
@@ -97,6 +100,21 @@ export default function ApuracaoIbsCbsPage() {
   const [ressCbs, setRessCbs] = useState<number>(0)
   const [enq, setEnq] = useState<string | null>(null)
   const [salvando, setSalvando] = useState(false)
+  const [compPis, setCompPis] = useState<number>(0)
+  const [editSaldo, setEditSaldo] = useState(false)
+  const [saldoValor, setSaldoValor] = useState<number>(0)
+  const [saldoRef, setSaldoRef] = useState('')
+
+  const salvarSaldo = async () => {
+    try {
+      await api.put('/fiscal/reforma-tributaria/saldo-pis-cofins', { valor: saldoValor, referencia: saldoRef || null })
+      notifications.show({ title: 'Saldo de PIS/Cofins gravado', message: '', color: 'green' })
+      setEditSaldo(false)
+      await carregar()
+    } catch (e: any) {
+      notifications.show({ title: 'Erro', message: e?.response?.data?.message || 'Falha ao gravar', color: 'red' })
+    }
+  }
 
   const carregar = useCallback(async () => {
     if (!/^\d{4}-\d{2}$/.test(competencia)) return
@@ -122,6 +140,7 @@ export default function ApuracaoIbsCbsPage() {
       const temRess = ressIbs > 0 || ressCbs > 0
       const { data } = await api.post<Apuracao>(`/fiscal/reforma-tributaria/apuracao/${competencia}/fechar`, {
         ...(temRess ? { ressarcimento: { ibs: ressIbs, cbs: ressCbs }, enquadramento: enq } : {}),
+        ...(compPis > 0 ? { compensacaoPisCofins: compPis } : {}),
       })
       setDados(data)
       setFechando(false)
@@ -159,7 +178,7 @@ export default function ApuracaoIbsCbsPage() {
         <Checkbox label="Incluir homologação (conferência)" checked={homolog} onChange={(e) => setHomolog(e.currentTarget.checked)} mb={6} />
         <Button leftSection={<IconRefresh size={16} />} variant="light" onClick={() => void carregar()} loading={carregando}>Atualizar</Button>
         {dados?.status === 'ABERTA' && (
-          <Button leftSection={<IconLock size={16} />} disabled={homolog} onClick={() => { setRessIbs(0); setRessCbs(0); setEnq(null); setFechando(true) }}>
+          <Button leftSection={<IconLock size={16} />} disabled={homolog} onClick={() => { setRessIbs(0); setRessCbs(0); setEnq(null); setCompPis(0); setFechando(true) }}>
             Fechar competência
           </Button>
         )}
@@ -198,6 +217,30 @@ export default function ApuracaoIbsCbsPage() {
       {dados?.avisos.map((a) => (
         <Alert key={a} color="yellow" variant="light">{a}</Alert>
       ))}
+
+      {dados?.saldoPisCofins && (
+        <Paper withBorder p="sm">
+          <Group justify="space-between" align="flex-start">
+            <div>
+              <Text fw={600}>Saldo credor de PIS/Cofins até 2026</Text>
+              <Text size="xs" c="dimmed">
+                Saldo registrado na EFD-Contribuições de dezembro/2026. De 2027 em diante pode pagar a CBS (LC 214, art. 378); não abate o IBS.
+              </Text>
+              {dados.saldoPisCofins.informado ? (
+                <Text size="sm" mt={4}>
+                  Informado {moeda(dados.saldoPisCofins.valor)} · usado {moeda(dados.saldoPisCofins.utilizado)} · <b>disponível {moeda(dados.saldoPisCofins.disponivel)}</b>
+                  {dados.saldoPisCofins.referencia ? ` · ${dados.saldoPisCofins.referencia}` : ''}
+                </Text>
+              ) : (
+                <Text size="sm" mt={4} c="dimmed">Não informado.</Text>
+              )}
+            </div>
+            <Button size="xs" variant="light" onClick={() => { setSaldoValor(dados.saldoPisCofins?.valor ?? 0); setSaldoRef(dados.saldoPisCofins?.referencia ?? ''); setEditSaldo(true) }}>
+              {dados.saldoPisCofins.informado ? 'Alterar saldo' : 'Informar saldo'}
+            </Button>
+          </Group>
+        </Paper>
+      )}
 
       {r && dados && (
         <SimpleGrid cols={{ base: 1, md: 2 }}>
@@ -264,9 +307,33 @@ export default function ApuracaoIbsCbsPage() {
               <Text size="xs" c="dimmed">Sem manifestação do Fisco no prazo, o ressarcimento é pago em até 15 dias.</Text>
             </>
           )}
+          {r && !r.informativo && r.cbs.aPagar > 0 && (dados?.saldoPisCofins?.disponivel ?? 0) > 0 && (
+            <NumberInput
+              label={`Pagar CBS com saldo de PIS/Cofins (até ${moeda(Math.min(r.cbs.aPagar, dados!.saldoPisCofins!.disponivel))})`}
+              min={0}
+              max={Math.min(r.cbs.aPagar, dados!.saldoPisCofins!.disponivel)}
+              decimalScale={2}
+              decimalSeparator=","
+              thousandSeparator="."
+              value={compPis}
+              onChange={(v) => setCompPis(Number(v) || 0)}
+            />
+          )}
           <Group justify="flex-end">
             <Button variant="default" onClick={() => setFechando(false)}>Cancelar</Button>
             <Button onClick={() => void fechar()} loading={salvando} disabled={ressInvalido}>Fechar</Button>
+          </Group>
+        </Stack>
+      </Modal>
+
+      <Modal opened={editSaldo} onClose={() => setEditSaldo(false)} title="Saldo credor de PIS/Cofins até 2026">
+        <Stack>
+          <Text size="sm">Informe o saldo (PIS + Cofins) registrado na EFD-Contribuições de dezembro/2026. Só esse saldo pode compensar a CBS.</Text>
+          <NumberInput label="Saldo (R$)" min={0} decimalScale={2} decimalSeparator="," thousandSeparator="." value={saldoValor} onChange={(v) => setSaldoValor(Number(v) || 0)} />
+          <TextInput label="Referência" placeholder="ex.: EFD-Contribuições 12/2026, recibo nº…" maxLength={120} value={saldoRef} onChange={(e) => setSaldoRef(e.currentTarget.value)} />
+          <Group justify="flex-end">
+            <Button variant="default" onClick={() => setEditSaldo(false)}>Cancelar</Button>
+            <Button onClick={() => void salvarSaldo()}>Gravar</Button>
           </Group>
         </Stack>
       </Modal>
