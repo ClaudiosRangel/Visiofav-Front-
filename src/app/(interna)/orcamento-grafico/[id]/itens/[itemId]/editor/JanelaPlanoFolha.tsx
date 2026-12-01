@@ -91,6 +91,9 @@ export default function JanelaPlanoFolha({
   const atividadesDaFolha = useMemo(() => atividades.filter((a) => a.folhaId === folha?.id), [atividades, folha])
   if (!folha) return null
   const manuais = new Set(folha.camposManuais)
+  const linhasImpressao = folha.papel === 'MICRO'
+    ? []
+    : impressao.filter((i) => i && typeof i.processoImpressao === 'string' && i.processoImpressao.trim() !== '')
 
   const marca = (campo: string) =>
     manuais.has(campo) ? (
@@ -223,7 +226,22 @@ export default function JanelaPlanoFolha({
               </Table.Tr>
             </Table.Thead>
             <Table.Tbody>
-              {atividadesDaFolha.length === 0 ? (
+              {/* Impressão do plano (Offset Plana etc.) é uma atividade do plano, como no Calcgraf (tipo I). */}
+              {linhasImpressao.map((imp, i) => (
+                <Table.Tr key={`imp-${i}`}>
+                  <Table.Td>
+                    <Group gap={6} wrap="nowrap">
+                      <Text size="sm">{imp.processoImpressao}</Text>
+                      <Badge size="xs" variant="light" color="blue">Impressão{imp.cores ? ` ${imp.cores}` : ''}</Badge>
+                    </Group>
+                  </Table.Td>
+                  <Table.Td><Text size="sm">1x1</Text></Table.Td>
+                  <Table.Td><Text size="sm">{textoFormato(folha.formatoFolhaLarguraMm, folha.formatoFolhaAlturaMm)}</Text></Table.Td>
+                  <Table.Td ta="right"><Text size="sm">—</Text></Table.Td>
+                  <Table.Td />
+                </Table.Tr>
+              ))}
+              {atividadesDaFolha.length === 0 && linhasImpressao.length === 0 ? (
                 <Table.Tr><Table.Td colSpan={5}><Text size="sm" c="dimmed">Nenhuma atividade aplicada sobre este plano.</Text></Table.Td></Table.Tr>
               ) : (
                 atividadesDaFolha.map((a) => (
