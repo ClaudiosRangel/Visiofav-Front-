@@ -513,6 +513,10 @@ function materiaisParaCalculo(formData: WizardFormData): Record<string, unknown>
       computarCusto: true,
       valorUnitario: m.valorUnitario ?? 0,
       quantidade: m.quantidade ?? 1,
+      // Mantém a marca de seleção: sem ela o servidor tratava a linha como manual e o material
+      // escolhido na atividade era somado 2 vezes.
+      ...(m.origem ? { origem: m.origem } : {}),
+      ...(m.selecaoId ? { selecaoId: m.selecaoId } : {}),
     }))
   return itens.length ? { materiaisAcabamento: itens } : {}
 }

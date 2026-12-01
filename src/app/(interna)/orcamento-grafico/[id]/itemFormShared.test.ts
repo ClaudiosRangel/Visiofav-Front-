@@ -105,10 +105,11 @@ describe('montarPayloadCalculo', () => {
     expect('materiaisAcabamento' in p).toBe(false)
   })
 
-  it('com produto: envia só linhas com custo computado', () => {
+  it('com produto: envia só linhas com custo computado, mantendo a marca de seleção', () => {
     const p = montarPayloadCalculo({ ...INITIAL_ITEM, produtoGraficoId: 'p1', materiaisAcabamento: linhas })
+    // Sem origem/selecaoId o servidor tratava a linha como manual e cobrava o material 2 vezes.
     expect(p.materiaisAcabamento).toEqual([
-      { materialAcabamentoId: 'm1', nome: 'Cola', computarCusto: true, valorUnitario: 2, quantidade: 3 },
+      { materialAcabamentoId: 'm1', nome: 'Cola', computarCusto: true, valorUnitario: 2, quantidade: 3, origem: 'SELECAO', selecaoId: 's1' },
     ])
   })
 })
