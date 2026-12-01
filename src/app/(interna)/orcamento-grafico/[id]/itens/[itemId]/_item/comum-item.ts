@@ -59,7 +59,10 @@ export function comumDoItem(item: FonteComum | null | undefined): ValorComum {
     siglaAcabado: item.siglaAcabado ?? '',
     tributacao: item.tributacao ?? '',
     tiragem: tiragensParaTexto(item),
-    modelos: item.qtdModelos != null && item.qtdModelos !== '' ? numeroParaTexto(item.qtdModelos) : MODELOS_PADRAO,
+    // Modelos ausente ou menor que 1 (itens antigos gravados com 0) assume o padrão 1.
+    modelos: item.qtdModelos != null && item.qtdModelos !== '' && Number(item.qtdModelos) >= 1
+      ? numeroParaTexto(item.qtdModelos)
+      : MODELOS_PADRAO,
   }
 }
 

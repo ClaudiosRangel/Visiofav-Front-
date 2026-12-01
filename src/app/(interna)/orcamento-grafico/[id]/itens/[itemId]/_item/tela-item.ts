@@ -178,7 +178,9 @@ export function formEfetivo(estado: EstadoTelaItem, inicial: EstadoTelaItem, lay
       f.tiragens = r.valores.length > 1 ? r.valores : []
     }
   }
-  if (estado.comum.modelos !== inicial.comum.modelos) f.qtdModelos = c.qtdModelos
+  // Modelos sempre vai (o campo do bloco é a fonte; vazio ou 0 vale 1) — senão o item antigo gravado
+  // com 0 continuava 0 e a tela recusava ("Valor mínimo: 1").
+  f.qtdModelos = c.qtdModelos
 
   // Acondicionamento e textos.
   if (!igual(estado.acondicionamento, inicial.acondicionamento)) {

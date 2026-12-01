@@ -196,7 +196,9 @@ describe('TelaItem — salvar', () => {
 
     // O que o EditorItem enviaria para o mesmo item (mesma hidratação, montarPayloadItem intocado).
     const doEditor = montarPayloadItem(itemParaForm(itemParaEditar(ITEM, orcamento([]).tipoEmbalagem), 'orc-1'))
-    for (const [chave, valor] of Object.entries(doEditor)) expect(payload[chave]).toEqual(valor)
+    // Modelos sempre vai (padrão 1); o editor antigo mandava vazio e o servidor gravava 0.
+    for (const [chave, valor] of Object.entries(doEditor)) if (chave !== 'qtdModelos') expect(payload[chave]).toEqual(valor)
+    expect(payload.qtdModelos).toBeGreaterThanOrEqual(1)
     expect(payload).toMatchObject({
       aproveitamentoManual: 3,
       formatoCorteLarguraMm: 650,

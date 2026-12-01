@@ -55,7 +55,9 @@ describe('tela-item', () => {
     const payload = montarPayloadTelaItem(e0, e0, lay)
     const doEditor = montarPayloadItem(e0.form)
     expect(Object.keys(payload).filter((k) => !(k in doEditor)).sort()).toEqual(['descricao', 'numCores'])
-    for (const [k, v] of Object.entries(doEditor)) expect(payload[k]).toEqual(v)
+    // Modelos sempre vai (padrão 1); o editor antigo mandava vazio e o servidor gravava 0.
+    for (const [k, v] of Object.entries(doEditor)) if (k !== 'qtdModelos') expect(payload[k]).toEqual(v)
+    expect(payload.qtdModelos).toBeGreaterThanOrEqual(1)
     expect(payload).not.toHaveProperty('planos')
   })
 
