@@ -138,6 +138,8 @@ function componentesDosBlocos(resultado: Record<string, unknown>): LinhaComponen
     if (itens.length) {
       for (const i of itens) {
         const item = i as Record<string, unknown>
+        // Atividade sem custo de material próprio (o material dela aparece pelo nome, ex.: BOPP).
+        if (num(item.subtotal) <= 0) continue
         linhas.push({
           grupo: 'MD',
           descricao: `Mat. acabamento — ${String(item.nome ?? 'item').trim() || 'item'}`,
@@ -147,6 +149,22 @@ function componentesDosBlocos(resultado: Record<string, unknown>): LinhaComponen
     } else if (num(matAcab.custoTotal) > 0) {
       linhas.push({ grupo: 'MD', descricao: 'Material de acabamento', custo: num(matAcab.custoTotal) })
     }
+  }
+
+  // Materiais escolhidos por atividade (ex.: BOPP da laminação, cola da coladeira), somados no MD.
+  const materiaisComputados = Array.isArray(resultado.materiaisComputados) ? resultado.materiaisComputados : []
+  for (const m of materiaisComputados) {
+    const mat = m as Record<string, unknown>
+    if (num(mat.subtotal) <= 0) continue
+    linhas.push({ grupo: 'MD', descricao: String(mat.nome ?? 'Material').trim() || 'Material', custo: num(mat.subtotal) })
+  }
+
+  // Itens fixos somados no MD: matriz de impressão, acondicionamento (caixas), itens diversos.
+  const diversos = Array.isArray(resultado.itensDiversosDetalhe) ? resultado.itensDiversosDetalhe : []
+  for (const d of diversos) {
+    const it = d as Record<string, unknown>
+    if (num(it.valor) <= 0) continue
+    linhas.push({ grupo: 'MD', descricao: String(it.descricao ?? 'Item diverso').trim() || 'Item diverso', custo: num(it.valor) })
   }
 
   // ── Custo de Transformação ──
