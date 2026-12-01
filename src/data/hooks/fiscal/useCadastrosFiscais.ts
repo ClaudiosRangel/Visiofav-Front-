@@ -56,6 +56,8 @@ export interface RegraTributaria {
   cofinsCst: string | null
   ipiAliquota: number
   ipiCst: string | null
+  icmsReducao?: number | string | null
+  fcpAliquota?: number | string | null
   ativo: boolean
 }
 
@@ -91,7 +93,7 @@ export const naturezaOperacaoCrud = useCrudGenerico<NaturezaOperacao>(
   'fiscal-natureza-operacao'
 )
 export const motorTributarioCrud = useCrudGenerico<RegraTributaria>(
-  '/fiscal/motor-tributario',
+  '/fiscal/motor-tributario/regras',
   'fiscal-motor-tributario'
 )
 export const gnreCrud = useCrudGenerico<Gnre>('/fiscal/gnre', 'fiscal-gnre')

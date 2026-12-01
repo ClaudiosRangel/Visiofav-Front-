@@ -55,6 +55,8 @@ export default function MotorTributarioPage() {
   const [ipiAliquota, setIpiAliquota] = useState<number | string>(0)
   const [ipiCst, setIpiCst] = useState('')
   const [ativo, setAtivo] = useState(true)
+  const [icmsReducao, setIcmsReducao] = useState<number | string>(0)
+  const [fcpAliquota, setFcpAliquota] = useState<number | string>(0)
 
   const criar = motorTributarioCrud.useCriar()
   const atualizar = motorTributarioCrud.useAtualizar()
@@ -89,6 +91,8 @@ export default function MotorTributarioPage() {
     setCofinsCst('')
     setIpiAliquota(0)
     setIpiCst('')
+    setIcmsReducao(0)
+    setFcpAliquota(0)
     setAtivo(true)
   }
 
@@ -115,6 +119,8 @@ export default function MotorTributarioPage() {
     setCofinsCst(regra.cofinsCst || '')
     setIpiAliquota(regra.ipiAliquota ?? 0)
     setIpiCst(regra.ipiCst || '')
+    setIcmsReducao(Number(regra.icmsReducao ?? 0))
+    setFcpAliquota(Number(regra.fcpAliquota ?? 0))
     setAtivo(regra.ativo ?? true)
     setModalOpen(true)
   }
@@ -140,6 +146,8 @@ export default function MotorTributarioPage() {
       cofinsCst: cofinsCst || null,
       ipiAliquota: Number(ipiAliquota) || 0,
       ipiCst: ipiCst || null,
+      icmsReducao: Number(icmsReducao) || 0,
+      fcpAliquota: Number(fcpAliquota) || 0,
       ativo,
     }
 
@@ -214,6 +222,16 @@ export default function MotorTributarioPage() {
       label: 'Alíq. COFINS',
       render: (value: number) => value != null ? `${value}%` : '—',
     },
+    {
+      key: 'ipiAliquota',
+      label: 'IPI',
+      render: (value: number, item: RegraTributaria) => `${item.ipiCst ?? '—'} · ${Number(value ?? 0)}%`,
+    },
+    {
+      key: 'fcpAliquota',
+      label: 'FCP',
+      render: (value: number | null) => (value != null && Number(value) > 0 ? `${Number(value)}%` : '—'),
+    },
   ]
 
   const isFormValid = ncm && cfop && ufOrigem && ufDestino && regimeTributario
@@ -228,7 +246,7 @@ export default function MotorTributarioPage() {
 
       <ListagemFiscal<RegraTributaria>
         queryKey={['fiscal-motor-tributario']}
-        endpoint="/fiscal/motor-tributario"
+        endpoint="/fiscal/motor-tributario/regras"
         columns={columns}
         title="Motor Tributário — Regras"
         breadcrumb="Início / Fiscal / Motor Tributário"
@@ -330,6 +348,23 @@ export default function MotorTributarioPage() {
             onChange={setIcmsAliquota}
             min={0}
             max={100}
+            decimalScale={2}
+          />
+          <NumberInput
+            label="Redução da base do ICMS (%)"
+            value={icmsReducao}
+            onChange={setIcmsReducao}
+            min={0}
+            max={100}
+            decimalScale={2}
+          />
+          <NumberInput
+            label="FCP / FECP (%)"
+            description="Fundo de pobreza da UF (RJ: 2% nas vendas internas)"
+            value={fcpAliquota}
+            onChange={setFcpAliquota}
+            min={0}
+            max={10}
             decimalScale={2}
           />
           <NumberInput
