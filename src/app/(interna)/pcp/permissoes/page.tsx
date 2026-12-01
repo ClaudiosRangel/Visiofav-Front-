@@ -170,6 +170,7 @@ export default function PermissoesPcpPage() {
               <Checkbox label="Reordenar fila (drag OPs)" checked={formPermissoes.podeReordenarFila ?? true} onChange={(e) => setFormPermissoes((p: any) => ({ ...p, podeReordenarFila: e.currentTarget.checked }))} />
               <Checkbox label="Reordenar grupos (drag centros)" checked={formPermissoes.podeReordenarGrupos ?? true} onChange={(e) => setFormPermissoes((p: any) => ({ ...p, podeReordenarGrupos: e.currentTarget.checked }))} />
               <Checkbox label="Criar novo grupo" checked={formPermissoes.podeCriarGrupo ?? true} onChange={(e) => setFormPermissoes((p: any) => ({ ...p, podeCriarGrupo: e.currentTarget.checked }))} />
+              <Checkbox label="Enviar OP para Aguardando Cartão (botão direito)" checked={formPermissoes.podeAguardarCartao ?? false} onChange={(e) => setFormPermissoes((p: any) => ({ ...p, podeAguardarCartao: e.currentTarget.checked }))} />
             </Group>
 
             <Text size="sm" fw={600} mt="xs">Especial</Text>

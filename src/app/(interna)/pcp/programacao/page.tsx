@@ -1769,6 +1769,23 @@ export default function ProgramacaoPage() {
     }
   }
 
+  // Botão direito → "Enviar para Aguardando Cartão" (só quem tem a permissão).
+  // A OP sai das filas e vai para o quadro "Aguardando Cartão"; "Cartão Recebido" desfaz.
+  async function enviarParaAguardandoCartao(opId: string, opNumero?: string | number) {
+    const motivo = window.prompt(
+      `Enviar a OS ${opNumero ?? ''} para Aguardando Cartão?\n\nMotivo (opcional):`,
+      '',
+    )
+    if (motivo === null) return
+    try {
+      await api.post(`/pcp/programacao/aguardar-cartao/${opId}`, motivo.trim() ? { motivo: motivo.trim() } : {})
+      notifications.show({ title: 'Aguardando Cartão', message: `OS ${opNumero ?? ''} enviada para Aguardando Cartão`, color: 'orange' })
+      try { const { data } = await api.get('/pcp/programacao/painel'); setPainel(data) } catch { /* silencioso */ }
+    } catch (err: any) {
+      notifications.show({ title: 'Não foi possível', message: err?.response?.data?.message || 'Falha ao enviar para Aguardando Cartão', color: 'red' })
+    }
+  }
+
   async function liberarProducao(opId: string) {
     try {
       // Marca material como recebido — remove "encomendado" das observações da OP
@@ -4519,6 +4536,20 @@ export default function ProgramacaoPage() {
             >
               Mover para outro grupo
             </UnstyledButton>
+            {(isAdmin || minhasPermissoes?.isAdmin || minhasPermissoes?.podeAguardarCartao === true) && contextMenu.etapa.opId && (
+              <UnstyledButton
+                px="sm" py={6}
+                style={{ borderRadius: 4, fontSize: 13, color: 'var(--mantine-color-orange-6)' }}
+                className="mantine-Menu-item"
+                onClick={() => {
+                  const alvo = { opId: contextMenu.etapa.opId as string, opNumero: contextMenu.etapa.opNumero }
+                  setContextMenu(null)
+                  enviarParaAguardandoCartao(alvo.opId, alvo.opNumero)
+                }}
+              >
+                Enviar para Aguardando Cartão
+              </UnstyledButton>
+            )}
             {contextMenu.etapa.status === 'PENDENTE' && (
               <UnstyledButton
                 px="sm" py={6}
