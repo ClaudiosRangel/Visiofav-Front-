@@ -28,6 +28,12 @@ interface MaterialAcabamento {
   conteudoRoloMetros?: number | string | null
   consumoMinimo?: number | string | null
   textoProposta?: string | null
+  consumoGM2?: number | string | null
+  consumoGMLinear?: number | string | null
+  quantidadePorUnidade?: number | string | null
+  quantidadeUnidadeInformada?: boolean | null
+  areaInformada?: boolean | null
+  percentualDefaultFrente?: number | string | null
 }
 
 interface FormData {
@@ -42,6 +48,12 @@ interface FormData {
   conteudoRoloMetros: number | ''
   consumoMinimo: number | ''
   textoProposta: string
+  consumoGM2: number | ''
+  consumoGMLinear: number | ''
+  quantidadePorUnidade: number | ''
+  quantidadeUnidadeInformada: boolean
+  areaInformada: boolean
+  percentualDefaultFrente: number | ''
 }
 
 const FORM_INICIAL: FormData = {
@@ -56,6 +68,12 @@ const FORM_INICIAL: FormData = {
   conteudoRoloMetros: '',
   consumoMinimo: '',
   textoProposta: '',
+  consumoGM2: '',
+  consumoGMLinear: '',
+  quantidadePorUnidade: '',
+  quantidadeUnidadeInformada: false,
+  areaInformada: false,
+  percentualDefaultFrente: '',
 }
 
 const TIPOS_MATERIAL = [
@@ -126,6 +144,12 @@ export default function MateriaisAcabamentoPage() {
       conteudoRoloMetros: numOuVazio(item.conteudoRoloMetros),
       consumoMinimo: numOuVazio(item.consumoMinimo),
       textoProposta: item.textoProposta ?? '',
+      consumoGM2: numOuVazio(item.consumoGM2),
+      consumoGMLinear: numOuVazio(item.consumoGMLinear),
+      quantidadePorUnidade: numOuVazio(item.quantidadePorUnidade),
+      quantidadeUnidadeInformada: !!item.quantidadeUnidadeInformada,
+      areaInformada: !!item.areaInformada,
+      percentualDefaultFrente: numOuVazio(item.percentualDefaultFrente),
     })
     setModalAberto(true)
   }
@@ -148,6 +172,12 @@ export default function MateriaisAcabamentoPage() {
         conteudoRoloMetros: form.conteudoRoloMetros === '' ? null : Number(form.conteudoRoloMetros),
         consumoMinimo: form.consumoMinimo === '' ? null : Number(form.consumoMinimo),
         textoProposta: form.textoProposta.trim() ? form.textoProposta.trim() : null,
+        consumoGM2: form.consumoGM2 === '' ? null : Number(form.consumoGM2),
+        consumoGMLinear: form.consumoGMLinear === '' ? null : Number(form.consumoGMLinear),
+        quantidadePorUnidade: form.quantidadePorUnidade === '' ? null : Number(form.quantidadePorUnidade),
+        quantidadeUnidadeInformada: form.quantidadeUnidadeInformada,
+        areaInformada: form.areaInformada,
+        percentualDefaultFrente: form.percentualDefaultFrente === '' ? null : Number(form.percentualDefaultFrente),
       }
       if (editando) {
         await api.put(`/orcamento-grafico/materiais-acabamento/${editando.id}`, payload)
@@ -311,9 +341,59 @@ export default function MateriaisAcabamentoPage() {
               onChange={(e) => setForm({ ...form, usoObrigatorio: e.currentTarget.checked })}
             />
             <Switch
-              label="Medida linear"
+              label="Medida linear informada"
               checked={form.medidaLinear}
               onChange={(e) => setForm({ ...form, medidaLinear: e.currentTarget.checked })}
+            />
+            <Switch
+              label="Área informada"
+              checked={form.areaInformada}
+              onChange={(e) => setForm({ ...form, areaInformada: e.currentTarget.checked })}
+            />
+            <Switch
+              label="Quantidade por unidade informada"
+              checked={form.quantidadeUnidadeInformada}
+              onChange={(e) => setForm({ ...form, quantidadeUnidadeInformada: e.currentTarget.checked })}
+            />
+          </Group>
+          <Text size="sm" fw={600}>Especificações de consumo</Text>
+          <Group grow align="flex-start">
+            <NumberInput
+              label="Consumo em g/m²"
+              description="Revestimento (verniz)"
+              value={form.consumoGM2}
+              onChange={(v) => setForm({ ...form, consumoGM2: typeof v === 'number' ? v : '' })}
+              min={0}
+              decimalScale={4}
+              decimalSeparator=","
+            />
+            <NumberInput
+              label="Consumo em g/m linear"
+              description="Cola (por metro de linha)"
+              value={form.consumoGMLinear}
+              onChange={(v) => setForm({ ...form, consumoGMLinear: typeof v === 'number' ? v : '' })}
+              min={0}
+              decimalScale={4}
+              decimalSeparator=","
+            />
+          </Group>
+          <Group grow align="flex-start">
+            <NumberInput
+              label="Quantidade por unidade"
+              value={form.quantidadePorUnidade}
+              onChange={(v) => setForm({ ...form, quantidadePorUnidade: typeof v === 'number' ? v : '' })}
+              min={0}
+              decimalScale={4}
+              decimalSeparator=","
+            />
+            <NumberInput
+              label="Percentual padrão frente (%)"
+              value={form.percentualDefaultFrente}
+              onChange={(v) => setForm({ ...form, percentualDefaultFrente: typeof v === 'number' ? v : '' })}
+              min={0}
+              max={100}
+              decimalScale={2}
+              decimalSeparator=","
             />
           </Group>
           <Textarea
