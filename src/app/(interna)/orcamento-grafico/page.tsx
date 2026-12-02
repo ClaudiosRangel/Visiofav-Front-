@@ -15,6 +15,7 @@ import {
 import { api } from '@/lib/api'
 import { notifications } from '@mantine/notifications'
 import SeletorCalculoPadrao from './_calculo-padrao/SeletorCalculoPadrao'
+import PedidosAguardandoOrcamento from '@/components/comercial/PedidosAguardandoOrcamento'
 
 // ============================================================================
 // Tipos
@@ -297,6 +298,9 @@ export default function OrcamentosGraficoPage() {
           </Button>
         </Group>
       </Group>
+
+      {/* Pedidos que chegaram pelo fluxo "Orçamento primeiro" e ainda não viraram orçamento */}
+      <PedidosAguardandoOrcamento onCriado={recarregarTudo} />
 
       {/* ── GRID 1 — A orçar (entrada liberada pelo setor Propostas) ── */}
       <Paper withBorder p="md">
