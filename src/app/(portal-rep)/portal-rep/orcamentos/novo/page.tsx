@@ -78,6 +78,16 @@ function usePedidosDoProduto(produtoId: string | null, clienteId: string | null)
   })
 }
 
+const MAX_ANEXOS = 5
+const EXT_IMAGEM = /\.(jpe?g|png|gif|webp|bmp|tiff?|heic|heif|avif|ico)$/i
+const ACCEPT_ANEXOS = 'application/pdf,.pdf,image/*,.heic,.heif,.tif,.tiff,.avif'
+/** PDF ou imagem (menos SVG, por segurança); usa a extensão quando o navegador não informa o tipo (ex.: HEIC no Windows). */
+function ehAnexoPermitido(f: File): boolean {
+  if (f.type === 'image/svg+xml' || /\.svg$/i.test(f.name)) return false
+  if (f.type === 'application/pdf' || /\.pdf$/i.test(f.name)) return true
+  return f.type.startsWith('image/') || EXT_IMAGEM.test(f.name)
+}
+
 const UFS = [
   'AC', 'AL', 'AM', 'AP', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MG', 'MS', 'MT', 'PA', 'PB', 'PE', 'PI',
   'PR', 'RJ', 'RN', 'RO', 'RR', 'RS', 'SC', 'SE', 'SP', 'TO',
@@ -233,6 +243,7 @@ export default function NovaSolicitacaoPage() {
   const [situacaoFaca, setSituacaoFaca] = useState<'NOVA' | 'EXISTENTE'>('NOVA')
   const [observacoes, setObservacoes] = useState('')
   const [entregaMesmoEndereco, setEntregaMesmoEndereco] = useState(true)
+  // Anexos da solicitação: PDF e imagens (JPG, PNG, WebP, HEIC do celular, TIFF, BMP...). SVG não.
   const [pdfs, setPdfs] = useState<File[]>([])
   const [w, setWega] = useState({
     mercado: '', ufOrigem: '', cidade: '', produtoNome: '',
@@ -415,7 +426,7 @@ export default function NovaSolicitacaoPage() {
       },
       {
         onSuccess: async (criada) => {
-          // Anexos em PDF: enviados após a criação (vão para o Pedido/Proposta).
+          // Anexos (PDF e imagens): enviados após a criação (vão para o Pedido/Proposta).
           let falhas = 0
           for (const arq of pdfs) {
             try {
@@ -426,7 +437,7 @@ export default function NovaSolicitacaoPage() {
           }
           notifications.show({
             message: falhas
-              ? `Solicitação enviada, mas ${falhas} anexo(s) PDF não foram enviados. Reenvie pelo Comercial.`
+              ? `Solicitação enviada, mas ${falhas} anexo(s) não foram enviados. Reenvie pelo Comercial.`
               : 'Solicitação de orçamento enviada com sucesso!',
             color: falhas ? 'orange' : 'green',
           })
@@ -832,14 +843,14 @@ export default function NovaSolicitacaoPage() {
                   onChange={(e) => setW('anexo2Url', e.currentTarget.value)} />
               </SimpleGrid>
               <div>
-                <Text size="sm" fw={500} mb={4}>Anexos em PDF (até 3 arquivos, 10 MB cada)</Text>
+                <Text size="sm" fw={500} mb={4}>Anexos: PDF e imagens (até {MAX_ANEXOS} arquivos, 10 MB cada)</Text>
                 <input
-                  type="file" accept="application/pdf" multiple
+                  type="file" accept={ACCEPT_ANEXOS} multiple
                   onChange={(e) => {
                     const lista = Array.from(e.currentTarget.files ?? [])
-                    const validos = lista.filter((f) => f.type === 'application/pdf' && f.size <= 10 * 1024 * 1024).slice(0, 3)
+                    const validos = lista.filter((f) => ehAnexoPermitido(f) && f.size <= 10 * 1024 * 1024).slice(0, MAX_ANEXOS)
                     if (validos.length < lista.length) {
-                      notifications.show({ message: 'Somente PDF até 10 MB, no máximo 3 arquivos.', color: 'orange' })
+                      notifications.show({ message: `Use PDF ou imagem de até 10 MB, no máximo ${MAX_ANEXOS} arquivos.`, color: 'orange' })
                     }
                     setPdfs(validos)
                   }}

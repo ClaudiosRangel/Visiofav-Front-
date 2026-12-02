@@ -38,11 +38,14 @@ function urlAnexo(pedidoId: string, anexoId: string): string {
 
 function Miniatura({ pedidoId, anexo }: { pedidoId: string; anexo: { id: string; nome: string; tipo: string } }) {
   const src = urlAnexo(pedidoId, anexo.id)
-  if ((anexo.tipo || '').startsWith('image/')) {
+  // Formatos que o navegador não desenha (ex.: HEIC, TIFF) caem no cartão de arquivo, com link para baixar.
+  const [naoRenderiza, setNaoRenderiza] = useState(false)
+  if ((anexo.tipo || '').startsWith('image/') && !naoRenderiza) {
     return (
       <a href={src} target="_blank" rel="noreferrer" title={anexo.nome}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={src} alt={anexo.nome} style={{ width: '100%', height: 110, objectFit: 'cover', borderRadius: 6, border: '1px solid var(--mantine-color-default-border)' }} />
+        <img src={src} alt={anexo.nome} onError={() => setNaoRenderiza(true)}
+          style={{ width: '100%', height: 110, objectFit: 'cover', borderRadius: 6, border: '1px solid var(--mantine-color-default-border)' }} />
       </a>
     )
   }
