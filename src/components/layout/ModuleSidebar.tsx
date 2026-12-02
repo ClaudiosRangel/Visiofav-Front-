@@ -418,6 +418,7 @@ const MODULE_MENUS: Record<string, ModuleConfig> = {
     entries: [
       { icon: IconHome, label: 'Dashboard', href: '/pcp/dashboard' },
       { icon: IconClipboardCheck, label: 'Análise de Produção', href: '/pcp/analise-producao' },
+      { icon: IconInbox, label: 'Pedidos em Andamento', href: '/pcp/pedidos-andamento' },
       { icon: IconListDetails, label: 'Ordens de Produção', href: '/pcp/ordens-producao' },
       // Requisição de Corte agora é criada por botão na tela de Ordens de
       // Produção (não mais item de menu). A tela dedicada continua acessível
@@ -820,6 +821,7 @@ function useModuleEntries(pathname: string): { moduleName: string | null; module
     // Map href suffix → menu ID usado na tela de Acesso
     const hrefToMenuId: Record<string, string> = {
       '/pcp/dashboard': 'dashboard',
+      '/pcp/pedidos-andamento': 'pedidos-andamento',
       '/pcp/ordens-producao': 'ordens-producao',
       '/pcp/importar-op': 'importar-op',
       '/pcp/de-para': 'de-para',

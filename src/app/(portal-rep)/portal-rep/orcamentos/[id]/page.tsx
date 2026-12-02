@@ -22,6 +22,7 @@ import {
 import { formatarData, formatarMoeda } from '@/components/portal-rep/formatters'
 import { SkeletonCard } from '@/components/portal-rep/SkeletonCard'
 import AmostrasRepSection from '@/components/portal-rep/AmostrasRepSection'
+import LinkAprovacaoRepSection from '@/components/portal-rep/LinkAprovacaoRepSection'
 import type { StatusSolicitacao } from '@/data/hooks/portal-rep-app/types'
 
 const STATUS_COLORS: Record<StatusSolicitacao, string> = {
@@ -205,6 +206,9 @@ export default function OrcamentoDetalhePage() {
 
       {/* Aprovação de amostra/modelo (quando houver amostras vinculadas) */}
       <AmostrasRepSection solicitacaoId={id} />
+
+      {/* Link de aprovação do cliente (só copiar/enviar; não abre pelo portal) */}
+      <LinkAprovacaoRepSection solicitacaoId={id} />
 
       {/* Botão cancelar apenas para PENDENTE */}
       {solicitacao.status === 'PENDENTE' && (

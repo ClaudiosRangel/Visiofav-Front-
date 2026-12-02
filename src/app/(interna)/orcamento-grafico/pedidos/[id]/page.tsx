@@ -16,6 +16,9 @@ import {
 import PedidoPropostaForm from '../PedidoPropostaForm'
 import AprovacaoEtapaPanel from '@/components/comercial/AprovacaoEtapaPanel'
 import FluxoPedidoBanner from '@/components/comercial/FluxoPedidoBanner'
+import FichaMasterPedidoPanel from '@/components/comercial/FichaMasterPedidoPanel'
+import MateriaisPedidoPanel from '@/components/comercial/MateriaisPedidoPanel'
+import { usePedidoFluxo } from '@/components/comercial/usePedidoFluxo'
 import {
   IconArrowBack, IconArrowRight, IconArrowBackUp, IconHistory, IconEdit,
   IconCircleCheck, IconAlertTriangle, IconLink,
@@ -102,6 +105,7 @@ export default function DetalhePedidoStatusPage() {
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get('aba') === 'dados') setAba('dados')
   }, [])
+  const fluxo = usePedidoFluxo({ pedidoId: id })
   const [situacao, setSituacao] = useState<Situacao | null>(null)
   const [transicoes, setTransicoes] = useState<TransicoesResp | null>(null)
   const [eventos, setEventos] = useState<Evento[]>([])
@@ -190,15 +194,25 @@ export default function DetalhePedidoStatusPage() {
         )}
       </Group>
 
-      <FluxoPedidoBanner pedidoId={id} onChanged={carregar} />
+      <FluxoPedidoBanner pedidoId={id} onChanged={() => { void carregar(); void fluxo.recarregar() }} />
       <Tabs value={aba} onChange={(v) => setAba(v || 'andamento')} keepMounted={false}>
         <Tabs.List>
           <Tabs.Tab value="andamento">Andamento</Tabs.Tab>
           <Tabs.Tab value="dados" leftSection={<IconEdit size={14} />}>Dados do pedido (editar)</Tabs.Tab>
+          <Tabs.Tab value="ficha">Ficha Master e Sigla</Tabs.Tab>
+          <Tabs.Tab value="materiais">Imagens e envios</Tabs.Tab>
         </Tabs.List>
 
         <Tabs.Panel value="dados" pt="md">
           <PedidoPropostaForm pedidoId={id} />
+        </Tabs.Panel>
+
+        <Tabs.Panel value="ficha" pt="md">
+          <FichaMasterPedidoPanel pedidoId={id} setor="COMERCIAL" somenteLeitura={fluxo.bloqueado('COMERCIAL')} onSalvo={fluxo.recarregar} />
+        </Tabs.Panel>
+
+        <Tabs.Panel value="materiais" pt="md">
+          <MateriaisPedidoPanel pedidoId={id} />
         </Tabs.Panel>
 
         <Tabs.Panel value="andamento" pt="md">

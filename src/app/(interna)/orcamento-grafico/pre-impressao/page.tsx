@@ -19,6 +19,8 @@ import { api } from '@/lib/api'
 import { notifications } from '@mantine/notifications'
 import AprovacaoEtapaPanel from '@/components/comercial/AprovacaoEtapaPanel'
 import FluxoPedidoBanner from '@/components/comercial/FluxoPedidoBanner'
+import MateriaisPedidoPanel from '@/components/comercial/MateriaisPedidoPanel'
+import SiglaAcabadoField from '@/components/comercial/SiglaAcabadoField'
 
 
 interface FichaForm {
@@ -106,6 +108,15 @@ export default function PreImpressaoPage() {
   )
   const [preCalcObs, setPreCalcObs] = useState('')
   const [preCalcBusy, setPreCalcBusy] = useState(false)
+  // Pré-orçamento: oculto por padrão (flag da empresa em Comercial > Fluxo).
+  const [preOrcamentoVisivel, setPreOrcamentoVisivel] = useState(false)
+  const [siglaPedido, setSiglaPedido] = useState<string | null>(null)
+  const [materiaisTick, setMateriaisTick] = useState(0)
+  useEffect(() => {
+    api.get('/orcamento-grafico/comercial/configuracao')
+      .then((r) => setPreOrcamentoVisivel(!!r.data?.preOrcamentoVisivel))
+      .catch(() => setPreOrcamentoVisivel(false))
+  }, [])
 
   async function solicitarPreCalculo() {
     if (!aberto) return
@@ -147,6 +158,8 @@ export default function PreImpressaoPage() {
       })),
     })
     setFmInfo({ produtoId: d?.produtoId ?? null, aprovada: !!d?.artePorClienteAprovada, publicadaEm: d?.publicadaEm ?? null, provisorio: !!d?.produtoProvisorio })
+    setSiglaPedido(d?.siglaAcabado ?? null)
+    setMateriaisTick((t) => t + 1)
   }
 
   function payloadFicha(f: FichaForm) {
@@ -375,7 +388,22 @@ export default function PreImpressaoPage() {
               })}
             </Group>
 
-            {/* Pré-cálculo (auxiliar — não substitui o envio ao orçamento) */}
+            {/* Imagens do representante, envios do cliente e Sigla Acabado (leitura por todos os setores) */}
+            {aberto && (
+              <Paper p="sm" withBorder>
+                <Text fw={600} size="sm" mb="xs">Imagens e envios do pedido</Text>
+                <MateriaisPedidoPanel pedidoId={aberto.pedidoId} atualizarEm={materiaisTick} />
+              </Paper>
+            )}
+            {aberto && (
+              <Paper p="sm" withBorder>
+                <SiglaAcabadoField pedidoId={aberto.pedidoId} setor="PRE_IMPRESSAO" valor={siglaPedido} onChanged={setSiglaPedido} />
+              </Paper>
+            )}
+
+            {/* Pré-cálculo (auxiliar). Oculto por padrão; volta ao ligar Comercial > Fluxo > "Exibir pré-orçamento".
+                Se já há um pré-cálculo solicitado, continua visível para poder concluí-lo. */}
+            {(preOrcamentoVisivel || preCalc.status === 'SOLICITADO') && (
             <Paper p="sm" withBorder>
               <Group justify="space-between" mb={2}>
                 <Text fw={600} size="sm">Pré-cálculo</Text>
@@ -403,6 +431,7 @@ export default function PreImpressaoPage() {
                 )}
               </Group>
             </Paper>
+            )}
 
             {/* Faca do produto — responsabilidade da Pré-Impressão */}
             <Paper p="sm" withBorder>

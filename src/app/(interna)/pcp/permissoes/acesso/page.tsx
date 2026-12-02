@@ -9,6 +9,7 @@ import { usePerfilGuard } from '@/hooks/usePerfilGuard'
 // Menus do PCP disponíveis para controle de acesso
 const MENUS_PCP = [
   { id: 'dashboard', label: 'Dashboard' },
+  { id: 'pedidos-andamento', label: 'Pedidos em Andamento' },
   { id: 'ordens-producao', label: 'Ordens de Produção' },
   { id: 'importar-op', label: 'Importar OP (PDF)' },
   { id: 'de-para', label: 'De/Para (Vínculos)' },
@@ -26,6 +27,7 @@ const MENUS_PCP = [
 
 // Ações possíveis por menu
 const ACOES_POR_MENU: Record<string, string[]> = {
+  'pedidos-andamento': ['visualizar', 'observar', 'editar'],
   'ordens-producao': ['visualizar', 'criar', 'editar', 'excluir', 'alterar-status', 'cancelar'],
   'importar-op': ['visualizar', 'importar', 'confirmar'],
   'programacao': ['visualizar', 'iniciar', 'finalizar', 'pausar', 'apontar', 'mover', 'desmembrar'],
@@ -51,6 +53,7 @@ const ACOES_LABELS: Record<string, string> = {
   desmembrar: 'Desmembrar',
   separar: 'Separar',
   entregar: 'Entregar',
+  observar: 'Registrar observações',
 }
 
 export default function AcessoMenusPage() {

@@ -12,6 +12,7 @@ import {
 import { notifications } from '@mantine/notifications'
 import { IconArrowDown, IconArrowUp, IconLock } from '@tabler/icons-react'
 import { api } from '@/lib/api'
+import PreOrcamentoSwitch from '@/components/comercial/PreOrcamentoSwitch'
 
 type Operacao = 'NOVO' | 'REPETICAO' | 'MOSTRUARIO' | 'ALTERACAO'
 type Etapa = 'COMERCIAL' | 'ORCAMENTO' | 'PRE_IMPRESSAO' | 'OP_PCP' | 'FATURAMENTO'
@@ -225,6 +226,7 @@ export default function FluxosPage() {
         </Text>
       </div>
 
+      <PreOrcamentoSwitch />
       <Tabs value={aba} onChange={(v) => v && setAba(v as Operacao)}>
         <Tabs.List>
           {OPERACOES.map((o) => (
