@@ -1,6 +1,6 @@
 'use client'
 
-import { Modal, TextInput, Button, Group, Select, NumberInput, Tabs, Text, Divider, Image, FileButton, ActionIcon, Stack, Tooltip, Badge, Table, LoadingOverlay, Card, Switch, Alert, ScrollArea } from '@mantine/core'
+import { Modal, TextInput, Button, Group, Select, NumberInput, Tabs, Text, Image, FileButton, ActionIcon, Stack, Tooltip, Badge, Table, LoadingOverlay, Switch, Alert, ScrollArea, Paper } from '@mantine/core'
 import { useForm, Controller } from 'react-hook-form'
 import { z } from 'zod'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -327,88 +327,97 @@ export default function ProdutoModal({ opened, onClose, editData }: Props) {
     }
   }
 
+  // Todas as abas no mesmo tamanho (o modal não cresce nem encolhe ao trocar de aba).
+  const ALTURA_ABA = 470
+  const campo = (rotulo: string) => <Text size="xs" fw={600} c="dimmed" tt="uppercase" mb={6}>{rotulo}</Text>
+
   return (
-    <Modal opened={opened} onClose={onClose} title={isEditing ? 'Editar Produto' : 'Novo Produto'} size="xl" centered closeOnClickOutside={false}>
+    <Modal opened={opened} onClose={onClose} title={isEditing ? 'Editar Produto' : 'Novo Produto'} size={1180} centered closeOnClickOutside={false}>
       <form onSubmit={handleSubmit(onSubmit)}>
         {/* ===== ALERTA DE ENRIQUECIMENTO DE SKU — sempre visível, independente da aba selecionada ===== */}
         {deveExibirAlertaEnriquecimentoSku(produtoCompleto?.motivoFalhaEnriquecimentoSku) && (
-          <Alert icon={<IconAlertCircle size={16} />} color="orange" variant="light" mb="md">
+          <Alert icon={<IconAlertCircle size={16} />} color="orange" variant="light" mb="sm">
             O SKU deste produto não foi enriquecido automaticamente: {produtoCompleto.motivoFalhaEnriquecimentoSku}.
             Verifique os dados logísticos na aba &quot;Estoque / Lotes&quot;.
           </Alert>
         )}
 
-        {/* ===== CABEÇALHO FIXO — sempre visível acima das abas ===== */}
-        <div className="flex items-start gap-4 p-3 border border-gray-200 rounded-md mb-4">
-          {isEditing && (
-            <div className="flex flex-col items-center gap-2">
-              {imagemUrl ? (
-                <Image src={imagemUrl} alt="Imagem do produto" w={120} h={120} fit="contain" radius="md" style={{ border: '1px solid #e0e0e0' }} />
-              ) : (
-                <div className="w-[120px] h-[120px] bg-gray-100 rounded-md flex items-center justify-center border border-dashed border-gray-300">
-                  <IconPhoto size={40} className="text-gray-300" />
-                </div>
-              )}
-              <Group gap={4}>
-                <FileButton onChange={handleUploadImagem} accept="image/png,image/jpeg,image/webp,image/gif">
-                  {(props) => (
-                    <Button size="xs" variant="light" leftSection={<IconUpload size={14} />} loading={uploadingImg} {...props}>
-                      {imagemUrl ? 'Trocar' : 'Enviar'}
-                    </Button>
-                  )}
-                </FileButton>
-                {imagemUrl && (
-                  <ActionIcon size="sm" variant="light" color="red" onClick={handleRemoverImagem}>
-                    <IconTrash size={14} />
-                  </ActionIcon>
+        {/* ===== CABEÇALHO COMPACTO — sempre visível acima das abas ===== */}
+        <Paper withBorder radius="md" p="sm" mb="sm">
+          <Group align="flex-start" wrap="nowrap" gap="md">
+            {isEditing && (
+              <Stack gap={4} align="center">
+                {imagemUrl ? (
+                  <Image src={imagemUrl} alt="Imagem do produto" w={72} h={72} fit="contain" radius="md" style={{ border: '1px solid var(--mantine-color-default-border)' }} />
+                ) : (
+                  <div className="w-[72px] h-[72px] rounded-md flex items-center justify-center border border-dashed border-gray-400">
+                    <IconPhoto size={28} className="text-gray-400" />
+                  </div>
                 )}
-              </Group>
-              <Text size="xs" c="dimmed">Máx. 2MB (JPEG, PNG, WebP)</Text>
-            </div>
-          )}
-          <div className="flex-1">
-            <div className="grid grid-cols-3 gap-4">
-              <Controller name="codigo" control={control} render={({ field }) => (
-                <TextInput
-                  label={<>Código <span style={{ color: 'red' }}>*</span></>}
-                  placeholder="PROD001"
-                  error={errors.codigo?.message}
-                  {...field}
-                  rightSectionWidth={!isEditing ? 40 : undefined}
-                  rightSection={!isEditing ? (
-                    <Tooltip label="Gerar código automático">
-                      <ActionIcon variant="light" loading={gerandoCodigo} onClick={handleGerarCodigo} aria-label="Gerar código automático">
-                        <IconWand size={16} />
-                      </ActionIcon>
-                    </Tooltip>
-                  ) : undefined}
-                />
-              )} />
+                <Group gap={4}>
+                  <FileButton onChange={handleUploadImagem} accept="image/png,image/jpeg,image/webp,image/gif">
+                    {(props) => (
+                      <Tooltip label="Imagem até 2MB (JPEG, PNG, WebP)">
+                        <ActionIcon size="sm" variant="light" loading={uploadingImg} aria-label={imagemUrl ? 'Trocar imagem' : 'Enviar imagem'} {...props}>
+                          <IconUpload size={14} />
+                        </ActionIcon>
+                      </Tooltip>
+                    )}
+                  </FileButton>
+                  {imagemUrl && (
+                    <ActionIcon size="sm" variant="light" color="red" onClick={handleRemoverImagem} aria-label="Remover imagem">
+                      <IconTrash size={14} />
+                    </ActionIcon>
+                  )}
+                </Group>
+              </Stack>
+            )}
+            <div className="flex-1 grid grid-cols-12 gap-3">
               <div className="col-span-2">
+                <Controller name="codigo" control={control} render={({ field }) => (
+                  <TextInput
+                    label={<>Código <span style={{ color: 'red' }}>*</span></>}
+                    placeholder="PROD001"
+                    error={errors.codigo?.message}
+                    {...field}
+                    rightSectionWidth={!isEditing ? 40 : undefined}
+                    rightSection={!isEditing ? (
+                      <Tooltip label="Gerar código automático">
+                        <ActionIcon variant="light" loading={gerandoCodigo} onClick={handleGerarCodigo} aria-label="Gerar código automático">
+                          <IconWand size={16} />
+                        </ActionIcon>
+                      </Tooltip>
+                    ) : undefined}
+                  />
+                )} />
+              </div>
+              <div className="col-span-5">
                 <Controller name="nome" control={control} render={({ field }) => (
                   <TextInput label={<>Nome <span style={{ color: 'red' }}>*</span></>} placeholder="Nome do produto" error={errors.nome?.message} {...field} />
                 )} />
               </div>
+              <div className="col-span-5">
+                <Controller name="descricao" control={control} render={({ field }) => (
+                  <TextInput label="Descrição detalhada" placeholder="Descrição completa do produto" {...field} />
+                )} />
+              </div>
             </div>
-            <div className="mt-4">
-              <Controller name="descricao" control={control} render={({ field }) => (
-                <TextInput label="Descrição detalhada" placeholder="Descrição completa do produto" {...field} />
-              )} />
-            </div>
-          </div>
-        </div>
+          </Group>
+        </Paper>
 
-        {/* ===== ABAS — abaixo do cabeçalho ===== */}
-        <Tabs defaultValue="geral">
-          <Tabs.List mb="md">
+        {/* ===== ABAS — mesma altura para todas ===== */}
+        <Tabs defaultValue="geral" keepMounted>
+          <Tabs.List mb="sm">
             <Tabs.Tab value="geral">Dados Gerais</Tabs.Tab>
-            <Tabs.Tab value="fiscal">Dados Fiscais / NF-e</Tabs.Tab>
+            <Tabs.Tab value="fiscal">Fiscal / NF-e</Tabs.Tab>
+            <Tabs.Tab value="logistica">Logística e Validade</Tabs.Tab>
+            <Tabs.Tab value="classificacao">Hierarquia e Conferência</Tabs.Tab>
             {isEditing && <Tabs.Tab value="estoque">Estoque / Lotes</Tabs.Tab>}
           </Tabs.List>
 
           {/* ABA GERAL */}
           <Tabs.Panel value="geral">
-            <div className="flex flex-col gap-4">
+            <ScrollArea h={ALTURA_ABA} type="auto" offsetScrollbars>
               <div className="grid grid-cols-4 gap-4">
                 <Controller name="unidade" control={control} render={({ field }) => (
                   <Select label={<>Unidade <span style={{ color: 'red' }}>*</span></>} data={UNIDADES} error={errors.unidade?.message} {...field} />
@@ -422,9 +431,210 @@ export default function ProdutoModal({ opened, onClose, editData }: Props) {
                 <Controller name="status" control={control} render={({ field }) => (
                   <Select label="Status" data={[{ value: 'true', label: 'Ativo' }, { value: 'false', label: 'Inativo' }]} value={String(field.value)} onChange={(v) => field.onChange(v === 'true')} />
                 )} />
+                <Controller name="exigeLote" control={control} render={({ field }) => (
+                  <div className="flex flex-col justify-end">
+                    <Text size="sm" fw={500} mb={4}>Exige Lote</Text>
+                    <Switch
+                      checked={field.value ?? false}
+                      onChange={(e) => field.onChange(e.currentTarget.checked)}
+                      label={field.value ? 'Obrigatório' : 'Opcional'}
+                      color="teal"
+                    />
+                    <Text size="xs" c="dimmed" mt={2}>Obriga informar lote na conferência</Text>
+                  </div>
+                )} />
+                {isEditing && editData?.curvaAbc && (
+                  <div className="flex flex-col justify-end">
+                    <Text size="sm" fw={500} mb={4}>Curva ABC</Text>
+                    <Badge color={editData.curvaAbc === 'A' ? 'green' : editData.curvaAbc === 'B' ? 'yellow' : 'red'} variant="light" size="lg">
+                      Curva {editData.curvaAbc}
+                    </Badge>
+                    <Text size="xs" c="dimmed" mt={2}>Calculado automaticamente</Text>
+                  </div>
+                )}
               </div>
+            </ScrollArea>
+          </Tabs.Panel>
 
+          {/* ABA FISCAL — três colunas, tudo visível sem rolar */}
+          <Tabs.Panel value="fiscal">
+            <ScrollArea h={ALTURA_ABA} type="auto" offsetScrollbars>
+              <div className="grid grid-cols-3 gap-3">
+                <Stack gap="sm">
+                  <Paper withBorder radius="md" p="sm">
+                    {campo('Classificação')}
+                    <div className="grid grid-cols-2 gap-2">
+                      <Controller name="ncm" control={control} render={({ field }) => (
+                        <TextInput size="xs" label={<>NCM <span style={{ color: 'red' }}>*</span></>} placeholder="48192000" maxLength={8} {...field} />
+                      )} />
+                      <Controller name="exTipi" control={control} render={({ field }) => (
+                        <TextInput size="xs" label="EX TIPI" maxLength={3} {...field} />
+                      )} />
+                      <Controller name="cest" control={control} render={({ field }) => (
+                        <TextInput size="xs" label="CEST" placeholder="do produto" maxLength={7} {...field} />
+                      )} />
+                      <Controller name="tipoItemSped" control={control} render={({ field }) => (
+                        <TextInput size="xs" label="Tipo do item (SPED)" placeholder="04 = acabado" maxLength={2} {...field} />
+                      )} />
+                      <div className="col-span-2">
+                        <Controller name="origemProd" control={control} render={({ field }) => (
+                          <Select size="xs" label="Origem da mercadoria" data={ORIGENS} value={String(field.value ?? 0)} onChange={(v) => field.onChange(parseInt(v || '0'))} />
+                        )} />
+                      </div>
+                      <div className="col-span-2">
+                        <Controller name="cBenef" control={control} render={({ field }) => (
+                          <TextInput size="xs" label="Benefício fiscal (cBenef)" placeholder="vazio = pelo CST" maxLength={10} {...field} />
+                        )} />
+                      </div>
+                    </div>
+                  </Paper>
+                  <Paper withBorder radius="md" p="sm">
+                    {campo('CFOP padrão de venda')}
+                    <div className="grid grid-cols-2 gap-2">
+                      <Controller name="cfopEstadual" control={control} render={({ field }) => (
+                        <TextInput size="xs" label="Dentro do estado" placeholder="5101" maxLength={4} {...field} />
+                      )} />
+                      <Controller name="cfopInterest" control={control} render={({ field }) => (
+                        <TextInput size="xs" label="Fora do estado" placeholder="6101" maxLength={4} {...field} />
+                      )} />
+                    </div>
+                    <Text size="xs" c="dimmed" mt={6}>Com a natureza de venda ligada, o CFOP vem da natureza.</Text>
+                  </Paper>
+                </Stack>
+
+                <Stack gap="sm">
+                  <Paper withBorder radius="md" p="sm">
+                    {campo('ICMS')}
+                    <div className="grid grid-cols-3 gap-2">
+                      <Controller name="cst" control={control} render={({ field }) => (
+                        <TextInput size="xs" label="CST" placeholder="00" maxLength={3} {...field} />
+                      )} />
+                      <Controller name="csosn" control={control} render={({ field }) => (
+                        <TextInput size="xs" label="CSOSN" placeholder="102" maxLength={4} {...field} />
+                      )} />
+                      <Controller name="aliqICMS" control={control} render={({ field }) => (
+                        <NumberInput size="xs" label="Alíquota %" min={0} max={100} decimalScale={2} value={field.value} onChange={(v) => field.onChange(typeof v === 'number' ? v : 0)} />
+                      )} />
+                    </div>
+                  </Paper>
+                  <Paper withBorder radius="md" p="sm">
+                    {campo('IPI')}
+                    <div className="grid grid-cols-3 gap-2">
+                      <Controller name="aliqIPI" control={control} render={({ field }) => (
+                        <NumberInput size="xs" label="Alíquota %" min={0} max={100} decimalScale={2} value={field.value} onChange={(v) => field.onChange(typeof v === 'number' ? v : 0)} />
+                      )} />
+                      <Controller name="ipiCst" control={control} render={({ field }) => (
+                        <TextInput size="xs" label="CST" placeholder="da natureza" maxLength={2} {...field} />
+                      )} />
+                      <Controller name="ipiEnquadramento" control={control} render={({ field }) => (
+                        <TextInput size="xs" label="Enquadramento" placeholder="999" maxLength={3} {...field} />
+                      )} />
+                    </div>
+                  </Paper>
+                  <Paper withBorder radius="md" p="sm">
+                    {campo('PIS / COFINS')}
+                    <div className="grid grid-cols-2 gap-2">
+                      <Controller name="cstPIS" control={control} render={({ field }) => (
+                        <TextInput size="xs" label="CST PIS" placeholder="01" maxLength={2} {...field} />
+                      )} />
+                      <Controller name="aliqPIS" control={control} render={({ field }) => (
+                        <NumberInput size="xs" label="PIS %" min={0} max={100} decimalScale={2} value={field.value} onChange={(v) => field.onChange(typeof v === 'number' ? v : 0)} />
+                      )} />
+                      <Controller name="cstCOFINS" control={control} render={({ field }) => (
+                        <TextInput size="xs" label="CST COFINS" placeholder="01" maxLength={2} {...field} />
+                      )} />
+                      <Controller name="aliqCOFINS" control={control} render={({ field }) => (
+                        <NumberInput size="xs" label="COFINS %" min={0} max={100} decimalScale={2} value={field.value} onChange={(v) => field.onChange(typeof v === 'number' ? v : 0)} />
+                      )} />
+                    </div>
+                  </Paper>
+                  <Paper withBorder radius="md" p="sm">
+                    {campo('Reforma tributária (IBS/CBS)')}
+                    <div className="grid grid-cols-2 gap-2">
+                      <Controller name="cstIbsCbs" control={control} render={({ field }) => (
+                        <TextInput size="xs" label="CST IBS/CBS" placeholder="da configuração" maxLength={3} {...field} />
+                      )} />
+                      <Controller name="cClassTrib" control={control} render={({ field }) => (
+                        <TextInput size="xs" label="cClassTrib" placeholder="da configuração" maxLength={6} {...field} />
+                      )} />
+                    </div>
+                  </Paper>
+                </Stack>
+
+                <Stack gap="sm">
+                  <Paper withBorder radius="md" p="sm">
+                    {campo('Unidade tributável')}
+                    <div className="grid grid-cols-2 gap-2">
+                      <Controller name="unidadeTributavel" control={control} render={({ field }) => (
+                        <TextInput size="xs" label="Unidade" placeholder="igual à comercial" maxLength={6} {...field} />
+                      )} />
+                      <Controller name="fatorTributavel" control={control} render={({ field }) => (
+                        <NumberInput size="xs" label="Fator" min={0} decimalScale={6} value={field.value ?? ''} onChange={(v) => field.onChange(typeof v === 'number' ? v : null)} />
+                      )} />
+                      <div className="col-span-2">
+                        <Controller name="gtinTributavel" control={control} render={({ field }) => (
+                          <TextInput size="xs" label="GTIN tributável" maxLength={14} {...field} />
+                        )} />
+                      </div>
+                    </div>
+                  </Paper>
+                  <Paper withBorder radius="md" p="sm">
+                    {campo('Conteúdo de importação e fabricante')}
+                    <div className="grid grid-cols-2 gap-2">
+                      <div className="col-span-2">
+                        <Controller name="numeroFci" control={control} render={({ field }) => (
+                          <TextInput size="xs" label="Número da FCI" maxLength={36} {...field} />
+                        )} />
+                      </div>
+                      <Controller name="percentualImportado" control={control} render={({ field }) => (
+                        <NumberInput size="xs" label="% importado" min={0} max={100} decimalScale={2} value={field.value ?? ''} onChange={(v) => field.onChange(typeof v === 'number' ? v : null)} />
+                      )} />
+                      <Controller name="cnpjFabricante" control={control} render={({ field }) => (
+                        <TextInput size="xs" label="CNPJ do fabricante" maxLength={14} {...field} />
+                      )} />
+                      <div className="col-span-2">
+                        <Controller name="escalaRelevante" control={control} render={({ field }) => (
+                          <Switch size="xs" label="Produzido em escala relevante" checked={field.value ?? true} onChange={(e) => field.onChange(e.currentTarget.checked)} />
+                        )} />
+                      </div>
+                    </div>
+                  </Paper>
+                </Stack>
+              </div>
+            </ScrollArea>
+          </Tabs.Panel>
+
+          {/* ABA LOGÍSTICA E VALIDADE */}
+          <Tabs.Panel value="logistica">
+            <ScrollArea h={ALTURA_ABA} type="auto" offsetScrollbars>
               <div className="grid grid-cols-4 gap-4">
+                <Controller name="periculosidade" control={control} render={({ field }) => (
+                  <Select
+                    label="Periculosidade"
+                    placeholder="Selecione"
+                    clearable
+                    data={[
+                      { value: 'ISENTO', label: 'Isento' },
+                      { value: 'CARGA_GERAL', label: 'Carga Geral' },
+                      { value: 'PERIGOSO', label: 'Perigoso' },
+                      { value: 'INFLAMAVEL', label: 'Inflamável' },
+                    ]}
+                    value={field.value ?? null}
+                    onChange={(v) => field.onChange(v)}
+                  />
+                )} />
+                <Controller name="shelfLifeTotalDias" control={control} render={({ field }) => (
+                  <Tooltip label="Prazo de validade total do fabricante (dias). Usado para calcular o vencimento a partir da data de fabricação e o RLM %." multiline w={300}>
+                    <NumberInput
+                      label={<Group gap={4}><Text size="sm">Shelf Life Total (dias)</Text><IconInfoCircle size={14} className="text-zinc-400" /></Group>}
+                      placeholder="Ex: 365"
+                      min={1}
+                      allowDecimal={false}
+                      value={field.value ?? ''}
+                      onChange={(v) => field.onChange(v === '' ? null : typeof v === 'number' ? v : null)}
+                    />
+                  </Tooltip>
+                )} />
                 <Controller name="shelfLifeMinimo" control={control} render={({ field }) => (
                   <Tooltip label="Quantidade mínima de dias de validade restante para aceitar o produto no recebimento. Inibe o RLM (%) quando preenchido." multiline w={300}>
                     <NumberInput
@@ -438,323 +648,134 @@ export default function ProdutoModal({ opened, onClose, editData }: Props) {
                     />
                   </Tooltip>
                 )} />
-                <Controller name="exigeLote" control={control} render={({ field }) => (
-                  <div className="flex flex-col justify-end">
-                    <Text size="sm" fw={500} mb={4}>Exige Lote</Text>
-                    <Switch
-                      checked={field.value ?? false}
-                      onChange={(e) => field.onChange(e.currentTarget.checked)}
-                      label={field.value ? 'Obrigatório' : 'Opcional'}
-                      color="teal"
+                <Controller name="percentualVidaUtilMinimoRecebimento" control={control} render={({ field }) => (
+                  <Tooltip label="RLM — % mínimo de vida útil restante para aceitar o lote no recebimento (ex.: 75%). Ao preencher, calcula o Shelf Life Mínimo (dias) a partir do Shelf Life Total." multiline w={320}>
+                    <NumberInput
+                      label={<Group gap={4}><Text size="sm">RLM Recebimento (%)</Text><IconInfoCircle size={14} className="text-zinc-400" /></Group>}
+                      placeholder="Ex: 75"
+                      min={0}
+                      max={100}
+                      suffix="%"
+                      disabled={rlmDesabilitado}
+                      value={field.value ?? ''}
+                      onChange={(v) => {
+                        const novoRlm = v === '' ? null : typeof v === 'number' ? v : null
+                        field.onChange(novoRlm)
+                        // Deriva os dias a partir do RLM% e do shelf life total (padrão SAP).
+                        if (novoRlm != null) {
+                          if (!shelfLifeTotalWatch) {
+                            notifications.show({
+                              title: 'Informe o Shelf Life Total',
+                              message: 'Para calcular os dias a partir do RLM (%), preencha antes o Shelf Life Total (dias).',
+                              color: 'orange',
+                            })
+                          } else {
+                            const dias = rlmPercentParaDias(novoRlm, shelfLifeTotalWatch)
+                            if (dias != null) setValue('shelfLifeMinimo', dias, { shouldDirty: true })
+                          }
+                        }
+                      }}
                     />
-                    <Text size="xs" c="dimmed" mt={2}>Obriga informar lote na conferência</Text>
-                  </div>
+                  </Tooltip>
+                )} />
+                <Controller name="diasQuarentenaVencimento" control={control} render={({ field }) => (
+                  <Tooltip label="Faltando este nº de dias para vencer, o lote é bloqueado automaticamente para expedição." multiline w={300}>
+                    <NumberInput
+                      label={<Group gap={4}><Text size="sm">Quarentena (dias p/ vencer)</Text><IconInfoCircle size={14} className="text-zinc-400" /></Group>}
+                      placeholder="Ex: 30"
+                      min={0}
+                      allowDecimal={false}
+                      value={field.value ?? ''}
+                      onChange={(v) => field.onChange(v === '' ? null : typeof v === 'number' ? v : null)}
+                    />
+                  </Tooltip>
                 )} />
               </div>
-
-              {/* Atributos Logísticos e Shelf Life (spec atributos-logisticos-shelf-life).
-                  Todos opcionais — controlam endereçamento (periculosidade),
-                  recebimento (shelf life total + RLM %) e quarentena automática. */}
-              <div className="mt-2">
-                <Text size="sm" fw={600} mb={4}>Atributos Logísticos e Validade</Text>
-                <div className="grid grid-cols-4 gap-4">
-                  <Controller name="periculosidade" control={control} render={({ field }) => (
-                    <Select
-                      label="Periculosidade"
-                      placeholder="Selecione"
-                      clearable
-                      data={[
-                        { value: 'ISENTO', label: 'Isento' },
-                        { value: 'CARGA_GERAL', label: 'Carga Geral' },
-                        { value: 'PERIGOSO', label: 'Perigoso' },
-                        { value: 'INFLAMAVEL', label: 'Inflamável' },
-                      ]}
-                      value={field.value ?? null}
-                      onChange={(v) => field.onChange(v)}
-                    />
-                  )} />
-                  <Controller name="shelfLifeTotalDias" control={control} render={({ field }) => (
-                    <Tooltip label="Prazo de validade total do fabricante (dias). Usado para calcular o vencimento a partir da data de fabricação e o RLM %." multiline w={300}>
-                      <NumberInput
-                        label={<Group gap={4}><Text size="sm">Shelf Life Total (dias)</Text><IconInfoCircle size={14} className="text-zinc-400" /></Group>}
-                        placeholder="Ex: 365"
-                        min={1}
-                        allowDecimal={false}
-                        value={field.value ?? ''}
-                        onChange={(v) => field.onChange(v === '' ? null : typeof v === 'number' ? v : null)}
-                      />
-                    </Tooltip>
-                  )} />
-                  <Controller name="percentualVidaUtilMinimoRecebimento" control={control} render={({ field }) => (
-                    <Tooltip label="RLM — % mínimo de vida útil restante para aceitar o lote no recebimento (ex.: 75%). Ao preencher, calcula o Shelf Life Mínimo (dias) a partir do Shelf Life Total." multiline w={320}>
-                      <NumberInput
-                        label={<Group gap={4}><Text size="sm">RLM Recebimento (%)</Text><IconInfoCircle size={14} className="text-zinc-400" /></Group>}
-                        placeholder="Ex: 75"
-                        min={0}
-                        max={100}
-                        suffix="%"
-                        disabled={rlmDesabilitado}
-                        value={field.value ?? ''}
-                        onChange={(v) => {
-                          const novoRlm = v === '' ? null : typeof v === 'number' ? v : null
-                          field.onChange(novoRlm)
-                          // Deriva os dias a partir do RLM% e do shelf life total
-                          // (padrão SAP). Se faltar o total, avisa e não calcula.
-                          if (novoRlm != null) {
-                            if (!shelfLifeTotalWatch) {
-                              notifications.show({
-                                title: 'Informe o Shelf Life Total',
-                                message: 'Para calcular os dias a partir do RLM (%), preencha antes o Shelf Life Total (dias).',
-                                color: 'orange',
-                              })
-                            } else {
-                              const dias = rlmPercentParaDias(novoRlm, shelfLifeTotalWatch)
-                              if (dias != null) setValue('shelfLifeMinimo', dias, { shouldDirty: true })
-                            }
-                          }
-                        }}
-                      />
-                    </Tooltip>
-                  )} />
-                  <Controller name="diasQuarentenaVencimento" control={control} render={({ field }) => (
-                    <Tooltip label="Faltando este nº de dias para vencer, o lote é bloqueado automaticamente para expedição." multiline w={300}>
-                      <NumberInput
-                        label={<Group gap={4}><Text size="sm">Quarentena (dias p/ vencer)</Text><IconInfoCircle size={14} className="text-zinc-400" /></Group>}
-                        placeholder="Ex: 30"
-                        min={0}
-                        allowDecimal={false}
-                        value={field.value ?? ''}
-                        onChange={(v) => field.onChange(v === '' ? null : typeof v === 'number' ? v : null)}
-                      />
-                    </Tooltip>
-                  )} />
-                </div>
-              </div>
-              {/* Hierarquia Mercadológica — classificação guiada em cascata.
-                  O usuário navega Departamento → Seção → Categoria → Família;
-                  o vínculo persistido é sempre a Família (nível folha). */}
-              <div className="mt-4">
-                <Controller name="familiaId" control={control} render={({ field }) => {
-                  const familiaSel = nivelById(field.value ?? null)
-                  return (
-                    <div>
-                      <Text size="sm" fw={600} mb={4}>Hierarquia Mercadológica</Text>
-                      <div className="grid grid-cols-2 gap-3">
-                        <Select
-                          label="Departamento"
-                          placeholder="Selecione"
-                          data={niveisPorTipo('DEPARTAMENTO', null)}
-                          value={depId}
-                          searchable clearable
-                          onChange={(v) => { setDepId(v); setSecId(null); setCatId(null); field.onChange(null) }}
-                        />
-                        <Select
-                          label="Seção"
-                          placeholder={depId ? 'Selecione' : 'Escolha o departamento'}
-                          data={niveisPorTipo('SECAO', depId)}
-                          value={secId}
-                          disabled={!depId}
-                          searchable clearable
-                          onChange={(v) => { setSecId(v); setCatId(null); field.onChange(null) }}
-                        />
-                        <Select
-                          label="Categoria"
-                          placeholder={secId ? 'Selecione' : 'Escolha a seção'}
-                          data={niveisPorTipo('CATEGORIA', secId)}
-                          value={catId}
-                          disabled={!secId}
-                          searchable clearable
-                          onChange={(v) => { setCatId(v); field.onChange(null) }}
-                        />
-                        <Select
-                          label="Subcategoria / Família"
-                          placeholder={catId ? 'Selecione' : 'Escolha a categoria'}
-                          data={niveisPorTipo('SUBCATEGORIA', catId)}
-                          value={field.value ?? null}
-                          disabled={!catId}
-                          searchable clearable
-                          onChange={field.onChange}
-                        />
-                      </div>
-                      {familiaSel ? (
-                        <Text size="xs" c="dimmed" mt={4}>
-                          Classificação: {familiaSel.codigoHierarquico} — {familiaSel.descricao}
-                        </Text>
-                      ) : (
-                        <Text size="xs" c="dimmed" mt={4}>Sem hierarquia definida</Text>
-                      )}
-                    </div>
-                  )
-                }} />
-              </div>
-              <div className="mt-4">
-                {/* control tipado como any: o zodResolver infere input/output
-                    divergentes após familiaId nullable; o componente já usa Control<any>. */}
-                <BloqueioConferenciaSection control={control as any} />
-              </div>
-              <div>
-                {isEditing && editData?.curvaAbc && (
-                  <div className="flex flex-col justify-end">
-                    <Text size="sm" fw={500} mb={4}>Curva ABC</Text>
-                    <Badge
-                      color={editData.curvaAbc === 'A' ? 'green' : editData.curvaAbc === 'B' ? 'yellow' : 'red'}
-                      variant="light"
-                      size="lg"
-                    >
-                      Curva {editData.curvaAbc}
-                    </Badge>
-                    <Text size="xs" c="dimmed" mt={2}>Calculado automaticamente</Text>
-                  </div>
-                )}
-              </div>
-            </div>
+            </ScrollArea>
           </Tabs.Panel>
 
-          {/* ABA FISCAL */}
-          <Tabs.Panel value="fiscal">
-            <div className="flex flex-col gap-4">
-              {/* Classificação Fiscal — fixa, fora do scroll */}
-              <Text size="sm" fw={600} c="primary">Classificação Fiscal</Text>
-              <div className="grid grid-cols-3 gap-4">
-                <Controller name="ncm" control={control} render={({ field }) => (
-                  <TextInput label={<>NCM <span style={{ color: 'red' }}>*</span></>} placeholder="10063021" maxLength={8} description="8 dígitos" {...field} />
-                )} />
-                <Controller name="cfopEstadual" control={control} render={({ field }) => (
-                  <TextInput label="CFOP Estadual" placeholder="5102" maxLength={4} description="Venda dentro do estado" {...field} />
-                )} />
-                <Controller name="cfopInterest" control={control} render={({ field }) => (
-                  <TextInput label="CFOP Interestadual" placeholder="6102" maxLength={4} description="Venda fora do estado" {...field} />
-                )} />
+          {/* ABA HIERARQUIA E CONFERÊNCIA */}
+          <Tabs.Panel value="classificacao">
+            <ScrollArea h={ALTURA_ABA} type="auto" offsetScrollbars>
+              <div className="grid grid-cols-2 gap-4">
+                <Paper withBorder radius="md" p="sm">
+                  <Controller name="familiaId" control={control} render={({ field }) => {
+                    const familiaSel = nivelById(field.value ?? null)
+                    return (
+                      <div>
+                        {campo('Hierarquia mercadológica')}
+                        <div className="grid grid-cols-2 gap-3">
+                          <Select
+                            label="Departamento"
+                            placeholder="Selecione"
+                            data={niveisPorTipo('DEPARTAMENTO', null)}
+                            value={depId}
+                            searchable clearable
+                            onChange={(v) => { setDepId(v); setSecId(null); setCatId(null); field.onChange(null) }}
+                          />
+                          <Select
+                            label="Seção"
+                            placeholder={depId ? 'Selecione' : 'Escolha o departamento'}
+                            data={niveisPorTipo('SECAO', depId)}
+                            value={secId}
+                            disabled={!depId}
+                            searchable clearable
+                            onChange={(v) => { setSecId(v); setCatId(null); field.onChange(null) }}
+                          />
+                          <Select
+                            label="Categoria"
+                            placeholder={secId ? 'Selecione' : 'Escolha a seção'}
+                            data={niveisPorTipo('CATEGORIA', secId)}
+                            value={catId}
+                            disabled={!secId}
+                            searchable clearable
+                            onChange={(v) => { setCatId(v); field.onChange(null) }}
+                          />
+                          <Select
+                            label="Subcategoria / Família"
+                            placeholder={catId ? 'Selecione' : 'Escolha a categoria'}
+                            data={niveisPorTipo('SUBCATEGORIA', catId)}
+                            value={field.value ?? null}
+                            disabled={!catId}
+                            searchable clearable
+                            onChange={field.onChange}
+                          />
+                        </div>
+                        <Text size="xs" c="dimmed" mt={6}>
+                          {familiaSel ? `Classificação: ${familiaSel.codigoHierarquico} — ${familiaSel.descricao}` : 'Sem hierarquia definida'}
+                        </Text>
+                      </div>
+                    )
+                  }} />
+                </Paper>
+                <Paper withBorder radius="md" p="sm">
+                  {/* control tipado como any: o zodResolver infere input/output divergentes após familiaId nullable. */}
+                  <BloqueioConferenciaSection control={control as any} />
+                </Paper>
               </div>
-
-              <Controller name="origemProd" control={control} render={({ field }) => (
-                <Select label="Origem da Mercadoria" data={ORIGENS} value={String(field.value ?? 0)} onChange={(v) => field.onChange(parseInt(v || '0'))} />
-              )} />
-
-              {/* Configurações de impostos — dentro de scroll próprio, sem afetar o tamanho do modal */}
-              <ScrollArea h={220} type="auto" offsetScrollbars>
-                <div className="flex flex-col gap-4 pr-2">
-                  <Divider label="ICMS" labelPosition="left" />
-                  <div className="grid grid-cols-3 gap-4">
-                    <Controller name="cst" control={control} render={({ field }) => (
-                      <TextInput label="CST ICMS" placeholder="00" maxLength={3} description="Regime Normal" {...field} />
-                    )} />
-                    <Controller name="csosn" control={control} render={({ field }) => (
-                      <TextInput label="CSOSN" placeholder="102" maxLength={4} description="Simples Nacional" {...field} />
-                    )} />
-                    <Controller name="aliqICMS" control={control} render={({ field }) => (
-                      <NumberInput label="Alíquota ICMS (%)" min={0} max={100} decimalScale={2} suffix="%" value={field.value} onChange={(v) => field.onChange(typeof v === 'number' ? v : 0)} />
-                    )} />
-                  </div>
-
-                  <Divider label="IPI" labelPosition="left" />
-                  <div className="grid grid-cols-3 gap-4">
-                    <Controller name="aliqIPI" control={control} render={({ field }) => (
-                      <NumberInput label="Alíquota IPI (%)" description="Da TIPI do NCM" min={0} max={100} decimalScale={2} suffix="%" value={field.value} onChange={(v) => field.onChange(typeof v === 'number' ? v : 0)} />
-                    )} />
-                    <Controller name="ipiCst" control={control} render={({ field }) => (
-                      <TextInput label="CST IPI" placeholder="vazio = da natureza" maxLength={2} {...field} />
-                    )} />
-                    <Controller name="ipiEnquadramento" control={control} render={({ field }) => (
-                      <TextInput label="Enquadramento IPI" placeholder="999" maxLength={3} {...field} />
-                    )} />
-                    <Controller name="exTipi" control={control} render={({ field }) => (
-                      <TextInput label="EX TIPI" maxLength={3} {...field} />
-                    )} />
-                  </div>
-
-                  <Divider label="Classificação complementar" labelPosition="left" />
-                  <div className="grid grid-cols-3 gap-4">
-                    <Controller name="cest" control={control} render={({ field }) => (
-                      <TextInput label="CEST" description="Do produto (não só do NCM)" maxLength={7} {...field} />
-                    )} />
-                    <Controller name="cBenef" control={control} render={({ field }) => (
-                      <TextInput label="Benefício fiscal (cBenef)" placeholder="vazio = pelo CST" maxLength={10} {...field} />
-                    )} />
-                    <Controller name="tipoItemSped" control={control} render={({ field }) => (
-                      <TextInput label="Tipo do item (SPED)" placeholder="04 = produto acabado" maxLength={2} {...field} />
-                    )} />
-                    <Controller name="unidadeTributavel" control={control} render={({ field }) => (
-                      <TextInput label="Unidade tributável" maxLength={6} {...field} />
-                    )} />
-                    <Controller name="fatorTributavel" control={control} render={({ field }) => (
-                      <NumberInput label="Fator p/ unidade tributável" min={0} decimalScale={6} value={field.value ?? ''} onChange={(v) => field.onChange(typeof v === 'number' ? v : null)} />
-                    )} />
-                    <Controller name="gtinTributavel" control={control} render={({ field }) => (
-                      <TextInput label="GTIN tributável" maxLength={14} {...field} />
-                    )} />
-                    <Controller name="numeroFci" control={control} render={({ field }) => (
-                      <TextInput label="Número da FCI" description="Conteúdo de importação" maxLength={36} {...field} />
-                    )} />
-                    <Controller name="percentualImportado" control={control} render={({ field }) => (
-                      <NumberInput label="% de conteúdo importado" min={0} max={100} decimalScale={2} value={field.value ?? ''} onChange={(v) => field.onChange(typeof v === 'number' ? v : null)} />
-                    )} />
-                    <Controller name="cnpjFabricante" control={control} render={({ field }) => (
-                      <TextInput label="CNPJ do fabricante" description="Quando não é escala relevante" maxLength={14} {...field} />
-                    )} />
-                    <Controller name="escalaRelevante" control={control} render={({ field }) => (
-                      <Switch mt={28} label="Produzido em escala relevante" checked={field.value ?? true} onChange={(e) => field.onChange(e.currentTarget.checked)} />
-                    )} />
-                  </div>
-
-                  <Divider label="Reforma tributária (IBS/CBS)" labelPosition="left" />
-                  <div className="grid grid-cols-3 gap-4">
-                    <Controller name="cstIbsCbs" control={control} render={({ field }) => (
-                      <TextInput label="CST IBS/CBS" placeholder="vazio = da configuração" maxLength={3} {...field} />
-                    )} />
-                    <Controller name="cClassTrib" control={control} render={({ field }) => (
-                      <TextInput label="cClassTrib" placeholder="vazio = da configuração" maxLength={6} {...field} />
-                    )} />
-                  </div>
-
-                  <Divider label="PIS / COFINS" labelPosition="left" />
-                  <div className="grid grid-cols-4 gap-4">
-                    <Controller name="cstPIS" control={control} render={({ field }) => (
-                      <TextInput label="CST PIS" placeholder="01" maxLength={2} {...field} />
-                    )} />
-                    <Controller name="aliqPIS" control={control} render={({ field }) => (
-                      <NumberInput label="Alíq. PIS (%)" min={0} max={100} decimalScale={2} suffix="%" value={field.value} onChange={(v) => field.onChange(typeof v === 'number' ? v : 0)} />
-                    )} />
-                    <Controller name="cstCOFINS" control={control} render={({ field }) => (
-                      <TextInput label="CST COFINS" placeholder="01" maxLength={2} {...field} />
-                    )} />
-                    <Controller name="aliqCOFINS" control={control} render={({ field }) => (
-                      <NumberInput label="Alíq. COFINS (%)" min={0} max={100} decimalScale={2} suffix="%" value={field.value} onChange={(v) => field.onChange(typeof v === 'number' ? v : 0)} />
-                    )} />
-                  </div>
-                </div>
-              </ScrollArea>
-            </div>
+            </ScrollArea>
           </Tabs.Panel>
 
           {/* ABA ESTOQUE / LOTES */}
           {isEditing && (
             <Tabs.Panel value="estoque">
-              <div className="relative min-h-[120px]">
-                <LoadingOverlay visible={saldosLoading} />
-
-                {/* Info do produto */}
-                <Card withBorder mb="md" bg="gray.0" p="sm">
-                  <Group justify="space-between">
-                    <div>
-                      <Text size="sm" fw={600}>{editData?.nome || editData?.descricao || '—'}</Text>
-                      <Text size="xs" c="dimmed">Código: {editData?.codigo} | Unidade: {editData?.unidade}</Text>
-                    </div>
+              <ScrollArea h={ALTURA_ABA} type="auto" offsetScrollbars>
+                <div className="relative min-h-[120px]">
+                  <LoadingOverlay visible={saldosLoading} />
+                  <Group justify="space-between" mb="sm">
+                    <Text size="sm" c="dimmed">Código: {editData?.codigo} | Unidade: {editData?.unidade}</Text>
                     {editData?.shelfLifeMinimo && (
                       <Badge color="blue" variant="light">Shelf Life: {editData.shelfLifeMinimo} dias</Badge>
                     )}
                   </Group>
-                </Card>
 
-                {(!saldosResp || saldosResp.length === 0) && !saldosLoading && (
-                  <Text size="sm" c="dimmed" ta="center" py="xl">
-                    Nenhum saldo em estoque para este produto.
-                    <Text component="span" size="xs" c="dimmed" mt={4} display="block">Os saldos aparecem após o endereçamento na conferência de entrada.</Text>
-                  </Text>
-                )}
-                {saldosResp && saldosResp.length > 0 && (
-                  <>
-                    <Text size="sm" fw={600} mb="sm">Saldos por Lote / Endereço</Text>
+                  {(!saldosResp || saldosResp.length === 0) && !saldosLoading && (
+                    <Text size="sm" c="dimmed" ta="center" py="xl">
+                      Nenhum saldo em estoque para este produto.
+                      <Text component="span" size="xs" c="dimmed" mt={4} display="block">Os saldos aparecem após o endereçamento na conferência de entrada.</Text>
+                    </Text>
+                  )}
+                  {saldosResp && saldosResp.length > 0 && (
                     <Table striped withTableBorder>
                       <Table.Thead>
                         <Table.Tr>
@@ -769,11 +790,7 @@ export default function ProdutoModal({ opened, onClose, editData }: Props) {
                         {saldosResp.map((saldo: any) => (
                           <Table.Tr key={saldo.id}>
                             <Table.Td fw={500}>{saldo.lote || '—'}</Table.Td>
-                            <Table.Td>
-                              {saldo.validade
-                                ? new Date(saldo.validade).toLocaleDateString('pt-BR')
-                                : '—'}
-                            </Table.Td>
+                            <Table.Td>{saldo.validade ? new Date(saldo.validade).toLocaleDateString('pt-BR') : '—'}</Table.Td>
                             <Table.Td>{saldo.produto?.unidade || editData?.unidade || '—'}</Table.Td>
                             <Table.Td className="font-mono text-xs">{saldo.endereco?.enderecoCompleto || '—'}</Table.Td>
                             <Table.Td ta="right" fw={600}>{Number(saldo.quantidade)}</Table.Td>
@@ -789,9 +806,9 @@ export default function ProdutoModal({ opened, onClose, editData }: Props) {
                         </Table.Tr>
                       </Table.Tfoot>
                     </Table>
-                  </>
-                )}
-              </div>
+                  )}
+                </div>
+              </ScrollArea>
             </Tabs.Panel>
           )}
         </Tabs>
