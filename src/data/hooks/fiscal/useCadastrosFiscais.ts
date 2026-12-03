@@ -56,6 +56,8 @@ export interface NaturezaOperacao {
   cofinsCst?: string | null
   cofinsAliquota?: number | string | null
   cBenef?: string | null
+  cstIbsCbs?: string | null
+  cClassTrib?: string | null
   devolucao?: boolean
   exportacao?: boolean
   movimentaEstoque?: boolean
@@ -89,6 +91,8 @@ export interface ExcecaoFiscalNatureza {
   cofinsCst: string | null
   cofinsAliquota: number | string | null
   cBenef: string | null
+  cstIbsCbs: string | null
+  cClassTrib: string | null
 }
 
 export interface RegraTributaria {

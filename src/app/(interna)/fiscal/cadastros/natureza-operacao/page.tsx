@@ -25,6 +25,7 @@ import {
 import ExcecoesNatureza from './ExcecoesNatureza'
 import SimularNatureza from './SimularNatureza'
 import ConfiguracaoNaturezas from './ConfiguracaoNaturezas'
+import DifalIbpt from './DifalIbpt'
 
 // Valores alinhados a TIPOS_OPERACAO em
 // src/modules/fiscal/cadastros/natureza-operacao.service.ts (backend) — o
@@ -186,6 +187,7 @@ export default function NaturezaOperacaoPage() {
         </Button>
       </Group>
       <ConfiguracaoNaturezas />
+      <DifalIbpt />
 
       <ListagemFiscal<NaturezaOperacao>
         queryKey={['fiscal-natureza-operacao']}
@@ -261,6 +263,13 @@ export default function NaturezaOperacaoPage() {
                 <Select label="CST COFINS" data={CST_PIS_COFINS} value={cenario.cofinsCst} onChange={(v) => setC({ cofinsCst: v })} clearable />
                 <NumberInput label="COFINS %" value={cenario.cofinsAliquota} onChange={(v) => setC({ cofinsAliquota: v })} min={0} max={100} decimalSeparator="," decimalScale={4} />
                 <TextInput label="cBenef" description="Vazio = pelo CST (Reforma)" value={cenario.cBenef} maxLength={10} onChange={(e) => setC({ cBenef: e.currentTarget.value.toUpperCase() })} />
+              </SimpleGrid>
+              <Text fw={600} size="sm">Reforma tributária (IBS/CBS)</Text>
+              <SimpleGrid cols={{ base: 2, md: 4 }} spacing="xs">
+                <TextInput label="CST IBS/CBS" description="Vazio = do produto ou da configuração" value={cenario.cstIbsCbs} maxLength={3}
+                  onChange={(e) => setC({ cstIbsCbs: e.currentTarget.value.replace(/\D/g, '') })} />
+                <TextInput label="cClassTrib" description="Ex.: 000001 tributação integral" value={cenario.cClassTrib} maxLength={6}
+                  onChange={(e) => setC({ cClassTrib: e.currentTarget.value.replace(/\D/g, '') })} />
               </SimpleGrid>
               <Group gap="lg">
                 <Checkbox label="Devolução" checked={cenario.devolucao} onChange={(e) => setC({ devolucao: e.currentTarget.checked })} />

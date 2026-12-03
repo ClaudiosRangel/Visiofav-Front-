@@ -22,7 +22,7 @@ const VAZIA: Form = {
   descricao: '', prioridade: 0, ativo: true, produtoId: null, ncmPrefixo: '', ufDestino: null, perfil: null,
   cfop: '', icmsCst: null, icmsCsosn: null, icmsAliquota: '', icmsReducao: '', fcpAliquota: '', icmsStMva: '',
   icmsStAliqInterna: '', ipiCst: null, ipiAliquota: '', ipiEnquadramento: '', pisCst: null, pisAliquota: '',
-  cofinsCst: null, cofinsAliquota: '', cBenef: '',
+  cofinsCst: null, cofinsAliquota: '', cBenef: '', cstIbsCbs: '', cClassTrib: '',
 }
 const NUMS: (keyof Form)[] = ['icmsAliquota', 'icmsReducao', 'fcpAliquota', 'icmsStMva', 'icmsStAliqInterna', 'ipiAliquota', 'pisAliquota', 'cofinsAliquota']
 
@@ -169,6 +169,8 @@ export default function ExcecoesNatureza({ naturezaId }: { naturezaId: string })
               <NumberInput label="PIS %" value={f.pisAliquota ?? ''} onChange={(v) => set({ pisAliquota: v })} min={0} max={100} decimalSeparator="," decimalScale={4} />
               <Select label="CST COFINS" data={CST_PIS_COFINS} value={f.cofinsCst} onChange={(v) => set({ cofinsCst: v })} clearable />
               <NumberInput label="COFINS %" value={f.cofinsAliquota ?? ''} onChange={(v) => set({ cofinsAliquota: v })} min={0} max={100} decimalSeparator="," decimalScale={4} />
+              <TextInput label="CST IBS/CBS" placeholder="410 = imunidade" value={f.cstIbsCbs ?? ''} maxLength={3} onChange={(e) => set({ cstIbsCbs: e.currentTarget.value.replace(/\D/g, '') })} />
+              <TextInput label="cClassTrib" placeholder="410004 = exportação" value={f.cClassTrib ?? ''} maxLength={6} onChange={(e) => set({ cClassTrib: e.currentTarget.value.replace(/\D/g, '') })} />
             </SimpleGrid>
             <Group justify="flex-end">
               <Button variant="default" onClick={() => setEditando(null)}>Cancelar</Button>

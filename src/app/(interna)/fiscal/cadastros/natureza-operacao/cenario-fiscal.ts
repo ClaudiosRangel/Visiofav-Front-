@@ -83,6 +83,8 @@ export interface FormCenario {
   cofinsCst: string | null
   cofinsAliquota: number | string
   cBenef: string
+  cstIbsCbs: string
+  cClassTrib: string
   devolucao: boolean
   exportacao: boolean
   movimentaEstoque: boolean
@@ -112,6 +114,8 @@ export function formDaNatureza(n: Partial<NaturezaOperacao> | null): FormCenario
     cofinsCst: n?.cofinsCst ?? null,
     cofinsAliquota: numOuVazio(n?.cofinsAliquota),
     cBenef: txt(n?.cBenef),
+    cstIbsCbs: txt(n?.cstIbsCbs),
+    cClassTrib: txt(n?.cClassTrib),
     devolucao: !!n?.devolucao,
     exportacao: !!n?.exportacao,
     movimentaEstoque: n?.movimentaEstoque ?? true,
@@ -143,6 +147,8 @@ export function corpoCenario(f: FormCenario) {
     cofinsCst: s(f.cofinsCst),
     cofinsAliquota: n(f.cofinsAliquota),
     cBenef: s(f.cBenef),
+    cstIbsCbs: s(f.cstIbsCbs),
+    cClassTrib: s(f.cClassTrib),
     devolucao: f.devolucao,
     exportacao: f.exportacao,
     movimentaEstoque: f.movimentaEstoque,
@@ -176,7 +182,7 @@ const CAMPOS_EXC: Array<[keyof ExcecaoFiscalNatureza, string]> = [
   ['cfop', 'CFOP'], ['icmsCst', 'CST ICMS'], ['icmsCsosn', 'CSOSN'], ['icmsAliquota', 'ICMS %'], ['icmsReducao', 'Redução %'],
   ['fcpAliquota', 'FCP %'], ['icmsStMva', 'MVA %'], ['icmsStAliqInterna', 'ICMS ST %'], ['ipiCst', 'CST IPI'], ['ipiAliquota', 'IPI %'],
   ['ipiEnquadramento', 'Enq. IPI'], ['pisCst', 'CST PIS'], ['pisAliquota', 'PIS %'], ['cofinsCst', 'CST COFINS'],
-  ['cofinsAliquota', 'COFINS %'], ['cBenef', 'cBenef'],
+  ['cofinsAliquota', 'COFINS %'], ['cBenef', 'cBenef'], ['cstIbsCbs', 'CST IBS/CBS'], ['cClassTrib', 'cClassTrib'],
 ]
 
 /** Texto curto do que a exceção muda. Puro. */
