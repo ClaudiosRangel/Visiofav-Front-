@@ -12,15 +12,19 @@ import {
   Text, TextInput, Tooltip,
 } from '@mantine/core'
 import { IconArrowBackUp } from '@tabler/icons-react'
+import { api } from '@/lib/api'
 
 import SeletorSuportePlano from '../_plano/SeletorSuportePlano'
+import JanelaImpressaoPlano from './JanelaImpressaoPlano'
 import BotaoTintas from '../_item/BotaoTintas'
 import type { CorGravada } from '../_item/tintas-item'
 import {
+  centrosDaApi,
   lerFormato,
   moeda,
   textoFormato,
   type AtividadeApi,
+  type CentroOpcao,
   type FolhaApi,
   type ImpressaoFolha,
   type OpcoesFolha,
@@ -65,6 +69,16 @@ export default function JanelaPlanoFolha({
   const [apara, setApara] = useState<string | number>('')
   const [opcoes, setOpcoes] = useState<OpcoesFolha>({})
   const [impressao, setImpressao] = useState<ImpressaoFolha[]>([{}, {}, {}])
+  const [centros, setCentros] = useState<CentroOpcao[]>([])
+  const [impDetalhe, setImpDetalhe] = useState<number | null>(null)
+
+  useEffect(() => {
+    api
+      .get('/centros-producao', { params: { limit: 200, status: 'true' } })
+      .then(({ data }) => setCentros(centrosDaApi(data?.data ?? data)))
+      .catch(() => setCentros([]))
+  }, [])
+  const nomeCentro = (id: string | null | undefined) => (id ? centros.find((c) => c.id === id)?.nome ?? '—' : null)
 
   useEffect(() => {
     if (!folha) return
@@ -93,7 +107,9 @@ export default function JanelaPlanoFolha({
   const manuais = new Set(folha.camposManuais)
   const linhasImpressao = folha.papel === 'MICRO'
     ? []
-    : impressao.filter((i) => i && typeof i.processoImpressao === 'string' && i.processoImpressao.trim() !== '')
+    : impressao
+        .map((imp, indice) => ({ imp, indice }))
+        .filter(({ imp }) => imp && ((typeof imp.processoImpressao === 'string' && imp.processoImpressao.trim() !== '') || !!imp.cores))
 
   const marca = (campo: string) =>
     manuais.has(campo) ? (
@@ -203,7 +219,12 @@ export default function JanelaPlanoFolha({
               <NumberInput label="Aproveit. (B/C)" description="Peças por folha" value={aproveitamento} onChange={setAproveitamento} min={0} readOnly={ro} />
               <NumberInput label="Quebra fixa %" value={quebraFixa} onChange={setQuebraFixa} decimalSeparator="," readOnly={ro} />
               <NumberInput label="Quebra variável %" value={quebraVariavel} onChange={setQuebraVariavel} decimalSeparator="," readOnly={ro} />
-              <NumberInput label="Apara %" value={apara} onChange={setApara} decimalSeparator="," readOnly={ro} />
+              <TextInput
+                label="Apara %"
+                description="Calculada (informativa)"
+                value={folha.aparaCalculada != null ? folha.aparaCalculada.toLocaleString('pt-BR', { maximumFractionDigits: 2 }) : '—'}
+                readOnly
+              />
             </SimpleGrid>
             {manuais.has('formatoFolhaLarguraMm') && <Group mt={4}>{marca('formatoFolhaLarguraMm')}</Group>}
           </Paper>
@@ -221,35 +242,48 @@ export default function JanelaPlanoFolha({
                 <Table.Th>Atividades</Table.Th>
                 <Table.Th>Repetições</Table.Th>
                 <Table.Th>Formato (B)</Table.Th>
-                <Table.Th ta="right">Produção/hora</Table.Th>
+                <Table.Th>Centro de produção</Table.Th>
+                <Table.Th>Cores</Table.Th>
+                <Table.Th>T/R</Table.Th>
+                <Table.Th ta="right">Entradas</Table.Th>
                 <Table.Th />
               </Table.Tr>
             </Table.Thead>
             <Table.Tbody>
-              {/* Impressão do plano (Offset Plana etc.) é uma atividade do plano, como no Calcgraf (tipo I). */}
-              {linhasImpressao.map((imp, i) => (
-                <Table.Tr key={`imp-${i}`}>
+              {/* Impressão do plano (Offset Plana etc.) é uma atividade do plano (tipo I). */}
+              {linhasImpressao.map(({ imp, indice }) => (
+                <Table.Tr key={`imp-${indice}`}>
                   <Table.Td>
                     <Group gap={6} wrap="nowrap">
-                      <Text size="sm">{imp.processoImpressao}</Text>
-                      <Badge size="xs" variant="light" color="blue">Impressão{imp.cores ? ` ${imp.cores}` : ''}</Badge>
+                      <Text size="sm">{imp.processoImpressao || 'Impressão'}</Text>
+                      <Badge size="xs" variant="light" color="blue">Impressão</Badge>
                     </Group>
                   </Table.Td>
                   <Table.Td><Text size="sm">1x1</Text></Table.Td>
                   <Table.Td><Text size="sm">{textoFormato(folha.formatoFolhaLarguraMm, folha.formatoFolhaAlturaMm)}</Text></Table.Td>
-                  <Table.Td ta="right"><Text size="sm">—</Text></Table.Td>
-                  <Table.Td />
+                  <Table.Td>
+                    {imp.maquinaId
+                      ? <Text size="sm">{nomeCentro(imp.maquinaId)}</Text>
+                      : <Text size="sm" c="red">Escolha a máquina</Text>}
+                  </Table.Td>
+                  <Table.Td><Text size="sm">{imp.cores || '—'}</Text></Table.Td>
+                  <Table.Td><Text size="sm">{opcoes.tiraRetira ? 'Sim' : 'Não'}</Text></Table.Td>
+                  <Table.Td ta="right"><Text size="sm">1</Text></Table.Td>
+                  <Table.Td><Button size="compact-xs" variant="subtle" onClick={() => setImpDetalhe(indice)}>Detalhes…</Button></Table.Td>
                 </Table.Tr>
               ))}
               {atividadesDaFolha.length === 0 && linhasImpressao.length === 0 ? (
-                <Table.Tr><Table.Td colSpan={5}><Text size="sm" c="dimmed">Nenhuma atividade aplicada sobre este plano.</Text></Table.Td></Table.Tr>
+                <Table.Tr><Table.Td colSpan={8}><Text size="sm" c="dimmed">Nenhuma atividade aplicada sobre este plano.</Text></Table.Td></Table.Tr>
               ) : (
                 atividadesDaFolha.map((a) => (
                   <Table.Tr key={a.id}>
                     <Table.Td><Text size="sm">{a.nome}</Text></Table.Td>
                     <Table.Td><Text size="sm">{a.detalhes?.repeticoes ?? '1x1'}</Text></Table.Td>
                     <Table.Td><Text size="sm">{a.detalhes?.formatoCorte ?? textoFormato(folha.formatoFolhaLarguraMm, folha.formatoFolhaAlturaMm)}</Text></Table.Td>
-                    <Table.Td ta="right"><Text size="sm">{a.detalhes?.producaoHora ?? '—'}</Text></Table.Td>
+                    <Table.Td><Text size="sm">{nomeCentro(a.detalhes?.centroProducaoId ?? a.centroPadraoId) ?? '—'}</Text></Table.Td>
+                    <Table.Td><Text size="sm">—</Text></Table.Td>
+                    <Table.Td><Text size="sm">—</Text></Table.Td>
+                    <Table.Td ta="right"><Text size="sm">{a.detalhes?.entradas ?? 1}</Text></Table.Td>
                     <Table.Td><Button size="compact-xs" variant="subtle" onClick={() => onDetalhes(a)}>Detalhes…</Button></Table.Td>
                   </Table.Tr>
                 ))
@@ -309,6 +343,21 @@ export default function JanelaPlanoFolha({
           </Group>
         </Group>
       </Stack>
+      {impDetalhe !== null && impressao[impDetalhe] && (
+        <JanelaImpressaoPlano
+          folha={folha}
+          impressao={impressao[impDetalhe]}
+          tiraRetira={!!opcoes.tiraRetira}
+          centros={centros}
+          editavel={editavel}
+          onFechar={() => setImpDetalhe(null)}
+          onAplicar={(novo, tr) => {
+            setImp(impDetalhe, novo)
+            setOpc({ tiraRetira: tr })
+            setImpDetalhe(null)
+          }}
+        />
+      )}
     </Modal>
   )
 }

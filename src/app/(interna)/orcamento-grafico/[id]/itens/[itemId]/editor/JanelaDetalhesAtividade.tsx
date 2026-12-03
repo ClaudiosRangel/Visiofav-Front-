@@ -6,11 +6,12 @@
  * cobertura frente/verso e informação complementar. Campo vazio = usa o cadastro da atividade.
  */
 import { useEffect, useState } from 'react'
-import { ActionIcon, Button, Group, Modal, NumberInput, Select, SimpleGrid, Stack, Table, Text, TextInput, Textarea } from '@mantine/core'
+import { ActionIcon, Button, Group, Modal, MultiSelect, NumberInput, Select, SimpleGrid, Stack, Table, Text, TextInput, Textarea } from '@mantine/core'
 import { IconPlus, IconTrash } from '@tabler/icons-react'
 import { api } from '@/lib/api'
 
-import type { AtividadeApi, DetalhesAtividade, MaterialAtividade } from './editor-calculo'
+import { useRestricoesMateriais } from '../../../_hooks/useRestricoesMateriais'
+import { centrosDaApi, type AtividadeApi, type CentroOpcao, type DetalhesAtividade, type MaterialAtividade } from './editor-calculo'
 
 export interface JanelaDetalhesAtividadeProps {
   atividade: AtividadeApi | null
@@ -28,6 +29,16 @@ export default function JanelaDetalhesAtividade({ atividade, nomePlano, editavel
   const [materiais, setMateriais] = useState<MaterialAtividade[]>([])
   const [info, setInfo] = useState('')
   const [opcoesMaterial, setOpcoesMaterial] = useState<Array<{ value: string; label: string }>>([])
+  const [centros, setCentros] = useState<CentroOpcao[]>([])
+  const { restricoes } = useRestricoesMateriais(atividade?.acabamentoId ?? null)
+
+  useEffect(() => {
+    if (!atividade) return
+    api
+      .get('/centros-producao', { params: { limit: 200, status: 'true' } })
+      .then(({ data }) => setCentros(centrosDaApi(data?.data ?? data)))
+      .catch(() => setCentros([]))
+  }, [atividade])
 
   useEffect(() => {
     if (!atividade) return
@@ -55,6 +66,27 @@ export default function JanelaDetalhesAtividade({ atividade, nomePlano, editavel
     <Modal opened onClose={onFechar} size="lg" centered title={<Text fw={700}>Acabamento: {atividade.nome} — {nomePlano}</Text>}>
       <Stack gap="sm">
         <Text size="xs" c="dimmed">Campo vazio usa o valor do cadastro da atividade.</Text>
+        <SimpleGrid cols={2} spacing="xs">
+          <Select
+            label="Centro de produção"
+            placeholder={centros.find((c) => c.id === atividade.centroPadraoId)?.nome ?? 'Do cadastro da atividade'}
+            data={centros.filter((c) => !c.impressao).map((c) => ({ value: c.id, label: c.nome }))}
+            value={d.centroProducaoId ?? null}
+            onChange={(v) => set({ centroProducaoId: v })}
+            searchable
+            clearable
+            disabled={ro}
+          />
+          <MultiSelect
+            label="Restrições"
+            placeholder={restricoes.length === 0 ? 'Sem restrições no cadastro' : 'Escolha'}
+            data={restricoes.map((r) => ({ value: r.id, label: r.nome }))}
+            value={d.restricaoIds ?? []}
+            onChange={(v) => set({ restricaoIds: v })}
+            disabled={ro || restricoes.length === 0}
+            clearable
+          />
+        </SimpleGrid>
         <SimpleGrid cols={3} spacing="xs">
           <NumberInput label="Tiragem" value={d.tiragem ?? ''} onChange={(v) => set({ tiragem: n(v) })} readOnly={ro} thousandSeparator="." decimalSeparator="," />
           <NumberInput label="Produção/hora" value={d.producaoHora ?? ''} onChange={(v) => set({ producaoHora: n(v) })} readOnly={ro} thousandSeparator="." decimalSeparator="," />

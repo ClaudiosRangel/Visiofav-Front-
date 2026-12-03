@@ -12,6 +12,11 @@ export interface ImpressaoFolha {
   maquinaId?: string | null
   numCores?: number
   tintas?: Array<Record<string, unknown>>
+  /** Chapas: quantidade (vazio = nº de cores) × jogos (vazio = 1). */
+  chapasQuantidade?: number | null
+  chapasJogos?: number | null
+  /** Quantidade de lavagens (informativo; padrão = nº de cores). */
+  lavagens?: number | null
 }
 
 export interface OpcoesFolha {
@@ -59,6 +64,8 @@ export interface FolhaApi {
   quebraFixa: number | null
   quebraVariavel: number | null
   apara: number | null
+  /** Apara informativa calculada pelo servidor: 1 − (A × peças) ÷ C. */
+  aparaCalculada?: number | null
   impressao: ImpressaoFolha[] | null
   opcoes: OpcoesFolha | null
   camposManuais: string[]
@@ -78,6 +85,9 @@ export interface DetalhesAtividade {
   quebraFixa?: number | null
   quebraVariavel?: number | null
   formatoCorte?: string | null
+  /** Centro de produção escolhido (vazio = o do cadastro da atividade). */
+  centroProducaoId?: string | null
+  restricaoIds?: string[]
 }
 
 export interface MaterialAtividade {
@@ -97,6 +107,42 @@ export interface AtividadeApi {
   materiais: MaterialAtividade[] | null
   infoComplementar: string | null
   camposManuais: string[]
+  /** Centro do cadastro da atividade (usado quando nenhum foi escolhido). */
+  centroPadraoId?: string | null
+}
+
+export interface CentroOpcao {
+  id: string
+  nome: string
+  impressao: boolean
+}
+
+/** Centros ativos da API → opções; impressão = tipo Impressão com formato de folha cadastrado. Puro. */
+export function centrosDaApi(lista: unknown): CentroOpcao[] {
+  const itens = (Array.isArray(lista) ? lista : []) as Array<Record<string, unknown>>
+  return itens
+    .filter((c) => c && typeof c.id === 'string')
+    .map((c) => {
+      const tipo = (c.tipoProcesso ?? {}) as { codigo?: unknown; descricao?: unknown }
+      const ehImp = tipo.codigo === 'IMPRESSAO' || /impress/i.test(String(tipo.descricao ?? ''))
+      const temFormato = Number(c.formatoFolhaLargura) > 0 && Number(c.formatoFolhaAltura) > 0
+      const nome = [c.codigo, c.descricao].filter((x) => typeof x === 'string' && x.trim() !== '').join(' - ')
+      return { id: c.id as string, nome: nome || String(c.id), impressao: ehImp && temFormato }
+    })
+}
+
+/** Chapas = quantidade (vazio = cores) × jogos (vazio = 1). Puro, igual ao servidor. */
+export function totalChapas(quantidade: number | null | undefined, jogos: number | null | undefined, cores: number): number {
+  const q = Number(quantidade) > 0 ? Math.round(Number(quantidade)) : Math.max(0, Math.round(cores))
+  const j = Number(jogos) > 0 ? Math.round(Number(jogos)) : 1
+  return q * j
+}
+
+/** Nº de cores de "5x0" / "4x1" (frente + verso); tintas como reserva. Puro. */
+export function coresDaImpressao(i: Pick<ImpressaoFolha, 'cores' | 'tintas' | 'numCores'> | null | undefined): number {
+  const m = String(i?.cores ?? '').match(/^\s*(\d+)\s*[xX×]\s*(\d+)/)
+  if (m) return Number(m[1]) + Number(m[2])
+  return i?.numCores ?? i?.tintas?.length ?? 0
 }
 
 export interface VisaoEditor {

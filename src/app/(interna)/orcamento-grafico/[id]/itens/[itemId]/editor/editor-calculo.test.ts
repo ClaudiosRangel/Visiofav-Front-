@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { aplicadoSobre, corpoAtividades, lerFormato, textoFormato, textoImpressao, type AtividadeApi } from './editor-calculo'
+import {
+  aplicadoSobre, centrosDaApi, coresDaImpressao, corpoAtividades, lerFormato, textoFormato, textoImpressao, totalChapas, type AtividadeApi,
+} from './editor-calculo'
 
 const at = (p: Partial<AtividadeApi>): AtividadeApi => ({
   id: 'x', folhaId: null, acabamentoId: 'a', nome: 'A', sequencia: 1, detalhes: null, materiais: null, infoComplementar: null, camposManuais: [], ...p,
@@ -26,5 +28,21 @@ describe('editor-calculo (puro)', () => {
     expect(textoFormato(null, 790)).toBe('—')
     expect(textoImpressao({ papel: 'CAPA', impressao: [{ cores: '6x0', processoImpressao: 'Offset Plana' }] })).toBe('6x0 - Offset Plana')
     expect(textoImpressao({ papel: 'MICRO', impressao: [{ cores: '6x0' }] })).toBe('—')
+  })
+  it('chapas = quantidade (padrão cores) × jogos (padrão 1) e cores de "NxM"', () => {
+    expect(coresDaImpressao({ cores: '5x0' })).toBe(5)
+    expect(coresDaImpressao({ cores: '4x1' })).toBe(5)
+    expect(coresDaImpressao({ cores: null, tintas: [{}, {}] })).toBe(2)
+    expect(totalChapas(null, null, 5)).toBe(5)
+    expect(totalChapas(4, 2, 5)).toBe(8)
+  })
+  it('centros: impressão só com formato de folha', () => {
+    const c = centrosDaApi([
+      { id: 'k', codigo: 'KBA', descricao: 'KBA 6 cores', tipoProcesso: { codigo: 'IMPRESSAO' }, formatoFolhaLargura: 720, formatoFolhaAltura: 1020 },
+      { id: 'p', codigo: '19', descricao: 'KBA PDF', tipoProcesso: { codigo: 'IMPRESSAO' } },
+      { id: 'b', codigo: 'BOBST', descricao: 'Bobst E', tipoProcesso: { codigo: 'ACABAMENTO' } },
+    ])
+    expect(c.map((x) => [x.id, x.impressao])).toEqual([['k', true], ['p', false], ['b', false]])
+    expect(c[0].nome).toBe('KBA - KBA 6 cores')
   })
 })
