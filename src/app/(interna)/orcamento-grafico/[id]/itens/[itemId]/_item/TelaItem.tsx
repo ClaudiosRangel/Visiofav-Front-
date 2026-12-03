@@ -561,6 +561,12 @@ export default function TelaItem({ orcamentoId, itemId, linhaProdutoIdNovo = nul
         }
         if (passe.linhas) await enviarItem({ ...formFinal, materiaisAcabamento: passe.linhas }, idSalvo)
       }
+      const avisosSalvar: unknown = resposta?.data?.avisos
+      if (Array.isArray(avisosSalvar)) {
+        for (const a of avisosSalvar) {
+          if (typeof a === 'string' && a.trim()) notifications.show({ title: 'Atenção', message: a, color: 'yellow', autoClose: 10_000 })
+        }
+      }
       await concluirSalvar(criadoAgora, modo.isEditing, destino, sempreIr)
     } catch (err) {
       // Nada gravado do lado da tela: os valores digitados continuam como estão.
