@@ -661,6 +661,7 @@ export default function DetalheOpPage() {
           <EtapasDaOpAcoes
             etapas={op.etapas || []}
             opBloqueada={['CONCLUIDA', 'CANCELADA'].includes(op.status)}
+            opCancelada={op.status === 'CANCELADA'}
             onAlterado={recarregarOp}
           />
         </Tabs.Panel>

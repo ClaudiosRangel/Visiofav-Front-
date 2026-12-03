@@ -37,11 +37,14 @@ const num = (v: unknown) => Number(v) || 0
 export default function EtapasDaOpAcoes({
   etapas,
   opBloqueada,
+  opCancelada = false,
   onAlterado,
 }: {
   etapas: Etapa[]
-  /** OP concluída/cancelada: não mostra ações. */
+  /** OP concluída/cancelada: não inicia nem finaliza etapas. */
   opBloqueada: boolean
+  /** OP cancelada: nenhuma ação (nem apontamento posterior). */
+  opCancelada?: boolean
   onAlterado: () => void
 }) {
   const [modal, setModal] = useState<{ etapa: Etapa; tipo: 'PRODUCAO' | 'PERDA' } | null>(null)
@@ -63,10 +66,14 @@ export default function EtapasDaOpAcoes({
   }
 
   async function finalizar(e: Etapa) {
-    if (!confirm(`Finalizar a etapa "${rotuloPlano(e.descricao)}"?`)) return
+    const semInicio = e.status === 'PENDENTE'
+    const pergunta = semInicio
+      ? `A etapa "${rotuloPlano(e.descricao)}" não foi iniciada.\nFinalizar mesmo assim? (aponte a produção antes, se houver)`
+      : `Finalizar a etapa "${rotuloPlano(e.descricao)}"?`
+    if (!confirm(pergunta)) return
     setSalvando(true)
     try {
-      await api.patch(`/pcp/etapas/${e.id}/concluir`, {})
+      await api.patch(`/pcp/etapas/${e.id}/concluir`, semInicio ? { encerrarSemInicio: true, quantidadeProduzida: 0 } : {})
       notifications.show({ title: 'Etapa finalizada', message: rotuloPlano(e.descricao), color: 'green' })
       onAlterado()
     } catch (err) { erro(err, 'Falha ao finalizar a etapa') } finally { setSalvando(false) }
@@ -86,9 +93,10 @@ export default function EtapasDaOpAcoes({
     }
     setSalvando(true)
     try {
+      const posterior = modal.etapa.status === 'PENDENTE' || modal.etapa.status === 'CONCLUIDA'
       await api.post(`/pcp/etapas/${modal.etapa.id}/apontar`, modal.tipo === 'PRODUCAO'
-        ? { quantidadeProduzida: q, observacao: obs.trim() || undefined }
-        : { quantidadePerda: q, motivoPerda: motivo || undefined, observacao: obs.trim() || undefined })
+        ? { quantidadeProduzida: q, observacao: obs.trim() || undefined, posterior }
+        : { quantidadePerda: q, motivoPerda: motivo || undefined, observacao: obs.trim() || undefined, posterior })
       notifications.show({
         title: modal.tipo === 'PRODUCAO' ? 'Produção apontada' : 'Perda apontada',
         message: `${q.toLocaleString('pt-BR')} — ${rotuloPlano(modal.etapa.descricao)}`,
@@ -114,7 +122,7 @@ export default function EtapasDaOpAcoes({
             <Table.Th>Produzido</Table.Th>
             <Table.Th>Perda</Table.Th>
             <Table.Th>Status</Table.Th>
-            {!opBloqueada && <Table.Th>Ações</Table.Th>}
+            {!opCancelada && <Table.Th>Ações</Table.Th>}
           </Table.Tr>
         </Table.Thead>
         <Table.Tbody>
@@ -130,34 +138,32 @@ export default function EtapasDaOpAcoes({
                 <Table.Td>{num(e.quantidadeProduzida).toLocaleString('pt-BR')}</Table.Td>
                 <Table.Td c={num(e.quantidadePerda) > 0 ? 'red' : undefined}>{num(e.quantidadePerda).toLocaleString('pt-BR')}</Table.Td>
                 <Table.Td><Badge size="sm" color={COR_STATUS[e.status] || 'gray'}>{ROTULO_STATUS[e.status] || e.status}</Badge></Table.Td>
-                {!opBloqueada && (
+                {!opCancelada && (
                   <Table.Td>
                     <Group gap={4} wrap="nowrap">
-                      {(e.status === 'PENDENTE' || e.status === 'PAUSADA') && (
+                      {!opBloqueada && (e.status === 'PENDENTE' || e.status === 'PAUSADA') && (
                         <Tooltip label={e.status === 'PAUSADA' ? 'Retomar' : 'Iniciar'}>
                           <ActionIcon size="sm" variant="light" color="green" loading={salvando} onClick={() => iniciar(e)}>
                             <IconPlayerPlay size={14} />
                           </ActionIcon>
                         </Tooltip>
                       )}
-                      {emCurso && (
-                        <>
-                          <Tooltip label="Apontar produção">
-                            <ActionIcon size="sm" variant="light" color="blue" onClick={() => abrir(e, 'PRODUCAO')}>
-                              <IconClipboardCheck size={14} />
-                            </ActionIcon>
-                          </Tooltip>
-                          <Tooltip label="Apontar perda">
-                            <ActionIcon size="sm" variant="light" color="red" onClick={() => abrir(e, 'PERDA')}>
-                              <IconTrashX size={14} />
-                            </ActionIcon>
-                          </Tooltip>
-                          <Tooltip label="Finalizar etapa">
-                            <ActionIcon size="sm" variant="light" color="teal" loading={salvando} onClick={() => finalizar(e)}>
-                              <IconCheck size={14} />
-                            </ActionIcon>
-                          </Tooltip>
-                        </>
+                      <Tooltip label={emCurso ? 'Apontar produção' : 'Apontar produção (posterior)'}>
+                        <ActionIcon size="sm" variant="light" color="blue" onClick={() => abrir(e, 'PRODUCAO')}>
+                          <IconClipboardCheck size={14} />
+                        </ActionIcon>
+                      </Tooltip>
+                      <Tooltip label={emCurso ? 'Apontar perda' : 'Apontar perda (posterior)'}>
+                        <ActionIcon size="sm" variant="light" color="red" onClick={() => abrir(e, 'PERDA')}>
+                          <IconTrashX size={14} />
+                        </ActionIcon>
+                      </Tooltip>
+                      {!opBloqueada && (emCurso || e.status === 'PENDENTE') && (
+                        <Tooltip label={emCurso ? 'Finalizar etapa' : 'Finalizar sem ter iniciado'}>
+                          <ActionIcon size="sm" variant="light" color="teal" loading={salvando} onClick={() => finalizar(e)}>
+                            <IconCheck size={14} />
+                          </ActionIcon>
+                        </Tooltip>
                       )}
                     </Group>
                   </Table.Td>
@@ -175,6 +181,11 @@ export default function EtapasDaOpAcoes({
         centered
       >
         <Stack gap="sm">
+          {modal && (modal.etapa.status === 'PENDENTE' || modal.etapa.status === 'CONCLUIDA') && (
+            <Text size="xs" c="orange">
+              Apontamento posterior: a etapa está {modal.etapa.status === 'CONCLUIDA' ? 'concluída' : 'não iniciada'}. O status dela não muda e o registro fica no histórico da OP.
+            </Text>
+          )}
           {modal && (
             <Text size="xs" c="dimmed">
               Já produzido: {num(modal.etapa.quantidadeProduzida).toLocaleString('pt-BR')} · Perda: {num(modal.etapa.quantidadePerda).toLocaleString('pt-BR')}
