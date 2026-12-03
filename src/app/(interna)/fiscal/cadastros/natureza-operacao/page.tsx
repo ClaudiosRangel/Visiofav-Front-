@@ -18,6 +18,12 @@ import { useModuloGuard } from '@/hooks/useModuloGuard'
 import { ListagemFiscal, type ColumnDef } from '@/components/fiscal/ListagemFiscal'
 import { naturezaOperacaoCrud, type NaturezaOperacao } from '@/data/hooks/fiscal/useCadastrosFiscais'
 import { useCfopOptions } from '@/data/hooks/fiscal/useCfopOptions'
+import { Alert, Badge, Checkbox, NumberInput, Stack, Tabs, Text } from '@mantine/core'
+import {
+  CSOSN, CST_ICMS, CST_IPI_SAIDA, CST_PIS_COFINS, FINALIDADES, corpoCenario, formDaNatureza, pendenciasCenario, type FormCenario,
+} from './cenario-fiscal'
+import ExcecoesNatureza from './ExcecoesNatureza'
+import SimularNatureza from './SimularNatureza'
 
 // Valores alinhados a TIPOS_OPERACAO em
 // src/modules/fiscal/cadastros/natureza-operacao.service.ts (backend) — o
@@ -51,6 +57,8 @@ export default function NaturezaOperacaoPage() {
   const [cfopSaida, setCfopSaida] = useState('')
   const [tipoOperacao, setTipoOperacao] = useState<string | null>(null)
   const [ativo, setAtivo] = useState(true)
+  const [cenario, setCenario] = useState<FormCenario>(formDaNatureza(null))
+  const setC = (p: Partial<FormCenario>) => setCenario((c) => ({ ...c, ...p }))
 
   const criar = naturezaOperacaoCrud.useCriar()
   const atualizar = naturezaOperacaoCrud.useAtualizar()
@@ -65,6 +73,7 @@ export default function NaturezaOperacaoPage() {
     setCfopSaida('')
     setTipoOperacao(null)
     setAtivo(true)
+    setCenario(formDaNatureza(null))
   }
 
   function abrirNovo() {
@@ -80,6 +89,7 @@ export default function NaturezaOperacaoPage() {
     setCfopSaida(item.cfopSaida || '')
     setTipoOperacao(item.tipoOperacao || null)
     setAtivo(item.ativo ?? true)
+    setCenario(formDaNatureza(item))
     setModalOpen(true)
   }
 
@@ -95,6 +105,7 @@ export default function NaturezaOperacaoPage() {
       cfopSaida: cfopSaida || null,
       tipoOperacao: tipoOperacao || '',
       ativo,
+      ...corpoCenario(cenario),
     }
 
     if (editando) {
@@ -156,9 +167,15 @@ export default function NaturezaOperacaoPage() {
         return map.get(value) || value || '—'
       },
     },
+    {
+      key: 'usaCenarioFiscal',
+      label: 'Cálculo dos impostos',
+      render: (value: boolean | undefined) =>
+        value ? <Badge size="sm" color="green" variant="light">Por esta natureza</Badge> : <Badge size="sm" color="gray" variant="light">Regras por NCM</Badge>,
+    },
   ]
 
-  const isFormValid = descricao.trim().length > 0 && tipoOperacao !== null
+  const isFormValid = descricao.trim().length > 0 && tipoOperacao !== null && pendenciasCenario(cenario).length === 0
 
   return (
     <div>
@@ -195,9 +212,73 @@ export default function NaturezaOperacaoPage() {
         opened={modalOpen}
         onClose={fecharModal}
         title={editando ? 'Editar Natureza de Operação' : 'Nova Natureza de Operação'}
-        size="md"
+        size="xl"
         centered
       >
+        <Tabs defaultValue="geral" keepMounted={false}>
+          <Tabs.List mb="sm">
+            <Tabs.Tab value="geral">Geral</Tabs.Tab>
+            <Tabs.Tab value="tributacao" rightSection={cenario.usaCenarioFiscal ? <Badge size="xs" color="green">ligado</Badge> : null}>
+              Tributação
+            </Tabs.Tab>
+            <Tabs.Tab value="excecoes" disabled={!editando}>Exceções</Tabs.Tab>
+            <Tabs.Tab value="simular" disabled={!editando}>Simular</Tabs.Tab>
+          </Tabs.List>
+
+          <Tabs.Panel value="tributacao">
+            <Stack gap="sm">
+              <Switch
+                label="Usar esta natureza para calcular os impostos da NF-e (motor por operação)"
+                description="Desligado: a NF-e segue as regras tributárias por NCM. Ligado: CFOP e CSTs saem daqui, IPI e CEST do produto e a alíquota de ICMS pela UF e pelo cliente."
+                checked={cenario.usaCenarioFiscal}
+                onChange={(e) => setC({ usaCenarioFiscal: e.currentTarget.checked })}
+              />
+              {pendenciasCenario(cenario).length > 0 && (
+                <Alert color="yellow" variant="light">{pendenciasCenario(cenario).join(' ')}</Alert>
+              )}
+              <SimpleGrid cols={{ base: 2, md: 4 }} spacing="xs">
+                <Select label="Finalidade" data={FINALIDADES} value={cenario.finalidade} onChange={(v) => setC({ finalidade: v ?? '1' })} />
+                <TextInput label="CFOP interno" value={cenario.cfopInterno} maxLength={4} onChange={(e) => setC({ cfopInterno: e.currentTarget.value.replace(/\D/g, '') })} />
+                <TextInput label="CFOP interestadual" value={cenario.cfopInterestadual} maxLength={4} onChange={(e) => setC({ cfopInterestadual: e.currentTarget.value.replace(/\D/g, '') })} />
+                <TextInput label="CFOP exterior" value={cenario.cfopExterior} maxLength={4} onChange={(e) => setC({ cfopExterior: e.currentTarget.value.replace(/\D/g, '') })} />
+              </SimpleGrid>
+              <Text fw={600} size="sm">ICMS</Text>
+              <SimpleGrid cols={{ base: 2, md: 5 }} spacing="xs">
+                <Select label="CST" data={CST_ICMS} value={cenario.icmsCst} onChange={(v) => setC({ icmsCst: v })} clearable />
+                <Select label="CSOSN (Simples)" data={CSOSN} value={cenario.icmsCsosn} onChange={(v) => setC({ icmsCsosn: v })} clearable />
+                <NumberInput label="Alíquota interna %" description="Interestadual é automática" value={cenario.icmsAliquotaInterna} onChange={(v) => setC({ icmsAliquotaInterna: v })} min={0} max={100} decimalSeparator="," />
+                <NumberInput label="FCP interno %" value={cenario.fcpAliquota} onChange={(v) => setC({ fcpAliquota: v })} min={0} max={100} decimalSeparator="," />
+                <NumberInput label="Redução da base %" value={cenario.icmsReducao} onChange={(v) => setC({ icmsReducao: v })} min={0} max={100} decimalSeparator="," />
+              </SimpleGrid>
+              <Text fw={600} size="sm">IPI, PIS e COFINS</Text>
+              <SimpleGrid cols={{ base: 2, md: 4 }} spacing="xs">
+                <Select label="CST IPI" description="Alíquota vem do produto" data={CST_IPI_SAIDA} value={cenario.ipiCst} onChange={(v) => setC({ ipiCst: v })} clearable />
+                <TextInput label="Enquadramento IPI" value={cenario.ipiEnquadramento} maxLength={3} onChange={(e) => setC({ ipiEnquadramento: e.currentTarget.value.replace(/\D/g, '') })} />
+                <Select label="CST PIS" data={CST_PIS_COFINS} value={cenario.pisCst} onChange={(v) => setC({ pisCst: v })} clearable />
+                <NumberInput label="PIS %" value={cenario.pisAliquota} onChange={(v) => setC({ pisAliquota: v })} min={0} max={100} decimalSeparator="," decimalScale={4} />
+                <Select label="CST COFINS" data={CST_PIS_COFINS} value={cenario.cofinsCst} onChange={(v) => setC({ cofinsCst: v })} clearable />
+                <NumberInput label="COFINS %" value={cenario.cofinsAliquota} onChange={(v) => setC({ cofinsAliquota: v })} min={0} max={100} decimalSeparator="," decimalScale={4} />
+                <TextInput label="cBenef" description="Vazio = pelo CST (Reforma)" value={cenario.cBenef} maxLength={10} onChange={(e) => setC({ cBenef: e.currentTarget.value.toUpperCase() })} />
+              </SimpleGrid>
+              <Group gap="lg">
+                <Checkbox label="Devolução" checked={cenario.devolucao} onChange={(e) => setC({ devolucao: e.currentTarget.checked })} />
+                <Checkbox label="Exportação" checked={cenario.exportacao} onChange={(e) => setC({ exportacao: e.currentTarget.checked })} />
+                <Checkbox label="Exige nota referenciada" checked={cenario.referenciaNota} onChange={(e) => setC({ referenciaNota: e.currentTarget.checked })} />
+                <Checkbox label="Movimenta estoque" checked={cenario.movimentaEstoque} onChange={(e) => setC({ movimentaEstoque: e.currentTarget.checked })} />
+                <Checkbox label="Gera financeiro" checked={cenario.geraFinanceiro} onChange={(e) => setC({ geraFinanceiro: e.currentTarget.checked })} />
+              </Group>
+            </Stack>
+          </Tabs.Panel>
+
+          <Tabs.Panel value="excecoes">
+            {editando && <ExcecoesNatureza naturezaId={editando.id} />}
+          </Tabs.Panel>
+
+          <Tabs.Panel value="simular">
+            {editando && <SimularNatureza naturezaId={editando.id} />}
+          </Tabs.Panel>
+
+          <Tabs.Panel value="geral">
         <SimpleGrid cols={1} spacing="sm" mb="sm">
           <TextInput
             label="Descrição *"
@@ -240,6 +321,8 @@ export default function NaturezaOperacaoPage() {
             onChange={(e) => setAtivo(e.currentTarget.checked)}
           />
         </SimpleGrid>
+          </Tabs.Panel>
+        </Tabs>
 
         <Group justify="flex-end" mt="md">
           <Button variant="default" onClick={fecharModal}>Cancelar</Button>

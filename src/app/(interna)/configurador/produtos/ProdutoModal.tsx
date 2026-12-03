@@ -71,6 +71,22 @@ const produtoSchema = z.object({
   cstCOFINS: z.string().max(2).optional(),
   aliqCOFINS: z.number().min(0).max(100).optional(),
   origemProd: z.number().int().min(0).max(8).optional(),
+  // Fiscal complementar (mesmos campos do cadastro fiscal do sistema de referência)
+  cest: z.string().max(7).optional(),
+  exTipi: z.string().max(3).optional(),
+  ipiCst: z.string().max(2).optional(),
+  ipiEnquadramento: z.string().max(3).optional(),
+  cBenef: z.string().max(10).optional(),
+  unidadeTributavel: z.string().max(6).optional(),
+  fatorTributavel: z.number().positive().nullable().optional(),
+  gtinTributavel: z.string().max(14).optional(),
+  numeroFci: z.string().max(36).optional(),
+  percentualImportado: z.number().min(0).max(100).nullable().optional(),
+  escalaRelevante: z.boolean().optional(),
+  cnpjFabricante: z.string().max(14).optional(),
+  cstIbsCbs: z.string().max(3).optional(),
+  cClassTrib: z.string().max(6).optional(),
+  tipoItemSped: z.string().max(2).optional(),
 })
 
 type ProdutoForm = z.infer<typeof produtoSchema>
@@ -191,6 +207,21 @@ export default function ProdutoModal({ opened, onClose, editData }: Props) {
         cstCOFINS: dados.cstCOFINS || '',
         aliqCOFINS: Number(dados.aliqCOFINS) || 0,
         origemProd: dados.origemProd ?? 0,
+        cest: dados.cest || '',
+        exTipi: dados.exTipi || '',
+        ipiCst: dados.ipiCst || '',
+        ipiEnquadramento: dados.ipiEnquadramento || '',
+        cBenef: dados.cBenef || '',
+        unidadeTributavel: dados.unidadeTributavel || '',
+        fatorTributavel: dados.fatorTributavel != null ? Number(dados.fatorTributavel) : null,
+        gtinTributavel: dados.gtinTributavel || '',
+        numeroFci: dados.numeroFci || '',
+        percentualImportado: dados.percentualImportado != null ? Number(dados.percentualImportado) : null,
+        escalaRelevante: dados.escalaRelevante ?? true,
+        cnpjFabricante: dados.cnpjFabricante || '',
+        cstIbsCbs: dados.cstIbsCbs || '',
+        cClassTrib: dados.cClassTrib || '',
+        tipoItemSped: dados.tipoItemSped || '',
         familiaId: dados.familiaId ?? null,
         periculosidade: dados.periculosidade ?? null,
         shelfLifeTotalDias: dados.shelfLifeTotalDias ?? null,
@@ -619,7 +650,60 @@ export default function ProdutoModal({ opened, onClose, editData }: Props) {
                   <Divider label="IPI" labelPosition="left" />
                   <div className="grid grid-cols-3 gap-4">
                     <Controller name="aliqIPI" control={control} render={({ field }) => (
-                      <NumberInput label="Alíquota IPI (%)" min={0} max={100} decimalScale={2} suffix="%" value={field.value} onChange={(v) => field.onChange(typeof v === 'number' ? v : 0)} />
+                      <NumberInput label="Alíquota IPI (%)" description="Da TIPI do NCM" min={0} max={100} decimalScale={2} suffix="%" value={field.value} onChange={(v) => field.onChange(typeof v === 'number' ? v : 0)} />
+                    )} />
+                    <Controller name="ipiCst" control={control} render={({ field }) => (
+                      <TextInput label="CST IPI" placeholder="vazio = da natureza" maxLength={2} {...field} />
+                    )} />
+                    <Controller name="ipiEnquadramento" control={control} render={({ field }) => (
+                      <TextInput label="Enquadramento IPI" placeholder="999" maxLength={3} {...field} />
+                    )} />
+                    <Controller name="exTipi" control={control} render={({ field }) => (
+                      <TextInput label="EX TIPI" maxLength={3} {...field} />
+                    )} />
+                  </div>
+
+                  <Divider label="Classificação complementar" labelPosition="left" />
+                  <div className="grid grid-cols-3 gap-4">
+                    <Controller name="cest" control={control} render={({ field }) => (
+                      <TextInput label="CEST" description="Do produto (não só do NCM)" maxLength={7} {...field} />
+                    )} />
+                    <Controller name="cBenef" control={control} render={({ field }) => (
+                      <TextInput label="Benefício fiscal (cBenef)" placeholder="vazio = pelo CST" maxLength={10} {...field} />
+                    )} />
+                    <Controller name="tipoItemSped" control={control} render={({ field }) => (
+                      <TextInput label="Tipo do item (SPED)" placeholder="04 = produto acabado" maxLength={2} {...field} />
+                    )} />
+                    <Controller name="unidadeTributavel" control={control} render={({ field }) => (
+                      <TextInput label="Unidade tributável" maxLength={6} {...field} />
+                    )} />
+                    <Controller name="fatorTributavel" control={control} render={({ field }) => (
+                      <NumberInput label="Fator p/ unidade tributável" min={0} decimalScale={6} value={field.value ?? ''} onChange={(v) => field.onChange(typeof v === 'number' ? v : null)} />
+                    )} />
+                    <Controller name="gtinTributavel" control={control} render={({ field }) => (
+                      <TextInput label="GTIN tributável" maxLength={14} {...field} />
+                    )} />
+                    <Controller name="numeroFci" control={control} render={({ field }) => (
+                      <TextInput label="Número da FCI" description="Conteúdo de importação" maxLength={36} {...field} />
+                    )} />
+                    <Controller name="percentualImportado" control={control} render={({ field }) => (
+                      <NumberInput label="% de conteúdo importado" min={0} max={100} decimalScale={2} value={field.value ?? ''} onChange={(v) => field.onChange(typeof v === 'number' ? v : null)} />
+                    )} />
+                    <Controller name="cnpjFabricante" control={control} render={({ field }) => (
+                      <TextInput label="CNPJ do fabricante" description="Quando não é escala relevante" maxLength={14} {...field} />
+                    )} />
+                    <Controller name="escalaRelevante" control={control} render={({ field }) => (
+                      <Switch mt={28} label="Produzido em escala relevante" checked={field.value ?? true} onChange={(e) => field.onChange(e.currentTarget.checked)} />
+                    )} />
+                  </div>
+
+                  <Divider label="Reforma tributária (IBS/CBS)" labelPosition="left" />
+                  <div className="grid grid-cols-3 gap-4">
+                    <Controller name="cstIbsCbs" control={control} render={({ field }) => (
+                      <TextInput label="CST IBS/CBS" placeholder="vazio = da configuração" maxLength={3} {...field} />
+                    )} />
+                    <Controller name="cClassTrib" control={control} render={({ field }) => (
+                      <TextInput label="cClassTrib" placeholder="vazio = da configuração" maxLength={6} {...field} />
                     )} />
                   </div>
 

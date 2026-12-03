@@ -36,7 +36,26 @@ const schema = z.object({
   observacao: z.string().max(1000, 'Observação até 1000 caracteres').optional(),
   // Diferimento total do ICMS nas vendas internas (a NF-e sai com CST 51).
   icmsDiferimento: z.boolean().optional(),
+  // Cadastro fiscal (perfil usado pelo cálculo dos impostos da NF-e)
+  indicadorIe: z.union([z.literal(1), z.literal(2), z.literal(9)]).nullable().optional(),
+  consumidorFinal: z.boolean().optional(),
+  optanteSimples: z.boolean().optional(),
+  inscricaoSuframa: z.string().max(12).optional(),
+  inscricaoMunicipal: z.string().max(20).optional(),
+  aliquotaIcms: z.number().min(0).max(100).nullable().optional(),
+  exterior: z.boolean().optional(),
+  codigoPais: z.string().max(4).optional(),
+  nomePais: z.string().max(60).optional(),
+  documentoEstrangeiro: z.string().max(20).optional(),
+  emailNfe: z.string().max(200).optional(),
 })
+
+const INDICADORES_IE = [
+  { value: '', label: 'Automático (pela IE)' },
+  { value: '1', label: '1 - Contribuinte do ICMS' },
+  { value: '2', label: '2 - Contribuinte isento de IE' },
+  { value: '9', label: '9 - Não contribuinte' },
+]
 
 type FormValues = z.infer<typeof schema>
 
@@ -84,6 +103,17 @@ export default function ClienteModal({ opened, onClose, editData }: Props) {
         shelfLifeMinimoExpedicaoDias: editData.shelfLifeMinimoExpedicaoDias ?? null,
         observacao: editData.observacao || '',
         icmsDiferimento: editData.icmsDiferimento === true,
+        indicadorIe: editData.indicadorIe ?? null,
+        consumidorFinal: editData.consumidorFinal === true,
+        optanteSimples: editData.optanteSimples === true,
+        inscricaoSuframa: editData.inscricaoSuframa || '',
+        inscricaoMunicipal: editData.inscricaoMunicipal || '',
+        aliquotaIcms: editData.aliquotaIcms != null ? Number(editData.aliquotaIcms) : null,
+        exterior: editData.exterior === true,
+        codigoPais: editData.codigoPais || '',
+        nomePais: editData.nomePais || '',
+        documentoEstrangeiro: editData.documentoEstrangeiro || '',
+        emailNfe: editData.emailNfe || '',
       })
     } else {
       reset({ razaoSocial: '', cpfCnpj: '', rotaId: null, codigoMunicipio: '', observacao: '' })
@@ -167,6 +197,7 @@ export default function ClienteModal({ opened, onClose, editData }: Props) {
             <Tabs.Tab value="dados">Dados Cadastrais</Tabs.Tab>
             <Tabs.Tab value="endereco">Endereço</Tabs.Tab>
             <Tabs.Tab value="contato">Contato</Tabs.Tab>
+            <Tabs.Tab value="fiscal">Fiscal</Tabs.Tab>
             {isEditing && <Tabs.Tab value="geolocalizacao">Geolocalização</Tabs.Tab>}
           </Tabs.List>
 
@@ -268,6 +299,52 @@ export default function ClienteModal({ opened, onClose, editData }: Props) {
                   onChange={(e) => field.onChange(e.currentTarget.checked)}
                 />
               )} />
+            </div>
+          </Tabs.Panel>
+
+          <Tabs.Panel value="fiscal">
+            <div className="flex flex-col gap-4">
+              <div className="grid grid-cols-3 gap-4">
+                <Controller name="indicadorIe" control={control} render={({ field }) => (
+                  <Select label="Indicador da IE" data={INDICADORES_IE} value={field.value != null ? String(field.value) : ''}
+                    onChange={(v) => field.onChange(v ? (Number(v) as 1 | 2 | 9) : null)} allowDeselect={false} />
+                )} />
+                <Controller name="aliquotaIcms" control={control} render={({ field }) => (
+                  <NumberInput label="Alíquota de ICMS própria (%)" description="Vazio = automática pela UF" min={0} max={100} decimalScale={2}
+                    value={field.value ?? ''} onChange={(v) => field.onChange(typeof v === 'number' ? v : null)} />
+                )} />
+                <Controller name="inscricaoMunicipal" control={control} render={({ field }) => (
+                  <TextInput label="Inscrição municipal" maxLength={20} {...field} />
+                )} />
+                <Controller name="inscricaoSuframa" control={control} render={({ field }) => (
+                  <TextInput label="Inscrição Suframa" maxLength={12} {...field} />
+                )} />
+                <Controller name="emailNfe" control={control} render={({ field }) => (
+                  <TextInput label="E-mail para NF-e" placeholder="vazio = e-mail do contato" {...field} />
+                )} />
+              </div>
+              <div className="flex gap-6">
+                <Controller name="optanteSimples" control={control} render={({ field }) => (
+                  <Switch label="Optante do Simples Nacional" checked={!!field.value} onChange={(e) => field.onChange(e.currentTarget.checked)} />
+                )} />
+                <Controller name="consumidorFinal" control={control} render={({ field }) => (
+                  <Switch label="Consumidor final" checked={!!field.value} onChange={(e) => field.onChange(e.currentTarget.checked)} />
+                )} />
+                <Controller name="exterior" control={control} render={({ field }) => (
+                  <Switch label="Cliente no exterior" checked={!!field.value} onChange={(e) => field.onChange(e.currentTarget.checked)} />
+                )} />
+              </div>
+              <div className="grid grid-cols-3 gap-4">
+                <Controller name="codigoPais" control={control} render={({ field }) => (
+                  <TextInput label="Código do país (Bacen)" placeholder="0249 = EUA" maxLength={4} {...field} />
+                )} />
+                <Controller name="nomePais" control={control} render={({ field }) => (
+                  <TextInput label="País" maxLength={60} {...field} />
+                )} />
+                <Controller name="documentoEstrangeiro" control={control} render={({ field }) => (
+                  <TextInput label="Documento estrangeiro" description="idEstrangeiro na NF-e" maxLength={20} {...field} />
+                )} />
+              </div>
             </div>
           </Tabs.Panel>
 

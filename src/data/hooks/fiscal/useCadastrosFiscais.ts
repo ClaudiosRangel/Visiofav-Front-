@@ -38,6 +38,57 @@ export interface NaturezaOperacao {
   cfopSaida: string | null
   tipoOperacao: string
   ativo: boolean
+  // Cenário fiscal (motor por natureza de operação)
+  usaCenarioFiscal?: boolean
+  finalidade?: number
+  cfopInterno?: string | null
+  cfopInterestadual?: string | null
+  cfopExterior?: string | null
+  icmsCst?: string | null
+  icmsCsosn?: string | null
+  icmsAliquotaInterna?: number | string | null
+  icmsReducao?: number | string | null
+  fcpAliquota?: number | string | null
+  ipiCst?: string | null
+  ipiEnquadramento?: string | null
+  pisCst?: string | null
+  pisAliquota?: number | string | null
+  cofinsCst?: string | null
+  cofinsAliquota?: number | string | null
+  cBenef?: string | null
+  devolucao?: boolean
+  exportacao?: boolean
+  movimentaEstoque?: boolean
+  geraFinanceiro?: boolean
+  referenciaNota?: boolean
+}
+
+/** Exceção do cenário fiscal de uma natureza (sobrescreve campos quando as condições casam). */
+export interface ExcecaoFiscalNatureza {
+  id: string
+  descricao: string | null
+  prioridade: number
+  ativo: boolean
+  produtoId: string | null
+  ncmPrefixo: string | null
+  ufDestino: string | null
+  perfil: string | null
+  cfop: string | null
+  icmsCst: string | null
+  icmsCsosn: string | null
+  icmsAliquota: number | string | null
+  icmsReducao: number | string | null
+  fcpAliquota: number | string | null
+  icmsStMva: number | string | null
+  icmsStAliqInterna: number | string | null
+  ipiCst: string | null
+  ipiAliquota: number | string | null
+  ipiEnquadramento: string | null
+  pisCst: string | null
+  pisAliquota: number | string | null
+  cofinsCst: string | null
+  cofinsAliquota: number | string | null
+  cBenef: string | null
 }
 
 export interface RegraTributaria {
