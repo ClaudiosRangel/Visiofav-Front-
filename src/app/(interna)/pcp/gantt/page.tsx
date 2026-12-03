@@ -577,6 +577,28 @@ export default function GanttProducaoPage() {
   } | null>(null)
   const [qtdEncerrar, setQtdEncerrar] = useState<number | string>(0)
 
+  // "Enviar para data…" (ideia da Amanda): fixa a etapa direto num dia/hora, sem arrastar.
+  const [enviarData, setEnviarData] = useState<{ etapaId: string; opNumero: string; descricao: string } | null>(null)
+  const [enviarDataValor, setEnviarDataValor] = useState('')
+  function abrirEnviarData(bar: { etapaId: string; opNumero: string; descricao: string; inicioMs: number }) {
+    // Sugere o início atual da barra, mas nunca antes de agora (formato do input datetime-local, hora local).
+    const base = new Date(Math.max(bar.inicioMs, Date.now()))
+    const pad = (n: number) => String(n).padStart(2, '0')
+    setEnviarDataValor(`${base.getFullYear()}-${pad(base.getMonth() + 1)}-${pad(base.getDate())}T${pad(base.getHours())}:${pad(base.getMinutes())}`)
+    setEnviarData({ etapaId: bar.etapaId, opNumero: bar.opNumero, descricao: bar.descricao })
+  }
+  async function confirmarEnviarData() {
+    if (!enviarData || !enviarDataValor) return
+    const dt = new Date(enviarDataValor) // interpretado como hora local do navegador
+    if (Number.isNaN(dt.getTime())) {
+      notifications.show({ title: 'Data inválida', message: 'Informe dia e hora.', color: 'red' })
+      return
+    }
+    const alvo = enviarData
+    setEnviarData(null)
+    await agendarEtapa(alvo.etapaId, dt.toISOString())
+  }
+
   function abrirEncerrar(bar: { etapaId: string; opNumero: string; descricao: string; status: string }) {
     setQtdEncerrar(0)
     setEncerrando({ etapaId: bar.etapaId, opNumero: bar.opNumero, descricao: bar.descricao, status: bar.status })
@@ -2114,6 +2136,7 @@ export default function GanttProducaoPage() {
                           <Text size="xs" c="dimmed">Operação: {rotuloPlano(bar.descricao)}{bar.passada > 1 ? ` · ${bar.passada}ª passada` : ''}</Text>
                           <Text size="xs" c="dimmed">Setup: {formatMinutos(bar.tempoSetupMinutos)} | Operação: {formatMinutos(bar.tempoTotalPrevisto - bar.tempoSetupMinutos)}</Text>
                           <Text size="xs" c="dimmed">Previsto: {formatHora(bar.inicioMs)} → {formatHora(bar.fimMs)}</Text>
+                          {!podeEditar && <Text size="xs" c="teal.4">✓ Concluída — não pode ser movida</Text>}
                           {bar.statusObs && <Text size="xs" c="cyan">📌 {bar.statusObs}</Text>}
                           {bar.agendaTravada && <Text size="xs" c="yellow.4">🔒 Travado{bar.inicioAgendadoManual ? ` em ${formatHora(new Date(bar.inicioAgendadoManual).getTime())}` : ''}</Text>}
                           {bar.sequenciaTravada && (
@@ -2132,7 +2155,9 @@ export default function GanttProducaoPage() {
                         style={{
                           position: 'absolute', top: barTop, left: barLeft, width: barWidth, height: barHeight,
                           touchAction: 'none',
-                          opacity: esmaecida ? 0.25 : 1,
+                          // Concluída fica mais apagada: é histórico e não pode ser arrastada.
+                          opacity: esmaecida ? 0.25 : !podeEditar ? 0.5 : 1,
+                          cursor: podeEditar ? undefined : 'default',
                           zIndex: emFoco ? 7 : undefined,
                           transition: 'opacity 120ms ease',
                         }}
@@ -2325,6 +2350,16 @@ export default function GanttProducaoPage() {
                       </Menu.Target>
                       <Menu.Dropdown>
                         <Menu.Label>OP {bar.opNumero} · {rotuloPlano(bar.descricao)}</Menu.Label>
+                        {!podeEditar && (
+                          <Menu.Label c="teal">✓ Etapa concluída — não pode ser reagendada</Menu.Label>
+                        )}
+                        <Menu.Item
+                          leftSection={<IconCalendar size={14} />}
+                          disabled={salvandoAgenda || !podeEditar}
+                          onClick={() => abrirEnviarData(bar)}
+                        >
+                          Enviar para data…
+                        </Menu.Item>
                         {bar.agendaTravada ? (
                           <Menu.Item
                             leftSection={<IconLockOpen size={14} />}
@@ -2393,6 +2428,31 @@ export default function GanttProducaoPage() {
           </div>
         </div>
       </Paper>
+
+      {/* Enviar para data: fixa a etapa num dia/hora sem precisar arrastar */}
+      <Modal
+        opened={!!enviarData}
+        onClose={() => setEnviarData(null)}
+        title={enviarData ? `Enviar para data — OP ${enviarData.opNumero}` : 'Enviar para data'}
+        centered
+      >
+        <Stack gap="sm">
+          {enviarData && <Text size="sm" c="dimmed">{rotuloPlano(enviarData.descricao)}</Text>}
+          <TextInput
+            type="datetime-local"
+            label="Início"
+            description="A etapa fica travada nesta data/hora. As demais da máquina se ajustam ao redor."
+            value={enviarDataValor}
+            onChange={(e) => setEnviarDataValor(e.currentTarget.value)}
+          />
+          <Group justify="flex-end">
+            <Button variant="default" onClick={() => setEnviarData(null)}>Cancelar</Button>
+            <Button leftSection={<IconCalendar size={16} />} loading={salvandoAgenda} disabled={!enviarDataValor} onClick={confirmarEnviarData}>
+              Enviar
+            </Button>
+          </Group>
+        </Stack>
+      </Modal>
 
       {/* Encerrar split: pede a quantidade quando o split nunca foi iniciado */}
       <Modal

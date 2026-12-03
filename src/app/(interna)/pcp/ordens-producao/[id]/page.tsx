@@ -9,6 +9,8 @@ import { notifications } from '@mantine/notifications'
 import PlanosOverview, { PlanoOP } from '@/components/pcp/PlanosOverview'
 import { rotuloPlano } from '@/lib/plano-rotulo'
 import ApontamentosDaOp from '@/components/pcp/ApontamentosDaOp'
+import EtapasDaOpAcoes from '@/components/pcp/EtapasDaOpAcoes'
+import ResumoProducaoOp from '@/components/pcp/ResumoProducaoOp'
 
 const STATUS_COLORS: Record<string, string> = {
   RASCUNHO: 'gray', PLANEJADA: 'blue', PROGRAMADA: 'indigo', LIBERADA: 'cyan', EM_PRODUCAO: 'orange', CONCLUIDA: 'green', CANCELADA: 'red',
@@ -21,6 +23,8 @@ export default function DetalheOpPage() {
   const router = useRouter()
 
   const [op, setOp] = useState<any>(null)
+  // Incrementado a cada ação de chão para as abas Produção/Apontamentos recarregarem.
+  const [atualizacao, setAtualizacao] = useState(0)
   const [variacoes, setVariacoes] = useState<any[]>([])
   const [planos, setPlanos] = useState<PlanoOP[]>([])
   const [programacoes, setProgramacoes] = useState<any[]>([])
@@ -138,6 +142,15 @@ export default function DetalheOpPage() {
 
   if (loading) return <Center py="xl"><Loader /></Center>
   if (!op) return <Text c="red" ta="center" py="xl">OP não encontrada</Text>
+
+  // Recarrega a OP depois de uma ação de chão (iniciar/apontar/finalizar) e atualiza as abas.
+  async function recarregarOp() {
+    try {
+      const { data } = await api.get(`/ordens-producao/${id}`)
+      setOp(data)
+    } catch { /* mantém o que está na tela */ }
+    setAtualizacao((v) => v + 1)
+  }
 
   async function salvarQtdProduzida() {
     const valor = typeof qtdProduzidaInput === 'number' ? qtdProduzidaInput : 0
@@ -627,6 +640,7 @@ export default function DetalheOpPage() {
           <Tabs.Tab value="planos" leftSection={<IconLayoutGrid size={16} />}>Planos ({planos.length})</Tabs.Tab>
           <Tabs.Tab value="variacoes" leftSection={<IconPalette size={16} />}>Variações ({variacoes.length})</Tabs.Tab>
           <Tabs.Tab value="entregas" leftSection={<IconTruck size={16} />}>Entregas ({programacoes.length})</Tabs.Tab>
+          <Tabs.Tab value="producao" leftSection={<IconRoute size={16} />}>Produção</Tabs.Tab>
           <Tabs.Tab value="apontamentos" leftSection={<IconClipboardCheck size={16} />}>Apontamentos</Tabs.Tab>
           <Tabs.Tab value="historico" leftSection={<IconClipboardCheck size={16} />}>Histórico</Tabs.Tab>
         </Tabs.List>
@@ -644,34 +658,11 @@ export default function DetalheOpPage() {
               Nova Etapa
             </Button>
           </Group>
-          {op.etapas?.length > 0 ? (
-            <Table striped highlightOnHover>
-              <Table.Thead>
-                <Table.Tr>
-                  <Table.Th>Seq</Table.Th>
-                  <Table.Th>Operação</Table.Th>
-                  <Table.Th>Centro</Table.Th>
-                  <Table.Th>Setup (min)</Table.Th>
-                  <Table.Th>Operação (min)</Table.Th>
-                  <Table.Th>Espera (min)</Table.Th>
-                  <Table.Th>Status</Table.Th>
-                </Table.Tr>
-              </Table.Thead>
-              <Table.Tbody>
-                {op.etapas.map((etapa: any) => (
-                  <Table.Tr key={etapa.id}>
-                    <Table.Td>{etapa.sequencia}</Table.Td>
-                    <Table.Td>{rotuloPlano(etapa.descricao)}</Table.Td>
-                    <Table.Td>{etapa.centroProducao?.descricao || '—'}</Table.Td>
-                    <Table.Td>{Number(etapa.tempoSetupMinutos)}</Table.Td>
-                    <Table.Td>{Number(etapa.tempoOperacaoCalculado)}</Table.Td>
-                    <Table.Td>{Number(etapa.tempoEsperaMinutos)}</Table.Td>
-                    <Table.Td><Badge size="sm" color={etapa.status === 'PENDENTE' ? 'gray' : etapa.status === 'EM_ANDAMENTO' ? 'orange' : 'green'}>{etapa.status}</Badge></Table.Td>
-                  </Table.Tr>
-                ))}
-              </Table.Tbody>
-            </Table>
-          ) : <Text c="dimmed" ta="center">Nenhuma etapa</Text>}
+          <EtapasDaOpAcoes
+            etapas={op.etapas || []}
+            opBloqueada={['CONCLUIDA', 'CANCELADA'].includes(op.status)}
+            onAlterado={recarregarOp}
+          />
         </Tabs.Panel>
 
         {/* ABA MATERIAIS */}
@@ -775,7 +766,12 @@ export default function DetalheOpPage() {
 
         {/* ABA APONTAMENTOS — histórico de todas as etapas, inclusive finalizadas */}
         <Tabs.Panel value="apontamentos" pt="md">
-          <ApontamentosDaOp opId={id} />
+          <ApontamentosDaOp key={`ap-${atualizacao}`} opId={id} />
+        </Tabs.Panel>
+
+        {/* ABA PRODUÇÃO — visão geral: por onde passou, tempos, perdas, paradas e ocorrências */}
+        <Tabs.Panel value="producao" pt="md">
+          <ResumoProducaoOp opId={id} atualizacao={atualizacao} />
         </Tabs.Panel>
 
         {/* ABA HISTÓRICO */}

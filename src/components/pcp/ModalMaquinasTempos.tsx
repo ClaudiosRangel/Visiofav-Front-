@@ -30,6 +30,16 @@ interface EtapaCompleta {
   quantidadePrevista: number
   dataInicioReal: string | null
   dataFimReal: string | null
+  /** Base do tempo padrão: folhas (tiragem) ou unidades (colagem). */
+  basePadrao?: number
+}
+
+interface CentroOpcao {
+  value: string
+  label: string
+  velocidade?: number | null
+  unidadeVelocidade?: string | null
+  tempoSetupMin?: number | null
 }
 
 interface OpInfo {
@@ -60,7 +70,7 @@ export default function ModalMaquinasTempos({ opened, onClose, opId, onSaved }: 
   const [saving, setSaving] = useState(false)
   const [op, setOp] = useState<OpInfo | null>(null)
   const [etapas, setEtapas] = useState<EtapaCompleta[]>([])
-  const [centrosDisponiveis, setCentrosDisponiveis] = useState<Array<{ value: string; label: string }>>([])
+  const [centrosDisponiveis, setCentrosDisponiveis] = useState<CentroOpcao[]>([])
   const [edits, setEdits] = useState<Record<string, EtapaEdit>>({})
 
   useEffect(() => {
@@ -88,6 +98,35 @@ export default function ModalMaquinasTempos({ opened, onClose, opId, onSaved }: 
       })
       .finally(() => setLoading(false))
   }, [opened, opId])
+
+  /**
+   * Tempo padrão da máquina escolhida: acerto = tempo de setup do cadastro; produção =
+   * base (folhas/unidades) ÷ velocidade por hora. Velocidade em metros/hora não é calculável aqui.
+   */
+  function padraoDaEtapa(etapa: EtapaCompleta, centroId: string | null): { setup: number | null; producao: number | null } {
+    const c = centrosDisponiveis.find((x) => x.value === centroId)
+    if (!c) return { setup: null, producao: null }
+    const setup = c.tempoSetupMin != null && c.tempoSetupMin > 0 ? Math.round(c.tempoSetupMin) : null
+    const porFolha = !c.unidadeVelocidade || c.unidadeVelocidade === 'FOLHAS_HORA'
+    const base = etapa.basePadrao ?? 0
+    const producao = porFolha && c.velocidade && c.velocidade > 0 && base > 0
+      ? Math.round((base / c.velocidade) * 60)
+      : null
+    return { setup, producao }
+  }
+
+  function aplicarPadrao(etapa: EtapaCompleta) {
+    const p = padraoDaEtapa(etapa, edits[etapa.id]?.centroProducaoId ?? etapa.centroProducaoId)
+    setEdits((prev) => ({
+      ...prev,
+      [etapa.id]: {
+        ...prev[etapa.id],
+        ...(p.setup != null ? { tempoSetupMinutos: p.setup } : {}),
+        ...(p.producao != null ? { tempoOperacaoCalculado: p.producao } : {}),
+        dirty: true,
+      },
+    }))
+  }
 
   function updateEdit(etapaId: string, field: keyof EtapaEdit, value: any) {
     setEdits(prev => ({
@@ -249,6 +288,11 @@ export default function ModalMaquinasTempos({ opened, onClose, opId, onSaved }: 
                   return etapas.map((etapa) => {
                   const edit = edits[etapa.id]
                   const isEditable = etapa.status === 'PENDENTE' || etapa.status === 'PAUSADA'
+                  const padrao = padraoDaEtapa(etapa, edit?.centroProducaoId ?? etapa.centroProducaoId)
+                  const setupAtual = edit?.tempoSetupMinutos ?? etapa.tempoSetupMinutos
+                  const prodAtual = edit?.tempoOperacaoCalculado ?? etapa.tempoOperacaoCalculado
+                  const setupAjustado = padrao.setup != null && Math.abs(setupAtual - padrao.setup) > 1
+                  const prodAjustado = padrao.producao != null && Math.abs(prodAtual - padrao.producao) > 1
                   return (
                     <Table.Tr key={etapa.id}>
                       <Table.Td>{etapa.sequencia}</Table.Td>
@@ -285,6 +329,9 @@ export default function ModalMaquinasTempos({ opened, onClose, opId, onSaved }: 
                         ) : (
                           <Text size="sm">{etapa.tempoSetupMinutos}</Text>
                         )}
+                        <Text size="xs" c={setupAjustado ? 'orange' : 'dimmed'} mt={2}>
+                          {padrao.setup != null ? `Padrão: ${padrao.setup}${setupAjustado ? ' · ajustado' : ''}` : 'Sem padrão'}
+                        </Text>
                       </Table.Td>
                       <Table.Td>
                         {isEditable ? (
@@ -296,6 +343,14 @@ export default function ModalMaquinasTempos({ opened, onClose, opId, onSaved }: 
                           />
                         ) : (
                           <Text size="sm">{etapa.tempoOperacaoCalculado}</Text>
+                        )}
+                        <Text size="xs" c={prodAjustado ? 'orange' : 'dimmed'} mt={2}>
+                          {padrao.producao != null ? `Padrão: ${padrao.producao}${prodAjustado ? ' · ajustado' : ''}` : 'Sem padrão'}
+                        </Text>
+                        {isEditable && (setupAjustado || prodAjustado) && (
+                          <Button size="compact-xs" variant="subtle" mt={2} onClick={() => aplicarPadrao(etapa)}>
+                            Usar padrão da máquina
+                          </Button>
                         )}
                       </Table.Td>
                       <Table.Td>
