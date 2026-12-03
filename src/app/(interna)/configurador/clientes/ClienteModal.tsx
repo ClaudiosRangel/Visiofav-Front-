@@ -1,6 +1,6 @@
 'use client'
 
-import { Modal, TextInput, Button, Group, Select, Tabs, Tooltip, NumberInput, Textarea, Switch } from '@mantine/core'
+import { Modal, TextInput, Button, Group, Select, Tabs, Tooltip, NumberInput, Textarea, Switch, Paper, Stack, Text, ScrollArea } from '@mantine/core'
 import { useForm, Controller } from 'react-hook-form'
 import { z } from 'zod'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -162,223 +162,276 @@ export default function ClienteModal({ opened, onClose, editData }: Props) {
     }
   }
 
+  // Todas as abas no mesmo tamanho (o modal não cresce nem encolhe ao trocar de aba).
+  const ALTURA_ABA = 380
+  const titulo = (rotulo: string) => <Text size="xs" fw={600} c="dimmed" tt="uppercase" mb={6}>{rotulo}</Text>
+
   return (
-    <Modal opened={opened} onClose={onClose} title={isEditing ? 'Editar Cliente' : 'Novo Cliente'} size="xl" centered closeOnClickOutside={false}>
+    <Modal opened={opened} onClose={onClose} title={isEditing ? 'Editar Cliente' : 'Novo Cliente'} size={1100} centered closeOnClickOutside={false}>
       <form onSubmit={handleSubmit(onSubmit)}>
-        {/* MAIN FIELDS - Always visible above tabs */}
-        <div className="flex flex-col gap-4 mb-4">
-          <Controller name="razaoSocial" control={control} render={({ field }) => (
-            <TextInput label={<>Razão Social / Nome <span style={{ color: 'red' }}>*</span></>} error={errors.razaoSocial?.message} {...field} />
-          )} />
-          <Controller name="nomeFantasia" control={control} render={({ field }) => (
-            <TextInput label="Nome Fantasia" {...field} />
-          )} />
-          <Controller name="cpfCnpj" control={control} render={({ field }) => (
-            <TextInput
-              label={<>CPF / CNPJ <span style={{ color: 'red' }}>*</span></>}
-              placeholder="000.000.000-00 ou 00.000.000/0000-00"
-              error={errors.cpfCnpj?.message}
-              rightSection={
-                <Tooltip label="Consultar CNPJ na Receita Federal">
-                  <Button size="compact-xs" variant="light" loading={consultando} onClick={consultarCnpj}>
-                    Consultar
-                  </Button>
-                </Tooltip>
-              }
-              rightSectionWidth={90}
-              {...field}
-            />
-          )} />
+        {/* Identificação: sempre visível acima das abas */}
+        <div className="grid grid-cols-12 gap-3 mb-3">
+          <div className="col-span-5">
+            <Controller name="razaoSocial" control={control} render={({ field }) => (
+              <TextInput label={<>Razão Social / Nome <span style={{ color: 'red' }}>*</span></>} error={errors.razaoSocial?.message} {...field} />
+            )} />
+          </div>
+          <div className="col-span-4">
+            <Controller name="nomeFantasia" control={control} render={({ field }) => (
+              <TextInput label="Nome Fantasia" {...field} />
+            )} />
+          </div>
+          <div className="col-span-3">
+            <Controller name="cpfCnpj" control={control} render={({ field }) => (
+              <TextInput
+                label={<>CPF / CNPJ <span style={{ color: 'red' }}>*</span></>}
+                placeholder="CPF ou CNPJ"
+                error={errors.cpfCnpj?.message}
+                rightSection={
+                  <Tooltip label="Consultar CNPJ na Receita Federal">
+                    <Button size="compact-xs" variant="light" loading={consultando} onClick={consultarCnpj}>
+                      Consultar
+                    </Button>
+                  </Tooltip>
+                }
+                rightSectionWidth={90}
+                {...field}
+              />
+            )} />
+          </div>
         </div>
 
-        {/* TABS - Secondary grouped fields */}
         <Tabs defaultValue="dados">
-          <Tabs.List mb="md">
-            <Tabs.Tab value="dados">Dados Cadastrais</Tabs.Tab>
+          <Tabs.List mb="sm">
+            <Tabs.Tab value="dados">Dados Gerais</Tabs.Tab>
             <Tabs.Tab value="endereco">Endereço</Tabs.Tab>
-            <Tabs.Tab value="contato">Contato</Tabs.Tab>
-            <Tabs.Tab value="fiscal">Fiscal</Tabs.Tab>
-            {isEditing && <Tabs.Tab value="geolocalizacao">Geolocalização</Tabs.Tab>}
+            <Tabs.Tab value="fiscal">Fiscal / NF-e</Tabs.Tab>
+            <Tabs.Tab value="logistica">Logística e Entrega</Tabs.Tab>
           </Tabs.List>
 
           <Tabs.Panel value="dados">
-            <div className="flex flex-col gap-4">
-              <Controller name="inscEstadual" control={control} render={({ field }) => (
-                <TextInput label="Inscrição Estadual" placeholder="Isento ou número" {...field} />
-              )} />
-              <Controller name="rotaId" control={control} render={({ field }) => (
-                <Select
-                  label="Rota de Entrega"
-                  placeholder="Selecione uma rota (opcional)"
-                  data={rotaOptions}
-                  searchable
-                  clearable
-                  value={field.value || null}
-                  onChange={(v) => field.onChange(v || null)}
-                  className="max-w-sm"
-                />
-              )} />
-              <Controller name="observacao" control={control} render={({ field }) => (
-                <Textarea
-                  label="Observação"
-                  placeholder="Observação sobre o cliente (exibida em destaque no orçamento)"
-                  autosize
-                  minRows={2}
-                  maxLength={1000}
-                  error={errors.observacao?.message}
-                  {...field}
-                  value={field.value ?? ''}
-                />
-              )} />
-            </div>
+            <ScrollArea h={ALTURA_ABA} offsetScrollbars>
+              <div className="grid grid-cols-2 gap-4">
+                <Paper withBorder p="sm" radius="md">
+                  {titulo('Cadastro')}
+                  <Stack gap="sm">
+                    <Controller name="inscEstadual" control={control} render={({ field }) => (
+                      <TextInput label="Inscrição Estadual" placeholder="Isento ou número" {...field} />
+                    )} />
+                    <Controller name="inscricaoMunicipal" control={control} render={({ field }) => (
+                      <TextInput label="Inscrição municipal" maxLength={20} {...field} />
+                    )} />
+                  </Stack>
+                </Paper>
+                <Paper withBorder p="sm" radius="md">
+                  {titulo('Contato')}
+                  <Stack gap="sm">
+                    <Controller name="telefone" control={control} render={({ field }) => (
+                      <TextInput label="Telefone" placeholder="(00) 00000-0000" {...field} />
+                    )} />
+                    <Controller name="email" control={control} render={({ field }) => (
+                      <TextInput label="E-mail" placeholder="contato@empresa.com" {...field} />
+                    )} />
+                  </Stack>
+                </Paper>
+                <Paper withBorder p="sm" radius="md" className="col-span-2">
+                  {titulo('Observação')}
+                  <Controller name="observacao" control={control} render={({ field }) => (
+                    <Textarea
+                      placeholder="Observação sobre o cliente (exibida em destaque no orçamento)"
+                      autosize
+                      minRows={3}
+                      maxRows={5}
+                      maxLength={1000}
+                      error={errors.observacao?.message}
+                      {...field}
+                      value={field.value ?? ''}
+                    />
+                  )} />
+                </Paper>
+              </div>
+            </ScrollArea>
           </Tabs.Panel>
 
           <Tabs.Panel value="endereco">
-            <div className="flex flex-col gap-4">
-              <div className="grid grid-cols-3 gap-4">
-                <div className="col-span-2">
-                  <Controller name="logradouro" control={control} render={({ field }) => (
-                    <TextInput label="Logradouro" placeholder="Rua, Av, etc." {...field} />
-                  )} />
+            <ScrollArea h={ALTURA_ABA} offsetScrollbars>
+              <Paper withBorder p="sm" radius="md">
+                {titulo('Endereço principal')}
+                <div className="grid grid-cols-12 gap-4">
+                  <div className="col-span-2">
+                    <Controller name="cep" control={control} render={({ field }) => (
+                      <TextInput label="CEP" placeholder="00000-000" {...field} />
+                    )} />
+                  </div>
+                  <div className="col-span-8">
+                    <Controller name="logradouro" control={control} render={({ field }) => (
+                      <TextInput label="Logradouro" placeholder="Rua, Av, etc." {...field} />
+                    )} />
+                  </div>
+                  <div className="col-span-2">
+                    <Controller name="numero" control={control} render={({ field }) => (
+                      <TextInput label="Número" placeholder="S/N" {...field} />
+                    )} />
+                  </div>
+                  <div className="col-span-6">
+                    <Controller name="complemento" control={control} render={({ field }) => (
+                      <TextInput label="Complemento" {...field} />
+                    )} />
+                  </div>
+                  <div className="col-span-6">
+                    <Controller name="bairro" control={control} render={({ field }) => (
+                      <TextInput label="Bairro" {...field} />
+                    )} />
+                  </div>
+                  <div className="col-span-6">
+                    <Controller name="cidade" control={control} render={({ field }) => (
+                      <TextInput label="Cidade" {...field} />
+                    )} />
+                  </div>
+                  <div className="col-span-2">
+                    <Controller name="uf" control={control} render={({ field }) => (
+                      <Select label="UF" data={UFS} searchable clearable value={field.value || null} onChange={(v) => field.onChange(v || '')} />
+                    )} />
+                  </div>
+                  <div className="col-span-4">
+                    <Controller name="codigoMunicipio" control={control} render={({ field }) => (
+                      <TextInput label="Cód. Município (IBGE)" placeholder="7 dígitos" maxLength={7} {...field} />
+                    )} />
+                  </div>
                 </div>
-                <Controller name="numero" control={control} render={({ field }) => (
-                  <TextInput label="Número" placeholder="S/N" {...field} />
-                )} />
-              </div>
-              <Controller name="complemento" control={control} render={({ field }) => (
-                <TextInput label="Complemento" {...field} />
-              )} />
-              <div className="grid grid-cols-3 gap-4">
-                <Controller name="bairro" control={control} render={({ field }) => (
-                  <TextInput label="Bairro" {...field} />
-                )} />
-                <Controller name="cidade" control={control} render={({ field }) => (
-                  <TextInput label="Cidade" {...field} />
-                )} />
-                <Controller name="uf" control={control} render={({ field }) => (
-                  <Select label="UF" data={UFS} searchable clearable value={field.value || null} onChange={(v) => field.onChange(v || '')} />
-                )} />
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <Controller name="codigoMunicipio" control={control} render={({ field }) => (
-                  <TextInput label="Cód. Município (IBGE)" placeholder="7 dígitos" maxLength={7} {...field} />
-                )} />
-                <Controller name="cep" control={control} render={({ field }) => (
-                  <TextInput label="CEP" placeholder="00000-000" {...field} />
-                )} />
-              </div>
-            </div>
-          </Tabs.Panel>
-
-          <Tabs.Panel value="contato">
-            <div className="flex flex-col gap-4">
-              <Controller name="telefone" control={control} render={({ field }) => (
-                <TextInput label="Telefone" placeholder="(00) 00000-0000" {...field} />
-              )} />
-              <Controller name="email" control={control} render={({ field }) => (
-                <TextInput label="E-mail" placeholder="contato@empresa.com" {...field} />
-              )} />
-              <Controller name="shelfLifeMinimoExpedicaoDias" control={control} render={({ field }) => (
-                <Tooltip label="Dias mínimos de validade a vencer que este cliente exige para receber um produto. No picking (FEFO), lotes que vencem antes disso são pulados." multiline w={320}>
-                  <NumberInput
-                    label="Shelf life mínimo p/ expedição (dias)"
-                    placeholder="Ex: 60"
-                    min={0}
-                    allowDecimal={false}
-                    value={field.value ?? ''}
-                    onChange={(v) => field.onChange(v === '' ? null : typeof v === 'number' ? v : null)}
-                  />
-                </Tooltip>
-              )} />
-              <Controller name="icmsDiferimento" control={control} render={({ field }) => (
-                <Switch
-                  mt="lg"
-                  label="Diferimento do ICMS (vendas internas)"
-                  description="A NF-e sai com CST 51 e ICMS diferido. Defina com a contabilidade."
-                  checked={!!field.value}
-                  onChange={(e) => field.onChange(e.currentTarget.checked)}
-                />
-              )} />
-            </div>
+              </Paper>
+            </ScrollArea>
           </Tabs.Panel>
 
           <Tabs.Panel value="fiscal">
-            <div className="flex flex-col gap-4">
+            <ScrollArea h={ALTURA_ABA} offsetScrollbars>
               <div className="grid grid-cols-3 gap-4">
-                <Controller name="indicadorIe" control={control} render={({ field }) => (
-                  <Select label="Indicador da IE" data={INDICADORES_IE} value={field.value != null ? String(field.value) : ''}
-                    onChange={(v) => field.onChange(v ? (Number(v) as 1 | 2 | 9) : null)} allowDeselect={false} />
-                )} />
-                <Controller name="aliquotaIcms" control={control} render={({ field }) => (
-                  <NumberInput label="Alíquota de ICMS própria (%)" description="Vazio = automática pela UF" min={0} max={100} decimalScale={2}
-                    value={field.value ?? ''} onChange={(v) => field.onChange(typeof v === 'number' ? v : null)} />
-                )} />
-                <Controller name="inscricaoMunicipal" control={control} render={({ field }) => (
-                  <TextInput label="Inscrição municipal" maxLength={20} {...field} />
-                )} />
-                <Controller name="inscricaoSuframa" control={control} render={({ field }) => (
-                  <TextInput label="Inscrição Suframa" maxLength={12} {...field} />
-                )} />
-                <Controller name="emailNfe" control={control} render={({ field }) => (
-                  <TextInput label="E-mail para NF-e" placeholder="vazio = e-mail do contato" {...field} />
-                )} />
+                <Paper withBorder p="sm" radius="md">
+                  {titulo('Contribuinte')}
+                  <Stack gap="sm">
+                    <Controller name="indicadorIe" control={control} render={({ field }) => (
+                      <Select label="Indicador da IE" data={INDICADORES_IE} value={field.value != null ? String(field.value) : ''}
+                        onChange={(v) => field.onChange(v ? (Number(v) as 1 | 2 | 9) : null)} allowDeselect={false} />
+                    )} />
+                    <Controller name="inscricaoSuframa" control={control} render={({ field }) => (
+                      <TextInput label="Inscrição Suframa" maxLength={12} {...field} />
+                    )} />
+                    <Controller name="emailNfe" control={control} render={({ field }) => (
+                      <TextInput label="E-mail para NF-e" placeholder="vazio = e-mail do contato" {...field} />
+                    )} />
+                  </Stack>
+                </Paper>
+                <Paper withBorder p="sm" radius="md">
+                  {titulo('Regime e ICMS')}
+                  <Stack gap="sm">
+                    <Controller name="aliquotaIcms" control={control} render={({ field }) => (
+                      <NumberInput label="Alíquota de ICMS própria (%)" description="Vazio = automática pela UF" min={0} max={100} decimalScale={2}
+                        value={field.value ?? ''} onChange={(v) => field.onChange(typeof v === 'number' ? v : null)} />
+                    )} />
+                    <Controller name="optanteSimples" control={control} render={({ field }) => (
+                      <Switch label="Optante do Simples Nacional" checked={!!field.value} onChange={(e) => field.onChange(e.currentTarget.checked)} />
+                    )} />
+                    <Controller name="consumidorFinal" control={control} render={({ field }) => (
+                      <Switch label="Consumidor final" checked={!!field.value} onChange={(e) => field.onChange(e.currentTarget.checked)} />
+                    )} />
+                    <Controller name="icmsDiferimento" control={control} render={({ field }) => (
+                      <Switch
+                        label="Diferimento do ICMS (vendas internas)"
+                        description="A NF-e sai com CST 51 e ICMS diferido. Defina com a contabilidade."
+                        checked={!!field.value}
+                        onChange={(e) => field.onChange(e.currentTarget.checked)}
+                      />
+                    )} />
+                  </Stack>
+                </Paper>
+                <Paper withBorder p="sm" radius="md">
+                  {titulo('Exterior')}
+                  <Stack gap="sm">
+                    <Controller name="exterior" control={control} render={({ field }) => (
+                      <Switch label="Cliente no exterior" checked={!!field.value} onChange={(e) => field.onChange(e.currentTarget.checked)} />
+                    )} />
+                    <Controller name="codigoPais" control={control} render={({ field }) => (
+                      <TextInput label="Código do país (Bacen)" placeholder="0249 = EUA" maxLength={4} {...field} />
+                    )} />
+                    <Controller name="nomePais" control={control} render={({ field }) => (
+                      <TextInput label="País" maxLength={60} {...field} />
+                    )} />
+                    <Controller name="documentoEstrangeiro" control={control} render={({ field }) => (
+                      <TextInput label="Documento estrangeiro" description="idEstrangeiro na NF-e" maxLength={20} {...field} />
+                    )} />
+                  </Stack>
+                </Paper>
               </div>
-              <div className="flex gap-6">
-                <Controller name="optanteSimples" control={control} render={({ field }) => (
-                  <Switch label="Optante do Simples Nacional" checked={!!field.value} onChange={(e) => field.onChange(e.currentTarget.checked)} />
-                )} />
-                <Controller name="consumidorFinal" control={control} render={({ field }) => (
-                  <Switch label="Consumidor final" checked={!!field.value} onChange={(e) => field.onChange(e.currentTarget.checked)} />
-                )} />
-                <Controller name="exterior" control={control} render={({ field }) => (
-                  <Switch label="Cliente no exterior" checked={!!field.value} onChange={(e) => field.onChange(e.currentTarget.checked)} />
-                )} />
-              </div>
-              <div className="grid grid-cols-3 gap-4">
-                <Controller name="codigoPais" control={control} render={({ field }) => (
-                  <TextInput label="Código do país (Bacen)" placeholder="0249 = EUA" maxLength={4} {...field} />
-                )} />
-                <Controller name="nomePais" control={control} render={({ field }) => (
-                  <TextInput label="País" maxLength={60} {...field} />
-                )} />
-                <Controller name="documentoEstrangeiro" control={control} render={({ field }) => (
-                  <TextInput label="Documento estrangeiro" description="idEstrangeiro na NF-e" maxLength={20} {...field} />
-                )} />
-              </div>
-            </div>
+            </ScrollArea>
           </Tabs.Panel>
 
-          {isEditing && (
-            <Tabs.Panel value="geolocalizacao">
-              <div className="flex flex-col gap-4">
-                <div className="grid grid-cols-2 gap-4">
-                  <TextInput label="Latitude" value={editData?.latitude ?? ''} readOnly disabled />
-                  <TextInput label="Longitude" value={editData?.longitude ?? ''} readOnly disabled />
-                </div>
-                <Group>
-                  <GeocodificarClienteButton
-                    clienteId={editData.id}
-                    temEndereco={temEndereco}
-                    temCoordenadas={temCoordenadas}
-                  />
-                  <Tooltip
-                    label={temCoordenadas ? 'Sugerir rota por proximidade' : 'Cliente precisa ser geocodificado primeiro'}
-                  >
-                    <span>
-                      <Button
-                        variant="light"
-                        leftSection={<IconRoute size={16} />}
-                        disabled={!temCoordenadas}
-                        onClick={() => setSugestaoModalOpen(true)}
-                      >
-                        Sugerir Rota
-                      </Button>
-                    </span>
-                  </Tooltip>
-                </Group>
+          <Tabs.Panel value="logistica">
+            <ScrollArea h={ALTURA_ABA} offsetScrollbars>
+              <div className="grid grid-cols-2 gap-4">
+                <Paper withBorder p="sm" radius="md">
+                  {titulo('Entrega e expedição')}
+                  <Stack gap="sm">
+                    <Controller name="rotaId" control={control} render={({ field }) => (
+                      <Select
+                        label="Rota de Entrega"
+                        placeholder="Selecione uma rota (opcional)"
+                        data={rotaOptions}
+                        searchable
+                        clearable
+                        value={field.value || null}
+                        onChange={(v) => field.onChange(v || null)}
+                      />
+                    )} />
+                    <Controller name="shelfLifeMinimoExpedicaoDias" control={control} render={({ field }) => (
+                      <NumberInput
+                        label="Shelf life mínimo p/ expedição (dias)"
+                        description="Lotes que vencem antes disso são pulados no picking (FEFO)."
+                        placeholder="Ex: 60"
+                        min={0}
+                        allowDecimal={false}
+                        value={field.value ?? ''}
+                        onChange={(v) => field.onChange(v === '' ? null : typeof v === 'number' ? v : null)}
+                      />
+                    )} />
+                  </Stack>
+                </Paper>
+                <Paper withBorder p="sm" radius="md">
+                  {titulo('Geolocalização')}
+                  {isEditing ? (
+                    <Stack gap="sm">
+                      <div className="grid grid-cols-2 gap-3">
+                        <TextInput label="Latitude" value={editData?.latitude ?? ''} readOnly disabled />
+                        <TextInput label="Longitude" value={editData?.longitude ?? ''} readOnly disabled />
+                      </div>
+                      <Group>
+                        <GeocodificarClienteButton
+                          clienteId={editData.id}
+                          temEndereco={temEndereco}
+                          temCoordenadas={temCoordenadas}
+                        />
+                        <Tooltip
+                          label={temCoordenadas ? 'Sugerir rota por proximidade' : 'Cliente precisa ser geocodificado primeiro'}
+                        >
+                          <span>
+                            <Button
+                              variant="light"
+                              leftSection={<IconRoute size={16} />}
+                              disabled={!temCoordenadas}
+                              onClick={() => setSugestaoModalOpen(true)}
+                            >
+                              Sugerir Rota
+                            </Button>
+                          </span>
+                        </Tooltip>
+                      </Group>
+                    </Stack>
+                  ) : (
+                    <Text size="sm" c="dimmed">Disponível depois de salvar o cliente.</Text>
+                  )}
+                </Paper>
               </div>
-            </Tabs.Panel>
-          )}
+            </ScrollArea>
+          </Tabs.Panel>
         </Tabs>
 
         <Group justify="flex-end" mt="md">
