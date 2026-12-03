@@ -12,14 +12,12 @@ import {
   Text, TextInput, Tooltip,
 } from '@mantine/core'
 import { IconArrowBackUp } from '@tabler/icons-react'
-import { api } from '@/lib/api'
-
 import SeletorSuportePlano from '../_plano/SeletorSuportePlano'
 import JanelaImpressaoPlano from './JanelaImpressaoPlano'
+import { carregarCentros } from './carregar-centros'
 import BotaoTintas from '../_item/BotaoTintas'
 import type { CorGravada } from '../_item/tintas-item'
 import {
-  centrosDaApi,
   lerFormato,
   moeda,
   textoFormato,
@@ -73,10 +71,7 @@ export default function JanelaPlanoFolha({
   const [impDetalhe, setImpDetalhe] = useState<number | null>(null)
 
   useEffect(() => {
-    api
-      .get('/centros-producao', { params: { limit: 200, status: 'true' } })
-      .then(({ data }) => setCentros(centrosDaApi(data?.data ?? data)))
-      .catch(() => setCentros([]))
+    carregarCentros().then(setCentros).catch(() => setCentros([]))
   }, [])
   const nomeCentro = (id: string | null | undefined) => (id ? centros.find((c) => c.id === id)?.nome ?? '—' : null)
 

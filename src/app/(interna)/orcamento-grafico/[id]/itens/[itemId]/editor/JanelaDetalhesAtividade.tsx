@@ -11,7 +11,8 @@ import { IconPlus, IconTrash } from '@tabler/icons-react'
 import { api } from '@/lib/api'
 
 import { useRestricoesMateriais } from '../../../_hooks/useRestricoesMateriais'
-import { centrosDaApi, type AtividadeApi, type CentroOpcao, type DetalhesAtividade, type MaterialAtividade } from './editor-calculo'
+import type { AtividadeApi, CentroOpcao, DetalhesAtividade, MaterialAtividade } from './editor-calculo'
+import { carregarCentros } from './carregar-centros'
 
 export interface JanelaDetalhesAtividadeProps {
   atividade: AtividadeApi | null
@@ -34,10 +35,7 @@ export default function JanelaDetalhesAtividade({ atividade, nomePlano, editavel
 
   useEffect(() => {
     if (!atividade) return
-    api
-      .get('/centros-producao', { params: { limit: 200, status: 'true' } })
-      .then(({ data }) => setCentros(centrosDaApi(data?.data ?? data)))
-      .catch(() => setCentros([]))
+    carregarCentros().then(setCentros).catch(() => setCentros([]))
   }, [atividade])
 
   useEffect(() => {
