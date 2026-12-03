@@ -24,6 +24,7 @@ import {
 } from './cenario-fiscal'
 import ExcecoesNatureza from './ExcecoesNatureza'
 import SimularNatureza from './SimularNatureza'
+import ConfiguracaoNaturezas from './ConfiguracaoNaturezas'
 
 // Valores alinhados a TIPOS_OPERACAO em
 // src/modules/fiscal/cadastros/natureza-operacao.service.ts (backend) — o
@@ -184,6 +185,7 @@ export default function NaturezaOperacaoPage() {
           Nova Natureza de Operação
         </Button>
       </Group>
+      <ConfiguracaoNaturezas />
 
       <ListagemFiscal<NaturezaOperacao>
         queryKey={['fiscal-natureza-operacao']}

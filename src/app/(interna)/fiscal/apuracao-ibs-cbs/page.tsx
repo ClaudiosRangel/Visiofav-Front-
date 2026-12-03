@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Alert, Badge, Button, Card, Checkbox, Group, Loader, Modal, NumberInput, Paper, Select, SimpleGrid, Stack, Table, Tabs, Text, TextInput } from '@mantine/core'
 import { ConferenciaFisco } from './ConferenciaFisco'
+import { NaoPagoFisco } from './NaoPagoFisco'
 import { IconAlertCircle, IconLock, IconLockOpen, IconRefresh } from '@tabler/icons-react'
 import { notifications } from '@mantine/notifications'
 import { api } from '@/lib/api'
@@ -193,9 +194,13 @@ export default function ApuracaoIbsCbsPage() {
         <Tabs.List>
           <Tabs.Tab value="apuracao">Apuração</Tabs.Tab>
           <Tabs.Tab value="conferencia">Conferência com a Receita (CBS)</Tabs.Tab>
+          <Tabs.Tab value="nao-pago">O que não foi pago</Tabs.Tab>
         </Tabs.List>
         <Tabs.Panel value="conferencia" pt="sm">
           <ConferenciaFisco competencia={competencia} />
+        </Tabs.Panel>
+        <Tabs.Panel value="nao-pago" pt="sm">
+          <NaoPagoFisco competencia={competencia} />
         </Tabs.Panel>
         <Tabs.Panel value="apuracao" pt="sm">
         <Stack gap="md">
