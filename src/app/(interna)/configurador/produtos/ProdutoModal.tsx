@@ -11,17 +11,9 @@ import { IconPhoto, IconTrash, IconUpload, IconInfoCircle, IconAlertCircle, Icon
 import { api } from '@/lib/api'
 import { mapearModosBloqueio } from '@/lib/mapearModosBloqueio'
 import { BloqueioConferenciaSection } from './BloqueioConferenciaSection'
+import { AutocompleteCodigo, BuscaTabelaFiscal, CCLASSTRIB_COMUNS, CSTS_IBS_CBS, ENQUADRAMENTOS_IPI, SelectCodigo, SelectCst, TIPOS_ITEM_SPED, UNIDADES_COMERCIAIS } from '@/components/fiscal/CamposFiscais'
 import { deveExibirAlertaEnriquecimentoSku } from '@/utils/produtoSku'
 import { rlmPercentParaDias, estadoCamposShelfLife } from '@/utils/shelfLifeRlm'
-
-const UNIDADES = [
-  { value: 'UN', label: 'UN - Unidade' }, { value: 'CX', label: 'CX - Caixa' },
-  { value: 'KG', label: 'KG - Quilograma' }, { value: 'PC', label: 'PC - Peça' },
-  { value: 'FD', label: 'FD - Fardo' }, { value: 'PT', label: 'PT - Pacote' },
-  { value: 'LT', label: 'LT - Litro' }, { value: 'MT', label: 'MT - Metro' },
-  { value: 'M2', label: 'M2 - Metro²' }, { value: 'M3', label: 'M3 - Metro³' },
-  { value: 'TON', label: 'TON - Tonelada' }, { value: 'PAR', label: 'PAR - Par' },
-]
 
 const ORIGENS = [
   { value: '0', label: '0 - Nacional' },
@@ -420,7 +412,7 @@ export default function ProdutoModal({ opened, onClose, editData }: Props) {
             <ScrollArea h={ALTURA_ABA} type="auto" offsetScrollbars>
               <div className="grid grid-cols-4 gap-4">
                 <Controller name="unidade" control={control} render={({ field }) => (
-                  <Select label={<>Unidade <span style={{ color: 'red' }}>*</span></>} data={UNIDADES} error={errors.unidade?.message} {...field} />
+                  <SelectCodigo label={<>Unidade <span style={{ color: 'red' }}>*</span></>} opcoes={UNIDADES_COMERCIAIS} clearable={false} error={errors.unidade?.message} value={field.value} onChange={field.onChange} />
                 )} />
                 <Controller name="precoBase" control={control} render={({ field }) => (
                   <NumberInput label="Preço Base" prefix="R$ " decimalScale={4} min={0} value={field.value} onChange={(v) => field.onChange(typeof v === 'number' ? v : 0)} />
@@ -465,16 +457,17 @@ export default function ProdutoModal({ opened, onClose, editData }: Props) {
                     {campo('Classificação')}
                     <div className="grid grid-cols-2 gap-2">
                       <Controller name="ncm" control={control} render={({ field }) => (
-                        <TextInput size="xs" label={<>NCM <span style={{ color: 'red' }}>*</span></>} placeholder="48192000" maxLength={8} {...field} />
+                        <BuscaTabelaFiscal tabela="ncm" size="xs" label={<>NCM <span style={{ color: 'red' }}>*</span></>} placeholder="código ou descrição" value={field.value} onChange={field.onChange}
+                          onSelecionar={(n) => { const ipi = Number(n?.aliqIPI ?? 0); if (ipi > 0 && !Number(watch('aliqIPI'))) setValue('aliqIPI', ipi, { shouldDirty: true }) }} />
                       )} />
                       <Controller name="exTipi" control={control} render={({ field }) => (
                         <TextInput size="xs" label="EX TIPI" maxLength={3} {...field} />
                       )} />
                       <Controller name="cest" control={control} render={({ field }) => (
-                        <TextInput size="xs" label="CEST" placeholder="do produto" maxLength={7} {...field} />
+                        <BuscaTabelaFiscal tabela="cest" size="xs" label="CEST" placeholder="código ou descrição" filtro={{ ncm: watch('ncm') || undefined }} value={field.value} onChange={field.onChange} />
                       )} />
                       <Controller name="tipoItemSped" control={control} render={({ field }) => (
-                        <TextInput size="xs" label="Tipo do item (SPED)" placeholder="04 = acabado" maxLength={2} {...field} />
+                        <SelectCodigo size="xs" label="Tipo do item (SPED)" opcoes={TIPOS_ITEM_SPED} placeholder="04 = acabado" value={field.value} onChange={field.onChange} />
                       )} />
                       <div className="col-span-2">
                         <Controller name="origemProd" control={control} render={({ field }) => (
@@ -492,10 +485,10 @@ export default function ProdutoModal({ opened, onClose, editData }: Props) {
                     {campo('CFOP padrão de venda')}
                     <div className="grid grid-cols-2 gap-2">
                       <Controller name="cfopEstadual" control={control} render={({ field }) => (
-                        <TextInput size="xs" label="Dentro do estado" placeholder="5101" maxLength={4} {...field} />
+                        <BuscaTabelaFiscal tabela="cfop" size="xs" label="Dentro do estado" placeholder="5101" filtro={{ tipo: 'SAIDA', ambito: 'ESTADUAL' }} value={field.value} onChange={field.onChange} />
                       )} />
                       <Controller name="cfopInterest" control={control} render={({ field }) => (
-                        <TextInput size="xs" label="Fora do estado" placeholder="6101" maxLength={4} {...field} />
+                        <BuscaTabelaFiscal tabela="cfop" size="xs" label="Fora do estado" placeholder="6101" filtro={{ tipo: 'SAIDA', ambito: 'INTERESTADUAL' }} value={field.value} onChange={field.onChange} />
                       )} />
                     </div>
                     <Text size="xs" c="dimmed" mt={6}>Com a natureza de venda ligada, o CFOP vem da natureza.</Text>
@@ -507,10 +500,10 @@ export default function ProdutoModal({ opened, onClose, editData }: Props) {
                     {campo('ICMS')}
                     <div className="grid grid-cols-3 gap-2">
                       <Controller name="cst" control={control} render={({ field }) => (
-                        <TextInput size="xs" label="CST" placeholder="00" maxLength={3} {...field} />
+                        <SelectCst tipo="ICMS" size="xs" label="CST" placeholder="00" value={field.value} onChange={field.onChange} />
                       )} />
                       <Controller name="csosn" control={control} render={({ field }) => (
-                        <TextInput size="xs" label="CSOSN" placeholder="102" maxLength={4} {...field} />
+                        <SelectCst tipo="CSOSN" size="xs" label="CSOSN" placeholder="102" value={field.value} onChange={field.onChange} />
                       )} />
                       <Controller name="aliqICMS" control={control} render={({ field }) => (
                         <NumberInput size="xs" label="Alíquota %" min={0} max={100} decimalScale={2} value={field.value} onChange={(v) => field.onChange(typeof v === 'number' ? v : 0)} />
@@ -524,10 +517,10 @@ export default function ProdutoModal({ opened, onClose, editData }: Props) {
                         <NumberInput size="xs" label="Alíquota %" min={0} max={100} decimalScale={2} value={field.value} onChange={(v) => field.onChange(typeof v === 'number' ? v : 0)} />
                       )} />
                       <Controller name="ipiCst" control={control} render={({ field }) => (
-                        <TextInput size="xs" label="CST" placeholder="da natureza" maxLength={2} {...field} />
+                        <SelectCst tipo="IPI" size="xs" label="CST" placeholder="da natureza" value={field.value} onChange={field.onChange} />
                       )} />
                       <Controller name="ipiEnquadramento" control={control} render={({ field }) => (
-                        <TextInput size="xs" label="Enquadramento" placeholder="999" maxLength={3} {...field} />
+                        <AutocompleteCodigo size="xs" label="Enquadramento" placeholder="999" maxLength={3} opcoes={ENQUADRAMENTOS_IPI} value={field.value} onChange={field.onChange} />
                       )} />
                     </div>
                   </Paper>
@@ -535,13 +528,13 @@ export default function ProdutoModal({ opened, onClose, editData }: Props) {
                     {campo('PIS / COFINS')}
                     <div className="grid grid-cols-2 gap-2">
                       <Controller name="cstPIS" control={control} render={({ field }) => (
-                        <TextInput size="xs" label="CST PIS" placeholder="01" maxLength={2} {...field} />
+                        <SelectCst tipo="PIS" size="xs" label="CST PIS" placeholder="01" value={field.value} onChange={field.onChange} />
                       )} />
                       <Controller name="aliqPIS" control={control} render={({ field }) => (
                         <NumberInput size="xs" label="PIS %" min={0} max={100} decimalScale={2} value={field.value} onChange={(v) => field.onChange(typeof v === 'number' ? v : 0)} />
                       )} />
                       <Controller name="cstCOFINS" control={control} render={({ field }) => (
-                        <TextInput size="xs" label="CST COFINS" placeholder="01" maxLength={2} {...field} />
+                        <SelectCst tipo="COFINS" size="xs" label="CST COFINS" placeholder="01" value={field.value} onChange={field.onChange} />
                       )} />
                       <Controller name="aliqCOFINS" control={control} render={({ field }) => (
                         <NumberInput size="xs" label="COFINS %" min={0} max={100} decimalScale={2} value={field.value} onChange={(v) => field.onChange(typeof v === 'number' ? v : 0)} />
@@ -552,10 +545,10 @@ export default function ProdutoModal({ opened, onClose, editData }: Props) {
                     {campo('Reforma tributária (IBS/CBS)')}
                     <div className="grid grid-cols-2 gap-2">
                       <Controller name="cstIbsCbs" control={control} render={({ field }) => (
-                        <TextInput size="xs" label="CST IBS/CBS" placeholder="da configuração" maxLength={3} {...field} />
+                        <SelectCodigo size="xs" label="CST IBS/CBS" placeholder="da configuração" opcoes={CSTS_IBS_CBS} value={field.value} onChange={field.onChange} />
                       )} />
                       <Controller name="cClassTrib" control={control} render={({ field }) => (
-                        <TextInput size="xs" label="cClassTrib" placeholder="da configuração" maxLength={6} {...field} />
+                        <AutocompleteCodigo size="xs" label="cClassTrib" placeholder="da configuração" maxLength={6} opcoes={CCLASSTRIB_COMUNS} value={field.value} onChange={field.onChange} />
                       )} />
                     </div>
                   </Paper>
@@ -566,7 +559,7 @@ export default function ProdutoModal({ opened, onClose, editData }: Props) {
                     {campo('Unidade tributável')}
                     <div className="grid grid-cols-2 gap-2">
                       <Controller name="unidadeTributavel" control={control} render={({ field }) => (
-                        <TextInput size="xs" label="Unidade" placeholder="igual à comercial" maxLength={6} {...field} />
+                        <SelectCodigo size="xs" label="Unidade" placeholder="igual à comercial" opcoes={UNIDADES_COMERCIAIS} value={field.value} onChange={field.onChange} />
                       )} />
                       <Controller name="fatorTributavel" control={control} render={({ field }) => (
                         <NumberInput size="xs" label="Fator" min={0} decimalScale={6} value={field.value ?? ''} onChange={(v) => field.onChange(typeof v === 'number' ? v : null)} />

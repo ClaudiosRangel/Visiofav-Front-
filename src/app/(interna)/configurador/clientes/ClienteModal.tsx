@@ -1,6 +1,6 @@
 'use client'
 
-import { Modal, TextInput, Button, Group, Select, Tabs, Tooltip, NumberInput, Textarea, Switch, Paper, Stack, Text, ScrollArea } from '@mantine/core'
+import { Modal, TextInput, Button, Group, Select, Tabs, Tooltip, NumberInput, Textarea, Switch, Paper, Stack, Text, ScrollArea, Loader } from '@mantine/core'
 import { useForm, Controller } from 'react-hook-form'
 import { z } from 'zod'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -12,6 +12,8 @@ import { api } from '@/lib/api'
 import { GeocodificarClienteButton } from '@/components/geo/GeocodificarClienteButton'
 import { SugestaoRotaModal } from '@/components/geo/SugestaoRotaModal'
 import { AgentesComissaoCliente } from './AgentesComissaoCliente'
+import { MunicipioAutocomplete } from '@/components/fiscal/MunicipioAutocomplete'
+import { AutocompleteCodigo, PAISES_BACEN } from '@/components/fiscal/CamposFiscais'
 
 const UFS = ['AC','AL','AP','AM','BA','CE','DF','ES','GO','MA','MT','MS','MG','PA','PB','PR','PE','PI','RJ','RN','RS','RO','RR','SC','SP','SE','TO'].map(u => ({ value: u, label: u }))
 
@@ -88,7 +90,34 @@ export default function ClienteModal({ opened, onClose, editData }: Props) {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['clientes'] }),
   })
 
-  const { control, handleSubmit, reset, setValue, getValues, formState: { errors } } = useForm<FormValues>({ resolver: zodResolver(schema) })
+  const { control, handleSubmit, reset, setValue, getValues, watch, formState: { errors } } = useForm<FormValues>({ resolver: zodResolver(schema) })
+  const ufWatch = watch('uf')
+  const [buscandoCep, setBuscandoCep] = useState(false)
+
+  /** CEP com 8 dígitos → preenche logradouro, bairro, cidade, UF e código IBGE (ViaCEP). */
+  async function buscarCep(cep: string) {
+    const d = (cep || '').replace(/\D/g, '')
+    if (d.length !== 8) return
+    setBuscandoCep(true)
+    try {
+      const r = await fetch(`https://viacep.com.br/ws/${d}/json/`)
+      const e = await r.json()
+      if (!r.ok || e?.erro) {
+        notifications.show({ title: 'CEP', message: 'CEP não encontrado', color: 'yellow' })
+        return
+      }
+      if (e.logradouro) setValue('logradouro', e.logradouro, { shouldDirty: true })
+      if (e.bairro) setValue('bairro', e.bairro, { shouldDirty: true })
+      if (e.localidade) setValue('cidade', e.localidade, { shouldDirty: true })
+      if (e.uf) setValue('uf', e.uf, { shouldDirty: true })
+      if (e.ibge) setValue('codigoMunicipio', String(e.ibge), { shouldDirty: true })
+      if (e.complemento && !getValues('complemento')) setValue('complemento', e.complemento, { shouldDirty: true })
+    } catch {
+      notifications.show({ title: 'CEP', message: 'Não foi possível consultar o CEP agora; preencha o endereço manualmente.', color: 'yellow' })
+    } finally {
+      setBuscandoCep(false)
+    }
+  }
 
   useEffect(() => {
     if (editData) {
@@ -262,7 +291,10 @@ export default function ClienteModal({ opened, onClose, editData }: Props) {
                 <div className="grid grid-cols-12 gap-4">
                   <div className="col-span-2">
                     <Controller name="cep" control={control} render={({ field }) => (
-                      <TextInput label="CEP" placeholder="00000-000" {...field} />
+                      <TextInput label="CEP" placeholder="00000-000" description="Preenche o endereço" {...field}
+                        rightSection={buscandoCep ? <Loader size={14} /> : undefined}
+                        onChange={(e) => { field.onChange(e); const v = e.currentTarget.value; if (v.replace(/\D/g, '').length === 8) void buscarCep(v) }}
+                        onBlur={(e) => { field.onBlur(); void buscarCep(e.currentTarget.value) }} />
                     )} />
                   </div>
                   <div className="col-span-8">
@@ -287,17 +319,18 @@ export default function ClienteModal({ opened, onClose, editData }: Props) {
                   </div>
                   <div className="col-span-6">
                     <Controller name="cidade" control={control} render={({ field }) => (
-                      <TextInput label="Cidade" {...field} />
+                      <MunicipioAutocomplete label="Cidade" uf={ufWatch || ''} value={field.value || ''} onChange={field.onChange}
+                        onSelect={(m) => setValue('codigoMunicipio', m.codigo, { shouldDirty: true })} />
                     )} />
                   </div>
                   <div className="col-span-2">
                     <Controller name="uf" control={control} render={({ field }) => (
-                      <Select label="UF" data={UFS} searchable clearable value={field.value || null} onChange={(v) => field.onChange(v || '')} />
+                      <Select label="UF" data={UFS} searchable clearable value={field.value || null} onChange={(v) => { if ((v || '') !== (field.value || '')) setValue('codigoMunicipio', '', { shouldDirty: true }); field.onChange(v || '') }} />
                     )} />
                   </div>
                   <div className="col-span-4">
                     <Controller name="codigoMunicipio" control={control} render={({ field }) => (
-                      <TextInput label="Cód. Município (IBGE)" placeholder="7 dígitos" maxLength={7} {...field} />
+                      <TextInput label="Cód. Município (IBGE)" placeholder="escolha a cidade" description="Obrigatório na NF-e" maxLength={7} {...field} />
                     )} />
                   </div>
                 </div>
@@ -353,7 +386,11 @@ export default function ClienteModal({ opened, onClose, editData }: Props) {
                       <Switch label="Cliente no exterior" checked={!!field.value} onChange={(e) => field.onChange(e.currentTarget.checked)} />
                     )} />
                     <Controller name="codigoPais" control={control} render={({ field }) => (
-                      <TextInput label="Código do país (Bacen)" placeholder="0249 = EUA" maxLength={4} {...field} />
+                      <AutocompleteCodigo label="País (código Bacen)" placeholder="2496 = Estados Unidos" maxLength={4} opcoes={PAISES_BACEN} value={field.value} onChange={(cod: string) => {
+                        field.onChange(cod)
+                        const p = PAISES_BACEN.find((x) => x.value === cod)
+                        if (p) setValue('nomePais', p.nome, { shouldDirty: true })
+                      }} />
                     )} />
                     <Controller name="nomePais" control={control} render={({ field }) => (
                       <TextInput label="País" maxLength={60} {...field} />
