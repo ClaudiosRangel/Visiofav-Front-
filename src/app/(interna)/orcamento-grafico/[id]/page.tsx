@@ -578,6 +578,8 @@ function OrcamentoDetalheConteudo() {
               carregando={comissoes.carregando}
               erro={comissoes.erro}
               onTentarNovamente={comissoes.recarregar}
+              orcamentoId={id}
+              somenteLeitura={!['RASCUNHO', 'ENVIADO'].includes(orcamento.status)}
             />
           </Tabs.Panel>
         </Tabs>

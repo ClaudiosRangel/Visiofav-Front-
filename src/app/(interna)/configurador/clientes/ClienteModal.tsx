@@ -11,6 +11,7 @@ import { IconRoute, IconSearch } from '@tabler/icons-react'
 import { api } from '@/lib/api'
 import { GeocodificarClienteButton } from '@/components/geo/GeocodificarClienteButton'
 import { SugestaoRotaModal } from '@/components/geo/SugestaoRotaModal'
+import { AgentesComissaoCliente } from './AgentesComissaoCliente'
 
 const UFS = ['AC','AL','AP','AM','BA','CE','DF','ES','GO','MA','MT','MS','MG','PA','PB','PR','PE','PI','RJ','RN','RS','RO','RR','SC','SP','SE','TO'].map(u => ({ value: u, label: u }))
 
@@ -207,6 +208,7 @@ export default function ClienteModal({ opened, onClose, editData }: Props) {
             <Tabs.Tab value="endereco">Endereço</Tabs.Tab>
             <Tabs.Tab value="fiscal">Fiscal / NF-e</Tabs.Tab>
             <Tabs.Tab value="logistica">Logística e Entrega</Tabs.Tab>
+            <Tabs.Tab value="comissoes">Comissões</Tabs.Tab>
           </Tabs.List>
 
           <Tabs.Panel value="dados">
@@ -430,6 +432,15 @@ export default function ClienteModal({ opened, onClose, editData }: Props) {
                   )}
                 </Paper>
               </div>
+            </ScrollArea>
+          </Tabs.Panel>
+          <Tabs.Panel value="comissoes">
+            <ScrollArea h={ALTURA_ABA} offsetScrollbars>
+              {isEditing ? (
+                <AgentesComissaoCliente clienteId={editData.id} />
+              ) : (
+                <Text size="sm" c="dimmed">Disponível depois de salvar o cliente.</Text>
+              )}
             </ScrollArea>
           </Tabs.Panel>
         </Tabs>

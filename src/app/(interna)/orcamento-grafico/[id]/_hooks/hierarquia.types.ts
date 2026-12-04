@@ -68,15 +68,28 @@ export interface FechamentoTotalizadorDTO {
 }
 
 export interface ComissaoLinhaDTO {
-  origem: 'VENDEDOR' | string
+  origem: 'AGENTE' | string
+  agenteId?: string
+  vendedorId?: string
   descricao: string
+  papel?: string
   percentual: number
   base: number
   valor: number
 }
 
+export interface ComissaoTiragemDTO {
+  tiragem: number
+  valorTotal: number
+  /** Valor por agente, na mesma ordem de `linhas`. */
+  valores: number[]
+  total: number
+}
+
 export interface ComissoesDTO {
   linhas: ComissaoLinhaDTO[]
+  percentualTotal?: number
+  tiragens?: ComissaoTiragemDTO[]
 }
 
 export type OrigemFichaMaster = 'PRODUTO' | 'RASCUNHO' | 'ORCAMENTO' | 'VAZIO'
