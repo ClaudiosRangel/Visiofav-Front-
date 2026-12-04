@@ -828,6 +828,7 @@ function useModuleEntries(pathname: string): { moduleName: string | null; module
       '/pcp/de-para': 'de-para',
       '/pcp/kanban': 'kanban',
       '/pcp/programacao': 'programacao',
+      '/pcp/visao-geral-programacao': 'visao-geral-programacao',
       '/pcp/timeline': 'timeline',
       '/pcp/gantt': 'gantt',
       '/pcp/quadro-producao': 'quadro-producao',

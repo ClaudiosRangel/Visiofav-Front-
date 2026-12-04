@@ -15,6 +15,7 @@ const MENUS_PCP = [
   { id: 'de-para', label: 'De/Para (Vínculos)' },
   { id: 'kanban', label: 'Kanban' },
   { id: 'programacao', label: 'Programação' },
+  { id: 'visao-geral-programacao', label: 'Visão Geral Programação' },
   { id: 'quadro-producao', label: 'Quadro de Produção' },
   { id: 'apontamentos', label: 'Apontamentos' },
   { id: 'liberacoes', label: 'Liberação de Materiais' },
