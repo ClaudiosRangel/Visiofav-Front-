@@ -13,7 +13,9 @@ import { GeocodificarClienteButton } from '@/components/geo/GeocodificarClienteB
 import { SugestaoRotaModal } from '@/components/geo/SugestaoRotaModal'
 import { AgentesComissaoCliente } from './AgentesComissaoCliente'
 import { MunicipioAutocomplete } from '@/components/fiscal/MunicipioAutocomplete'
-import { AutocompleteCodigo, PAISES_BACEN } from '@/components/fiscal/CamposFiscais'
+import { AutocompleteCodigo, ENQUADRAMENTOS_IPI, PAISES_BACEN, SelectCst } from '@/components/fiscal/CamposFiscais'
+import { EnderecosAdicionaisCliente, useEnderecosCliente } from './EnderecosAdicionaisCliente'
+import { ContatosCliente, useContatosCliente } from './ContatosCliente'
 
 const UFS = ['AC','AL','AP','AM','BA','CE','DF','ES','GO','MA','MT','MS','MG','PA','PB','PR','PE','PI','RJ','RN','RS','RO','RR','SC','SP','SE','TO'].map(u => ({ value: u, label: u }))
 
@@ -51,7 +53,48 @@ const schema = z.object({
   nomePais: z.string().max(60).optional(),
   documentoEstrangeiro: z.string().max(20).optional(),
   emailNfe: z.string().max(200).optional(),
+  // Cadastro complementar
+  celular: z.string().max(20).optional(),
+  fax: z.string().max(20).optional(),
+  site: z.string().max(200).optional(),
+  naoContribuinteIpi: z.boolean().optional(),
+  clientePrincipal: z.boolean().optional(),
+  agencia: z.boolean().optional(),
+  clienteTemporario: z.boolean().optional(),
+  agrupamento: z.enum(['SEM', 'MATRIZ', 'COLIGADA']).optional(),
+  clienteMatrizId: z.string().nullable().optional(),
+  codigoExterno: z.string().max(40).optional(),
+  entregaNaTransportadora: z.boolean().optional(),
+  bancoCobranca: z.string().max(10).nullable().optional(),
+  contatoCobrancaId: z.string().nullable().optional(),
+  transportadoraId: z.string().nullable().optional(),
+  prazoPagamentoPadraoId: z.string().nullable().optional(),
+  contatoOrcamentoId: z.string().nullable().optional(),
+  codigoContabil: z.string().max(40).optional(),
+  prazoProducaoDias: z.number().int().min(0).nullable().optional(),
+  excedenteOpPerc: z.number().min(0).max(100).nullable().optional(),
+  excedenteFatPerc: z.number().min(0).max(100).nullable().optional(),
+  naoAbaterExcedente: z.boolean().optional(),
+  creditoRestrito: z.boolean().optional(),
+  limiteCredito: z.number().min(0).nullable().optional(),
+  validadeCredito: z.string().nullable().optional(),
+  localidadeFrete: z.string().max(80).optional(),
+  incentivoSuframaIpi: z.boolean().optional(),
+  ipiCst: z.string().max(2).optional(),
+  ipiEnquadramento: z.string().max(3).optional(),
+  enviarEmailNfe: z.boolean().optional(),
+  emailNfeDanfe: z.boolean().optional(),
+  emailNfeXml: z.boolean().optional(),
+  contatoNfeId: z.string().nullable().optional(),
 })
+
+const BANCOS = [
+  ['001', 'Banco do Brasil'], ['033', 'Santander'], ['104', 'Caixa Econômica Federal'], ['237', 'Bradesco'], ['341', 'Itaú'],
+  ['756', 'Sicoob'], ['748', 'Sicredi'], ['041', 'Banrisul'], ['070', 'BRB'], ['004', 'Banco do Nordeste'], ['422', 'Safra'],
+  ['077', 'Inter'], ['260', 'Nubank'], ['336', 'C6 Bank'], ['208', 'BTG Pactual'], ['000', 'Caixa interno (sem banco)'],
+].map(([value, nome]) => ({ value, label: `${value} - ${nome}` }))
+
+const num = (v: unknown) => (v == null || v === '' ? null : Number(v))
 
 const INDICADORES_IE = [
   { value: '', label: 'Automático (pela IE)' },
@@ -93,6 +136,40 @@ export default function ClienteModal({ opened, onClose, editData }: Props) {
   const { control, handleSubmit, reset, setValue, getValues, watch, formState: { errors } } = useForm<FormValues>({ resolver: zodResolver(schema) })
   const ufWatch = watch('uf')
   const [buscandoCep, setBuscandoCep] = useState(false)
+  const agrupamentoWatch = watch('agrupamento')
+  const enviarEmailNfeWatch = watch('enviarEmailNfe')
+  const enderecos = useEnderecosCliente(isEditing ? editData.id : undefined)
+  const contatos = useContatosCliente(isEditing ? editData.id : undefined)
+
+  const { data: transportadoras = [] } = useQuery<{ value: string; label: string }[]>({
+    queryKey: ['transportadoras-opcoes'],
+    queryFn: async () => {
+      const { data } = await api.get('/transportadoras', { params: { limit: 500, status: 'true' } })
+      return ((data?.data ?? data ?? []) as any[]).map((t) => ({ value: t.id, label: t.nomeFantasia || t.razaoSocial }))
+    },
+    enabled: opened,
+  })
+  const { data: prazos = [] } = useQuery<{ value: string; label: string }[]>({
+    queryKey: ['prazos-pagamento-opcoes'],
+    queryFn: async () => {
+      const { data } = await api.get('/orcamento-grafico/pedidos-proposta/prazos-pagamento')
+      return ((data ?? []) as any[]).map((p) => ({ value: p.id, label: p.descricao }))
+    },
+    enabled: opened,
+  })
+  const [buscaMatriz, setBuscaMatriz] = useState('')
+  const { data: matrizes = [] } = useQuery<{ value: string; label: string }[]>({
+    queryKey: ['clientes-matriz', buscaMatriz, editData?.clienteMatrizId],
+    queryFn: async () => {
+      const { data } = await api.get('/clientes', { params: { limit: 30, busca: buscaMatriz || undefined, status: 'true' } })
+      const lista = ((data?.data ?? []) as any[]).filter((c) => c.id !== editData?.id).map((c) => ({ value: c.id, label: c.nomeFantasia || c.razaoSocial }))
+      if (editData?.clienteMatrizId && !lista.some((o) => o.value === editData.clienteMatrizId)) {
+        lista.unshift({ value: editData.clienteMatrizId, label: editData.clienteMatrizNome || '(matriz atual)' })
+      }
+      return lista
+    },
+    enabled: opened && agrupamentoWatch === 'COLIGADA',
+  })
 
   /** CEP com 8 dígitos → preenche logradouro, bairro, cidade, UF e código IBGE (ViaCEP). */
   async function buscarCep(cep: string) {
@@ -144,9 +221,39 @@ export default function ClienteModal({ opened, onClose, editData }: Props) {
         nomePais: editData.nomePais || '',
         documentoEstrangeiro: editData.documentoEstrangeiro || '',
         emailNfe: editData.emailNfe || '',
+        celular: editData.celular || '', fax: editData.fax || '', site: editData.site || '',
+        naoContribuinteIpi: editData.naoContribuinteIpi === true,
+        clientePrincipal: editData.clientePrincipal !== false,
+        agencia: editData.agencia === true,
+        clienteTemporario: editData.clienteTemporario === true,
+        agrupamento: editData.agrupamento || 'SEM',
+        clienteMatrizId: editData.clienteMatrizId || null,
+        codigoExterno: editData.codigoExterno || '',
+        entregaNaTransportadora: editData.entregaNaTransportadora === true,
+        bancoCobranca: editData.bancoCobranca || null,
+        contatoCobrancaId: editData.contatoCobrancaId || null,
+        transportadoraId: editData.transportadoraId || null,
+        prazoPagamentoPadraoId: editData.prazoPagamentoPadraoId || null,
+        contatoOrcamentoId: editData.contatoOrcamentoId || null,
+        codigoContabil: editData.codigoContabil || '',
+        prazoProducaoDias: editData.prazoProducaoDias ?? null,
+        excedenteOpPerc: num(editData.excedenteOpPerc),
+        excedenteFatPerc: num(editData.excedenteFatPerc),
+        naoAbaterExcedente: editData.naoAbaterExcedente === true,
+        creditoRestrito: editData.creditoRestrito === true,
+        limiteCredito: num(editData.limiteCredito),
+        validadeCredito: editData.validadeCredito ? String(editData.validadeCredito).slice(0, 10) : null,
+        localidadeFrete: editData.localidadeFrete || '',
+        incentivoSuframaIpi: editData.incentivoSuframaIpi === true,
+        ipiCst: editData.ipiCst || '',
+        ipiEnquadramento: editData.ipiEnquadramento || '',
+        enviarEmailNfe: editData.enviarEmailNfe === true,
+        emailNfeDanfe: editData.emailNfeDanfe !== false,
+        emailNfeXml: editData.emailNfeXml !== false,
+        contatoNfeId: editData.contatoNfeId || null,
       })
     } else {
-      reset({ razaoSocial: '', cpfCnpj: '', rotaId: null, codigoMunicipio: '', observacao: '' })
+      reset({ razaoSocial: '', cpfCnpj: '', rotaId: null, codigoMunicipio: '', observacao: '', clientePrincipal: true, agrupamento: 'SEM', emailNfeDanfe: true, emailNfeXml: true })
     }
   }, [editData, reset, opened])
 
@@ -183,8 +290,14 @@ export default function ClienteModal({ opened, onClose, editData }: Props) {
 
   async function onSubmit(data: FormValues) {
     try {
-      if (isEditing) await atualizar.mutateAsync({ id: editData.id, ...data })
-      else await criar.mutateAsync(data)
+      const corpo = { ...data, validadeCredito: data.validadeCredito || null }
+      if (isEditing) {
+        // Contatos primeiro: os contatos padrão do cliente apontam para eles.
+        if (contatos.alterado) await contatos.salvar()
+        if (enderecos.alterado) await enderecos.salvar()
+        await atualizar.mutateAsync({ id: editData.id, ...corpo })
+      }
+      else await criar.mutateAsync(corpo)
       notifications.show({ title: 'Sucesso', message: isEditing ? 'Cliente atualizado' : 'Cliente criado', color: 'green' })
       onClose()
     } catch (err: any) {
@@ -235,8 +348,12 @@ export default function ClienteModal({ opened, onClose, editData }: Props) {
           <Tabs.List mb="sm">
             <Tabs.Tab value="dados">Dados Gerais</Tabs.Tab>
             <Tabs.Tab value="endereco">Endereço</Tabs.Tab>
+            <Tabs.Tab value="entrega">Entrega e Cobrança</Tabs.Tab>
+            <Tabs.Tab value="comercial">Comercial</Tabs.Tab>
             <Tabs.Tab value="fiscal">Fiscal / NF-e</Tabs.Tab>
-            <Tabs.Tab value="logistica">Logística e Entrega</Tabs.Tab>
+            <Tabs.Tab value="faturamento">Faturamento</Tabs.Tab>
+            <Tabs.Tab value="contatos">Contatos</Tabs.Tab>
+            <Tabs.Tab value="logistica">Logística</Tabs.Tab>
             <Tabs.Tab value="comissoes">Comissões</Tabs.Tab>
           </Tabs.List>
 
@@ -252,6 +369,9 @@ export default function ClienteModal({ opened, onClose, editData }: Props) {
                     <Controller name="inscricaoMunicipal" control={control} render={({ field }) => (
                       <TextInput label="Inscrição municipal" maxLength={20} {...field} />
                     )} />
+                    <Controller name="codigoExterno" control={control} render={({ field }) => (
+                      <TextInput label="Código externo" description="código do cliente em outro sistema" maxLength={40} {...field} />
+                    )} />
                   </Stack>
                 </Paper>
                 <Paper withBorder p="sm" radius="md">
@@ -263,7 +383,46 @@ export default function ClienteModal({ opened, onClose, editData }: Props) {
                     <Controller name="email" control={control} render={({ field }) => (
                       <TextInput label="E-mail" placeholder="contato@empresa.com" {...field} />
                     )} />
+                    <div className="grid grid-cols-2 gap-2">
+                      <Controller name="celular" control={control} render={({ field }) => (
+                        <TextInput label="Celular" {...field} />
+                      )} />
+                      <Controller name="fax" control={control} render={({ field }) => (
+                        <TextInput label="Fax" {...field} />
+                      )} />
+                    </div>
+                    <Controller name="site" control={control} render={({ field }) => (
+                      <TextInput label="Site" placeholder="www.empresa.com.br" {...field} />
+                    )} />
                   </Stack>
+                </Paper>
+                <Paper withBorder p="sm" radius="md" className="col-span-2">
+                  {titulo('Classificação')}
+                  <div className="grid grid-cols-3 gap-4">
+                    <Stack gap={8}>
+                      <Controller name="clientePrincipal" control={control} render={({ field }) => (
+                        <Switch label="Cliente principal (recebe orçamento)" checked={field.value !== false} onChange={(e) => field.onChange(e.currentTarget.checked)} />
+                      )} />
+                      <Controller name="agencia" control={control} render={({ field }) => (
+                        <Switch label="Agência" checked={!!field.value} onChange={(e) => field.onChange(e.currentTarget.checked)} />
+                      )} />
+                      <Controller name="clienteTemporario" control={control} render={({ field }) => (
+                        <Switch label="Cliente temporário" checked={!!field.value} onChange={(e) => field.onChange(e.currentTarget.checked)} />
+                      )} />
+                    </Stack>
+                    <Controller name="agrupamento" control={control} render={({ field }) => (
+                      <Select label="Agrupamento gerencial" allowDeselect={false} value={field.value || 'SEM'}
+                        data={[{ value: 'SEM', label: 'Sem agrupamento' }, { value: 'MATRIZ', label: 'Matriz ou pai' }, { value: 'COLIGADA', label: 'Coligada ou filho' }]}
+                        onChange={(v) => { field.onChange(v || 'SEM'); if (v !== 'COLIGADA') setValue('clienteMatrizId', null, { shouldDirty: true }) }} />
+                    )} />
+                    {agrupamentoWatch === 'COLIGADA' && (
+                      <Controller name="clienteMatrizId" control={control} render={({ field }) => (
+                        <Select label="Cliente matriz" placeholder="buscar cliente" searchable clearable data={matrizes}
+                          filter={({ options }) => options} onSearchChange={setBuscaMatriz}
+                          value={field.value || null} onChange={(v) => field.onChange(v || null)} />
+                      )} />
+                    )}
+                  </div>
                 </Paper>
                 <Paper withBorder p="sm" radius="md" className="col-span-2">
                   {titulo('Observação')}
@@ -471,6 +630,149 @@ export default function ClienteModal({ opened, onClose, editData }: Props) {
               </div>
             </ScrollArea>
           </Tabs.Panel>
+          <Tabs.Panel value="entrega">
+            <ScrollArea h={ALTURA_ABA} offsetScrollbars>
+              {isEditing ? (
+                <Stack gap="md">
+                  <Paper withBorder p="sm" radius="md">
+                    <Group justify="space-between" mb={4}>
+                      {titulo('Entrega')}
+                      <Controller name="entregaNaTransportadora" control={control} render={({ field }) => (
+                        <Switch size="xs" label="Entrega na transportadora" checked={!!field.value} onChange={(e) => field.onChange(e.currentTarget.checked)} />
+                      )} />
+                    </Group>
+                    <EnderecosAdicionaisCliente tipo="ENTREGA" estado={enderecos} />
+                  </Paper>
+                  <Paper withBorder p="sm" radius="md">
+                    {titulo('Cobrança')}
+                    <div className="grid grid-cols-2 gap-3 mb-3">
+                      <Controller name="bancoCobranca" control={control} render={({ field }) => (
+                        <Select label="Banco de cobrança" data={BANCOS} searchable clearable value={field.value || null} onChange={(v) => field.onChange(v || null)} />
+                      )} />
+                      <Controller name="contatoCobrancaId" control={control} render={({ field }) => (
+                        <Select label="Contato para e-mail de cobrança" data={contatos.opcoes} clearable placeholder={contatos.opcoes.length ? 'escolha o contato' : 'cadastre na aba Contatos'}
+                          value={field.value || null} onChange={(v) => field.onChange(v || null)} />
+                      )} />
+                    </div>
+                    <EnderecosAdicionaisCliente tipo="COBRANCA" estado={enderecos} />
+                  </Paper>
+                </Stack>
+              ) : (
+                <Text size="sm" c="dimmed">Disponível depois de salvar o cliente.</Text>
+              )}
+            </ScrollArea>
+          </Tabs.Panel>
+
+          <Tabs.Panel value="comercial">
+            <ScrollArea h={ALTURA_ABA} offsetScrollbars>
+              <div className="grid grid-cols-3 gap-3">
+                <Paper withBorder p="sm" radius="md">
+                  {titulo('Venda')}
+                  <Stack gap="sm">
+                    <Controller name="prazoPagamentoPadraoId" control={control} render={({ field }) => (
+                      <Select label="Condição de pagamento" description="sugerida no orçamento" data={prazos} searchable clearable value={field.value || null} onChange={(v) => field.onChange(v || null)} />
+                    )} />
+                    <Controller name="contatoOrcamentoId" control={control} render={({ field }) => (
+                      <Select label="Contato padrão do orçamento" data={contatos.opcoes} clearable placeholder={contatos.opcoes.length ? 'escolha o contato' : 'cadastre na aba Contatos'}
+                        value={field.value || null} onChange={(v) => field.onChange(v || null)} />
+                    )} />
+                    <Controller name="transportadoraId" control={control} render={({ field }) => (
+                      <Select label="Transportador" data={transportadoras} searchable clearable value={field.value || null} onChange={(v) => field.onChange(v || null)} />
+                    )} />
+                    <Controller name="localidadeFrete" control={control} render={({ field }) => (
+                      <TextInput label="Localidade de frete" maxLength={80} {...field} />
+                    )} />
+                  </Stack>
+                </Paper>
+                <Paper withBorder p="sm" radius="md">
+                  {titulo('Produção e excedente')}
+                  <Stack gap="sm">
+                    <Controller name="prazoProducaoDias" control={control} render={({ field }) => (
+                      <NumberInput label="Prazo de produção / entrega (dias)" min={0} allowDecimal={false} value={field.value ?? ''} onChange={(v) => field.onChange(typeof v === 'number' ? v : null)} />
+                    )} />
+                    <Controller name="excedenteOpPerc" control={control} render={({ field }) => (
+                      <NumberInput label="Excedente para OP (%)" min={0} max={100} decimalScale={2} value={field.value ?? ''} onChange={(v) => field.onChange(typeof v === 'number' ? v : null)} />
+                    )} />
+                    <Controller name="excedenteFatPerc" control={control} render={({ field }) => (
+                      <NumberInput label="Excedente para faturamento / entrega (%)" min={0} max={100} decimalScale={2} value={field.value ?? ''} onChange={(v) => field.onChange(typeof v === 'number' ? v : null)} />
+                    )} />
+                    <Controller name="naoAbaterExcedente" control={control} render={({ field }) => (
+                      <Switch label="Ao faturar excedente, não abater da próxima entrega" checked={!!field.value} onChange={(e) => field.onChange(e.currentTarget.checked)} />
+                    )} />
+                  </Stack>
+                </Paper>
+                <Paper withBorder p="sm" radius="md">
+                  {titulo('Crédito e contabilidade')}
+                  <Stack gap="sm">
+                    <Controller name="creditoRestrito" control={control} render={({ field }) => (
+                      <Switch label="Crédito restrito" checked={!!field.value} onChange={(e) => field.onChange(e.currentTarget.checked)} />
+                    )} />
+                    <Controller name="limiteCredito" control={control} render={({ field }) => (
+                      <NumberInput label="Limite de crédito (R$)" min={0} decimalScale={2} thousandSeparator="." decimalSeparator="," value={field.value ?? ''} onChange={(v) => field.onChange(typeof v === 'number' ? v : null)} />
+                    )} />
+                    <Controller name="validadeCredito" control={control} render={({ field }) => (
+                      <TextInput type="date" label="Validade do crédito" value={field.value ?? ''} onChange={(e) => field.onChange(e.currentTarget.value || null)} />
+                    )} />
+                    <Controller name="codigoContabil" control={control} render={({ field }) => (
+                      <TextInput label="Código contábil" maxLength={40} {...field} />
+                    )} />
+                  </Stack>
+                </Paper>
+              </div>
+            </ScrollArea>
+          </Tabs.Panel>
+
+          <Tabs.Panel value="faturamento">
+            <ScrollArea h={ALTURA_ABA} offsetScrollbars>
+              <div className="grid grid-cols-2 gap-3">
+                <Paper withBorder p="sm" radius="md">
+                  {titulo('IPI do cliente')}
+                  <Stack gap="sm">
+                    <Controller name="ipiCst" control={control} render={({ field }) => (
+                      <SelectCst tipo="IPI" label="CST IPI" placeholder="vazio = do produto / natureza" value={field.value} onChange={field.onChange} />
+                    )} />
+                    <Controller name="ipiEnquadramento" control={control} render={({ field }) => (
+                      <AutocompleteCodigo label="Código de enquadramento do IPI" placeholder="vazio = do produto" maxLength={3} opcoes={ENQUADRAMENTOS_IPI} value={field.value} onChange={field.onChange} />
+                    )} />
+                    <Controller name="naoContribuinteIpi" control={control} render={({ field }) => (
+                      <Switch label="Não contribuinte de IPI" checked={!!field.value} onChange={(e) => field.onChange(e.currentTarget.checked)} />
+                    )} />
+                    <Controller name="incentivoSuframaIpi" control={control} render={({ field }) => (
+                      <Switch label="Incentivo Suframa para IPI" checked={!!field.value} onChange={(e) => field.onChange(e.currentTarget.checked)} />
+                    )} />
+                  </Stack>
+                </Paper>
+                <Paper withBorder p="sm" radius="md">
+                  {titulo('E-mail da NF-e')}
+                  <Stack gap="sm">
+                    <Controller name="enviarEmailNfe" control={control} render={({ field }) => (
+                      <Switch label="Enviar aviso por e-mail após a emissão da NF-e" checked={!!field.value} onChange={(e) => field.onChange(e.currentTarget.checked)} />
+                    )} />
+                    <Group>
+                      <Controller name="emailNfeDanfe" control={control} render={({ field }) => (
+                        <Switch size="xs" label="Anexar DANFE" disabled={!enviarEmailNfeWatch} checked={field.value !== false} onChange={(e) => field.onChange(e.currentTarget.checked)} />
+                      )} />
+                      <Controller name="emailNfeXml" control={control} render={({ field }) => (
+                        <Switch size="xs" label="Anexar XML" disabled={!enviarEmailNfeWatch} checked={field.value !== false} onChange={(e) => field.onChange(e.currentTarget.checked)} />
+                      )} />
+                    </Group>
+                    <Controller name="contatoNfeId" control={control} render={({ field }) => (
+                      <Select label="Contato que recebe a NF-e" data={contatos.opcoes} clearable placeholder={contatos.opcoes.length ? 'escolha o contato' : 'cadastre na aba Contatos'}
+                        value={field.value || null} onChange={(v) => field.onChange(v || null)} />
+                    )} />
+                    <Text size="xs" c="dimmed">O e-mail para NF-e da aba Fiscal / NF-e continua valendo como destinatário principal.</Text>
+                  </Stack>
+                </Paper>
+              </div>
+            </ScrollArea>
+          </Tabs.Panel>
+
+          <Tabs.Panel value="contatos">
+            <ScrollArea h={ALTURA_ABA} offsetScrollbars>
+              {isEditing ? <ContatosCliente estado={contatos} /> : <Text size="sm" c="dimmed">Disponível depois de salvar o cliente.</Text>}
+            </ScrollArea>
+          </Tabs.Panel>
+
           <Tabs.Panel value="comissoes">
             <ScrollArea h={ALTURA_ABA} offsetScrollbars>
               {isEditing ? (
