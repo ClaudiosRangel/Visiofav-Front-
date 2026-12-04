@@ -433,6 +433,7 @@ const MODULE_MENUS: Record<string, ModuleConfig> = {
       { icon: IconLink, label: 'De/Para (Vínculos)', href: '/pcp/de-para' },
       { icon: IconAssembly, label: 'Kanban', href: '/pcp/kanban' },
       { icon: IconCalendarEvent, label: 'Programação', href: '/pcp/programacao' },
+      { icon: IconEye, label: 'Visão Geral Programação', href: '/pcp/visao-geral-programacao' },
       { icon: IconClock, label: 'Timeline de Produção', href: '/pcp/timeline' },
       { icon: IconCalendarEvent, label: 'Gantt de Produção', href: '/pcp/gantt' },
       { icon: IconEye, label: 'Quadro de Produção', href: '/pcp/quadro-producao' },
