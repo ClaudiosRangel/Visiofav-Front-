@@ -382,7 +382,7 @@ export function ConferirNfeModal({
 
   const d = dados
   return (
-    <Modal opened={opened} onClose={onClose} title="Conferir NF-e antes de emitir" size={1300} centered closeOnClickOutside={false}>
+    <Modal opened={opened} onClose={onClose} title="Conferir NF-e antes de emitir" size={1300} yOffset="2vh" closeOnClickOutside={false}>
       {erro && <Alert color="red" variant="light" mb="sm">{erro}</Alert>}
       {!d ? (
         <Group gap="xs" py="xl" justify="center"><Loader size="sm" /><Text size="sm" c="dimmed">Montando a NF-e…</Text></Group>
@@ -397,7 +397,7 @@ export function ConferirNfeModal({
             <Tabs.Tab value="xml" disabled={!d.xml}>XML</Tabs.Tab>
             <Tabs.Tab value="danfe" disabled={!d.montada}>DANFE</Tabs.Tab>
           </Tabs.List>
-          <ScrollArea h={540} offsetScrollbars>
+          <ScrollArea h="calc(100vh - 210px)" offsetScrollbars>
             <Tabs.Panel value="resumo">
               <Stack gap="md">
                 <PendenciasProdutos dados={d} onEditar={setProdutoEditar} />
@@ -453,7 +453,7 @@ export function ConferirNfeModal({
             <Tabs.Panel value="danfe">
               {erroDanfe && <Alert color="red" variant="light" mb="sm">{erroDanfe}</Alert>}
               {carregandoDanfe && <Group gap="xs"><Loader size="sm" /><Text size="sm" c="dimmed">Gerando a DANFE…</Text></Group>}
-              {danfeUrl && <iframe src={danfeUrl} title="DANFE de pré-visualização" style={{ width: '100%', height: 520, border: 0 }} />}
+              {danfeUrl && <iframe src={`${danfeUrl}#view=Fit`} title="DANFE de pré-visualização" style={{ width: '100%', height: 'calc(100vh - 225px)', border: 0 }} />}
             </Tabs.Panel>
           </ScrollArea>
         </Tabs>
