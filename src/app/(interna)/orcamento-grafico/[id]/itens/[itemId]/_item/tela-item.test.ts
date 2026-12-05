@@ -4,6 +4,7 @@ import { montarPayloadItem } from '../../../itemFormShared'
 import { resolverLayoutItem } from '../../../_layout/resolver-layout-item'
 import { itemParaEditar } from '../itemParaEditar'
 import {
+  aplicarSugestaoPedido,
   aplicarTipoDoProduto,
   estadoInicialTelaItem,
   formEfetivo,
@@ -144,5 +145,43 @@ describe('tela-item', () => {
       expect(validarTelaItem(editado, lay, { exigirFormato: false })[0], ruim).toMatchObject({ campo: 'Tiragens' })
       expect(formEfetivo(editado, e0, lay).tiragens).toBeUndefined()
     }
+  })
+})
+
+describe('aplicarSugestaoPedido (item novo vindo do pedido do representante)', () => {
+  const sug = {
+    pedidoPropostaNumero: 1,
+    descricao: 'Caixa bombom',
+    tiragens: [1000],
+    comprimentoMm: 10,
+    larguraMm: 10,
+    alturaMm: 5,
+    cores: '4x0',
+    papel: null,
+    cartaoTexto: 'Longa',
+    gramaturaTexto: 250,
+    acabamentos: [{ acabamentoId: 'a1', nome: 'Colagem Manual', naturezaCusto: 'MATERIAL_UN' }],
+    siglaAcabado: null,
+  }
+
+  it('preenche o item novo e o salvar leva os dados do pedido', () => {
+    const e0 = estadoInicialTelaItem(null, { orcamentoId: 'orc-1' })
+    const e = aplicarSugestaoPedido(e0, sug)
+    expect(e.comum.descricao).toBe('Caixa bombom')
+    expect(e.comum.tiragem).toBe('1000')
+    expect(e.formato.comprimento).not.toBe('')
+    expect(e.planoUnico.cores).toBe('4x0')
+    expect(e.form.gramatura).toBe(250)
+    expect(e.form.papelDescricao).toBe('Longa')
+    expect(e.form.acabamentosRicos).toEqual([{ acabamentoId: 'a1', nome: 'Colagem Manual', naturezaCusto: 'MATERIAL_UN' }])
+    const f = formEfetivo(e, e0, null)
+    expect(f.quantidade).toBe(1000)
+    expect(montarPayloadTelaItem(e, e0, null, f).descricao).toBe('Caixa bombom')
+  })
+
+  it('não sobrescreve o que já está preenchido', () => {
+    const e0 = estadoInicialTelaItem(null, { orcamentoId: 'orc-1' })
+    const preenchido = { ...e0, comum: { ...e0.comum, descricao: 'Minha descrição' } }
+    expect(aplicarSugestaoPedido(preenchido, sug).comum.descricao).toBe('Minha descrição')
   })
 })

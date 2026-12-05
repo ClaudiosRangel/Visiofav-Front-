@@ -91,6 +91,7 @@ interface OrcamentoDetalhe {
   observacoes?: string | null
   produtoNome?: string | null
   clienteObservacao?: string | null
+  clienteCodigo?: string | null
   criadoEm: string
   atualizadoEm: string
   itens?: Array<{ id: string }> | null
@@ -410,6 +411,7 @@ function OrcamentoDetalheConteudo() {
         serie={orcamento.serie}
         serieId={orcamento.serieId}
         dataOrcamento={orcamento.dataOrcamento}
+        clienteCodigo={orcamento.clienteCodigo}
         clienteNome={orcamento.clienteNome}
         onEditarCliente={podeEditarItens ? () => setEditarCabecalhoOpen(true) : undefined}
         prazo={

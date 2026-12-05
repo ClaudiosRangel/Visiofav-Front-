@@ -23,7 +23,7 @@ import type { LayoutItem } from '../../../_layout/resolver-layout-item'
 import { camposParaGravar } from '../../../_layout/reaplicar-layout'
 import type { ItemParaEditarHierarquia } from '../itemParaEditar'
 import { comumDoItem, comumParaPayload, lerTiragens, validarComum, type ValorComum } from './comum-item'
-import { formatoDoItem, formatoParaPayload, validarFormato, type PayloadFormato, type ValorFormato } from './formato-item'
+import { formatoDoItem, formatoParaPayload, numeroParaTexto, validarFormato, type PayloadFormato, type ValorFormato } from './formato-item'
 import {
   coresDoValor,
   planoUnicoDoItem,
@@ -88,6 +88,78 @@ export function estadoInicialTelaItem(
     acondicionamento: acondicionamentoDoItem(item),
     complementos: complementosDoItem(item),
   }
+}
+
+/** Dados do Pedido/Proposta do representante para o item novo nascer preenchido (`GET /:id`). */
+export interface SugestaoItemPedido {
+  pedidoPropostaNumero: number
+  descricao: string | null
+  tiragens: number[]
+  comprimentoMm: number | null
+  larguraMm: number | null
+  alturaMm: number | null
+  cores: string | null
+  papel: { papelId: string; papelDescricao: string; gramatura: number; precoKg: number; suporteId: string | null } | null
+  cartaoTexto: string | null
+  gramaturaTexto: number | null
+  acabamentos: Array<{ acabamentoId: string; nome: string; naturezaCusto: string }>
+  siglaAcabado: string | null
+}
+
+const NATUREZAS = ['HORA_MAQUINA', 'MATERIAL_KG', 'MATERIAL_UN', 'CUSTO_FIXO'] as const
+
+/**
+ * Preenche o item NOVO com o que o representante informou no pedido. Só preenche campo vazio
+ * (a tiragem, que nasce com o padrão, fica a do pedido).
+ * O Tipo de Produto fica com o cadastro do Produto escolhido. O estado inicial continua em branco: o que veio do pedido conta como alteração e vai ao salvar
+ * (respeitando o layout do produto, como qualquer edição).
+ */
+export function aplicarSugestaoPedido(
+  estado: EstadoTelaItem,
+  s: SugestaoItemPedido,
+): EstadoTelaItem {
+  const comum: ValorComum = { ...estado.comum }
+  if (!comum.descricao && s.descricao) comum.descricao = s.descricao
+  // A tiragem do item novo nasce com o padrão (10.000): a do pedido prevalece.
+  if (s.tiragens.length) comum.tiragem = s.tiragens.join(',')
+  if (!comum.siglaAcabado && s.siglaAcabado) comum.siglaAcabado = s.siglaAcabado
+
+  const formato: ValorFormato = { ...estado.formato }
+  if (!formato.comprimento && s.comprimentoMm) formato.comprimento = numeroParaTexto(s.comprimentoMm)
+  if (!formato.largura && s.larguraMm) formato.largura = numeroParaTexto(s.larguraMm)
+  if (!formato.altura && s.alturaMm) formato.altura = numeroParaTexto(s.alturaMm)
+
+  const planoUnico: ValorPlanoUnico = { ...estado.planoUnico }
+  if (!planoUnico.cores && s.cores) planoUnico.cores = s.cores
+
+  const form: WizardFormData = { ...estado.form }
+  if (s.tiragens.length) form.quantidade = s.tiragens[0]
+  const medidas: Record<string, number> = { ...(form.medidas ?? {}) }
+  if (s.comprimentoMm && medidas.P == null) medidas.P = s.comprimentoMm
+  if (s.larguraMm && medidas.L == null) medidas.L = s.larguraMm
+  if (s.alturaMm && medidas.A == null) medidas.A = s.alturaMm
+  form.medidas = medidas
+  if (s.papel && !form.papelId) {
+    form.papelId = s.papel.papelId
+    form.papelDescricao = s.papel.papelDescricao
+    form.gramatura = s.papel.gramatura
+    form.precoKg = s.papel.precoKg
+    if (s.papel.suporteId && !form.suporteId) form.suporteId = s.papel.suporteId
+  } else if (!form.papelId) {
+    if (s.cartaoTexto && !form.papelDescricao) form.papelDescricao = s.cartaoTexto
+    if (s.gramaturaTexto && !(form.gramatura > 0)) form.gramatura = s.gramaturaTexto
+  }
+  if (s.acabamentos.length && !(form.acabamentosRicos?.length)) {
+    form.acabamentosRicos = s.acabamentos.map((a) => ({
+      acabamentoId: a.acabamentoId,
+      nome: a.nome,
+      naturezaCusto: (NATUREZAS as readonly string[]).includes(a.naturezaCusto)
+        ? (a.naturezaCusto as (typeof NATUREZAS)[number])
+        : 'HORA_MAQUINA',
+    }))
+  }
+
+  return { ...estado, form, comum, formato, planoUnico }
 }
 
 // ============================================================================

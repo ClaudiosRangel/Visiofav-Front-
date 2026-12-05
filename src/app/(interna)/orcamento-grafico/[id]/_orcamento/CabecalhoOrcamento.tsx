@@ -2,14 +2,13 @@
 
 /**
  * CabecalhoOrcamento — dados do ORÇAMENTO (nível 1 da hierarquia): título e migalhas, Série,
- * Número, Data (dd/mm/aaaa), Cliente Principal (código, nome e busca) e a opção
- * "Reforma Tributária 2027". Somente apresentação: a edição do cliente/vendedor abre o
+ * Número, Data (dd/mm/aaaa) e Cliente Principal (código, nome e busca). Somente apresentação: a edição do cliente/vendedor abre o
  * `EditarCabecalhoModal` existente, montado por quem renderiza (handler `onEditarCliente`).
  */
 
 import type { ReactNode } from 'react'
 import Link from 'next/link'
-import { ActionIcon, Anchor, Breadcrumbs, Checkbox, Group, Paper, SimpleGrid, Stack, Text, TextInput, Title, Tooltip } from '@mantine/core'
+import { ActionIcon, Anchor, Breadcrumbs, Group, Paper, SimpleGrid, Stack, Text, TextInput, Title, Tooltip } from '@mantine/core'
 import { IconSearch } from '@tabler/icons-react'
 
 import { formatarData } from './formatadores'
@@ -24,12 +23,8 @@ export interface CabecalhoOrcamentoProps {
   dataOrcamento?: string | null
   clienteCodigo?: string | null
   clienteNome?: string | null
-  /** Valor salvo; ausente/null ⇒ desmarcado (orçamento novo). */
-  reformaTributaria2027?: boolean | null
   /** Abre o modal de edição do cliente. Sem handler, o botão de busca fica desabilitado. */
   onEditarCliente?: () => void
-  /** Sem handler, o checkbox é exibido somente leitura. */
-  onAlterarReformaTributaria?: (marcado: boolean) => void
   /** Botões da barra de ações (ex.: Preview, Proposta). */
   acoes?: ReactNode
   /** Prazo de pagamento do orçamento (campo próprio, ao lado da data). */
@@ -47,9 +42,7 @@ export default function CabecalhoOrcamento({
   dataOrcamento,
   clienteCodigo,
   clienteNome,
-  reformaTributaria2027,
   onEditarCliente,
-  onAlterarReformaTributaria,
   acoes,
   prazo,
   aposCliente,
@@ -80,13 +73,6 @@ export default function CabecalhoOrcamento({
           <TextInput label="Número do orçamento" value={String(numero)} readOnly />
           <TextInput label="Data" value={dataOrcamento ? formatarData(dataOrcamento) : ''} readOnly placeholder="—" />
           {prazo}
-          <Checkbox
-            mt={{ base: 0, lg: 28 }}
-            label="Reforma Tributária 2027"
-            checked={!!reformaTributaria2027}
-            readOnly={!onAlterarReformaTributaria}
-            onChange={onAlterarReformaTributaria ? (e) => onAlterarReformaTributaria(e.currentTarget.checked) : undefined}
-          />
         </SimpleGrid>
 
         <Group gap="sm" mt="md" align="flex-end" wrap="nowrap">

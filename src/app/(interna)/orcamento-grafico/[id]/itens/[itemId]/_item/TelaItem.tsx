@@ -81,6 +81,7 @@ import { aplicarPreMarcadas, type AtividadeCadastro } from './acabamento-item'
 import { numeroParaTexto, type ValorFormato } from './formato-item'
 import { aplicarPadroesNoValor, leituraCalculada, leituraDoResultado } from './plano-unico-item'
 import {
+  aplicarSugestaoPedido,
   aplicarTipoDoProduto,
   estadoInicialTelaItem,
   formEfetivo,
@@ -92,6 +93,7 @@ import {
   textoErrosValidacao,
   validarTelaItem,
   type EstadoTelaItem,
+  type SugestaoItemPedido,
 } from './tela-item'
 import { useGuardaSaida } from './useGuardaSaida'
 
@@ -108,6 +110,7 @@ interface OrcamentoParaItem {
   linhaProdutoId?: string | null
   tipoEmbalagem?: { codigo: string; descricao: string } | null
   itens?: Array<Record<string, any>> | null
+  sugestaoItemPedido?: SugestaoItemPedido | null
 }
 
 export interface TelaItemProps {
@@ -244,11 +247,21 @@ export default function TelaItem({ orcamentoId, itemId, linhaProdutoIdNovo = nul
         imagemFacaOrcamento: dados.imagemFaca,
         imagemProdutoOrcamento: dados.imagemProdutoUrl,
       })
+      // 1º item de um orçamento vindo do pedido do representante: já abre com os dados do pedido.
+      const sugestao = novo && !(dados.itens ?? []).length ? dados.sugestaoItemPedido ?? null : null
+      const estadoAberto = sugestao ? aplicarSugestaoPedido(estadoInicial, sugestao) : estadoInicial
       setOrcamento(dados)
       setItemCarregado(item)
       setInicial(estadoInicial)
-      setEstado(estadoInicial)
-      setSujo(false)
+      setEstado(estadoAberto)
+      setSujo(!!sugestao)
+      if (sugestao) {
+        notifications.show({
+          title: 'Item preenchido com o pedido',
+          message: `Dados do Pedido/Proposta nº ${sugestao.pedidoPropostaNumero} aplicados. Confira e complete antes de salvar.`,
+          color: 'blue',
+        })
+      }
       setResultadoCalculado(null)
       setOcultosAposTroca([])
     } catch (err: any) {
