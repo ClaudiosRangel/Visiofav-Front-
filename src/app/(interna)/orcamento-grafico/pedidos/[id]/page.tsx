@@ -341,6 +341,17 @@ export default function DetalhePedidoStatusPage() {
         </SimpleGrid>
       </Paper>
 
+      {pedido?.quemEnviaProposta && (
+        <Paper p="sm" withBorder>
+          <Group gap="xs">
+            <Text size="sm" fw={600}>Envio do orçamento ao cliente:</Text>
+            <Badge color={pedido.quemEnviaProposta === 'REPRESENTANTE' ? 'grape' : 'teal'} variant="light">
+              {pedido.quemEnviaProposta === 'REPRESENTANTE' ? 'O representante envia ao cliente' : 'O Setor de Orçamento envia direto ao cliente'}
+            </Badge>
+          </Group>
+        </Paper>
+      )}
+
       <ConclusaoEtapasPreImpressao pedidoId={id} onChanged={carregar} />
 
       {pedido?.origem === 'REPRESENTANTE' && (

@@ -19,6 +19,7 @@ interface Pedido {
   quantidade: number | null
   origem: string
   criadoEm: string
+  quemEnviaProposta?: 'REPRESENTANTE' | 'EMPRESA' | null
 }
 interface Tipo { id: string; descricao: string }
 
@@ -92,6 +93,7 @@ export default function PedidosAguardandoOrcamento({ onCriado }: { onCriado: () 
             <Table.Th>Produto / embalagem</Table.Th>
             <Table.Th ta="right">Quantidade</Table.Th>
             <Table.Th>Origem</Table.Th>
+            <Table.Th>Envio ao cliente</Table.Th>
             <Table.Th>Recebido</Table.Th>
             <Table.Th>Ações</Table.Th>
           </Table.Tr>
@@ -104,6 +106,13 @@ export default function PedidosAguardandoOrcamento({ onCriado }: { onCriado: () 
               <Table.Td>{p.produtoNome || p.tipoEmbalagem || '—'}</Table.Td>
               <Table.Td ta="right">{p.quantidade?.toLocaleString('pt-BR') ?? '—'}</Table.Td>
               <Table.Td>{ORIGEM[p.origem] ?? p.origem}</Table.Td>
+              <Table.Td>
+                {p.quemEnviaProposta === 'REPRESENTANTE'
+                  ? <Badge color="grape" variant="light">Representante envia</Badge>
+                  : p.quemEnviaProposta === 'EMPRESA'
+                    ? <Badge color="teal" variant="light">Orçamento envia</Badge>
+                    : <Text size="xs" c="dimmed">—</Text>}
+              </Table.Td>
               <Table.Td>{new Date(p.criadoEm).toLocaleDateString('pt-BR')}</Table.Td>
               <Table.Td>
                 <Group gap={6} wrap="nowrap">

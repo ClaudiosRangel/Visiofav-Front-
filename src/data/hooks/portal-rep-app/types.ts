@@ -145,6 +145,8 @@ export interface CriarSolicitacaoPayload {
   matriz?: string
   acabamentoManual?: boolean
   quantidadePorVolume?: string
+  /** Quem envia o orçamento ao cliente: o representante ou o Setor de Orçamento. */
+  quemEnviaProposta?: 'REPRESENTANTE' | 'EMPRESA'
   anexo1Url?: string
   anexo2Url?: string
   discriminacao?: string

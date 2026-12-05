@@ -58,6 +58,7 @@ interface DadosPedidoOrigem {
   variacoesArte: string; situacaoFaca: string; numeroMatriz: string
   cartaoFsc: boolean; corteInternoVerso: boolean; passtime: boolean
   quantidadePorVolume: string; acondicionamento: string; tiragensTexto: string
+  quemEnviaProposta: '' | 'REPRESENTANTE' | 'EMPRESA'
 }
 interface PedidoOrigem {
   chave: string; origem: 'PROPOSTA' | 'SOLICITACAO' | 'VENDA'; numero: number | null
@@ -249,7 +250,7 @@ export default function NovaSolicitacaoPage() {
     mercado: '', ufOrigem: '', cidade: '', produtoNome: '',
     tipoEntrega: 'UNICA' as 'UNICA' | 'FRACIONADA', entregaFracionadaDias: '',
     prazoPagamentoId: '', variacoesArte: '', cartaoFsc: false, corteInternoVerso: false, passtime: false,
-    numeroMatriz: '', acondicionamento: '', quantidadePorVolume: '',
+    numeroMatriz: '', acondicionamento: '', quantidadePorVolume: '', quemEnviaProposta: '' as '' | 'REPRESENTANTE' | 'EMPRESA',
     anexo1Url: '', anexo2Url: '', discriminacao: '', entregaEndereco: '',
   })
   const setW = (k: keyof typeof w, v: string | boolean) => setWega((s) => ({ ...s, [k]: v }))
@@ -344,6 +345,7 @@ export default function NovaSolicitacaoPage() {
     (!repeticao || (!!produtoId && !!pedidoOrigemChave)) &&
     (entregaMesmoEndereco || !!w.entregaEndereco.trim()) &&
     (w.tipoEntrega !== 'FRACIONADA' || !!w.entregaFracionadaDias.trim()) &&
+    !!w.quemEnviaProposta &&
     (camadasPreenchidas || (repeticao && origemSemDados))
 
   // Lista do que ainda falta, para o representante saber por que o botão está desabilitado.
@@ -358,6 +360,7 @@ export default function NovaSolicitacaoPage() {
   if (!cidadeInformada) pendencias.push(w.ufOrigem ? 'Cidade de origem' : 'UF e cidade de origem')
   if (w.tipoEntrega === 'FRACIONADA' && !w.entregaFracionadaDias.trim()) pendencias.push('A cada quantos dias (entrega fracionada)')
   if (!entregaMesmoEndereco && !w.entregaEndereco.trim()) pendencias.push('Endereço de entrega')
+  if (!w.quemEnviaProposta) pendencias.push('Quem enviará o orçamento ao cliente')
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -403,6 +406,7 @@ export default function NovaSolicitacaoPage() {
         ...(w.tipoEntrega === 'FRACIONADA' ? { entregaFracionadaDias: w.entregaFracionadaDias.trim() } : {}),
         entregaMesmoEndereco,
         ...(!entregaMesmoEndereco ? { entregaEndereco: w.entregaEndereco.trim() } : {}),
+        quemEnviaProposta: w.quemEnviaProposta as 'REPRESENTANTE' | 'EMPRESA',
         ...(w.prazoPagamentoId ? { prazoPagamentoId: w.prazoPagamentoId } : {}),
         ...(prazo ? { prazoPagamento: prazo.descricao } : {}),
         ...(w.variacoesArte.trim() ? { variacoesArte: w.variacoesArte.trim() } : {}),
@@ -796,9 +800,19 @@ export default function NovaSolicitacaoPage() {
                 <Group gap={6} align="flex-end" wrap="nowrap">
                   <Select label="Prazo de pagamento" placeholder={prazoOptions.length ? 'Selecione' : 'Nenhum prazo cadastrado'}
                     data={prazoOptions} value={w.prazoPagamentoId || null} clearable style={{ flex: 1 }}
+                    description="Somente os prazos cadastrados pela empresa."
                     onChange={(v) => setW('prazoPagamentoId', v ?? '')} />
                 </Group>
               </SimpleGrid>
+              <Select label="Quem enviará o orçamento ao cliente?" withAsterisk allowDeselect={false}
+                placeholder="Selecione"
+                description="O Setor de Orçamento usa esta informação para saber a quem entregar a proposta."
+                data={[
+                  { value: 'REPRESENTANTE', label: 'Eu mesmo (representante) envio ao cliente' },
+                  { value: 'EMPRESA', label: 'O Setor de Orçamento envia direto ao cliente' },
+                ]}
+                value={w.quemEnviaProposta || null}
+                onChange={(v) => setW('quemEnviaProposta', (v ?? '') as '' | 'REPRESENTANTE' | 'EMPRESA')} />
               <SimpleGrid cols={{ base: 1, sm: 2 }}>
                 <Select label="UF" data={UFS} searchable clearable value={w.ufOrigem || null}
                   onChange={(v) => setW('ufOrigem', v ?? '')} />
