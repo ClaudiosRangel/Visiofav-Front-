@@ -80,10 +80,10 @@ export const FIELD_TO_TAB: Record<string, string> = {
   itens: 'itens',
   observacao: 'observacoes',
   observacaoNota: 'observacoes',
-  volumeQuantidade: 'observacoes',
-  volumeEspecie: 'observacoes',
-  pesoLiquido: 'observacoes',
-  pesoBruto: 'observacoes',
+  volumeQuantidade: 'entrega',
+  volumeEspecie: 'entrega',
+  pesoLiquido: 'entrega',
+  pesoBruto: 'entrega',
   vencimentos: 'observacoes',
 }
 

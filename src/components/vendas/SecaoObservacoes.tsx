@@ -1,6 +1,6 @@
 'use client'
 
-import { Group, NumberInput, Textarea, TextInput, Stack, Text } from '@mantine/core'
+import { Textarea, TextInput, Stack, Text } from '@mantine/core'
 import { Controller, useFormContext } from 'react-hook-form'
 import type { PedidoVendaFormValues } from '@/lib/schemas/pedidoVendaSchema'
 
@@ -41,8 +41,9 @@ export function SecaoObservacoes({ disabled }: SecaoObservacoesProps) {
         render={({ field, fieldState }) => (
           <div>
             <Textarea
-              label="Observação para Nota Fiscal"
-              placeholder="Observações que serão impressas na nota fiscal"
+              label="Informações complementares da NF-e"
+              description="Vai para os dados adicionais da nota. O sistema acrescenta sozinho o local de cobrança do cliente, o valor aproximado dos impostos e o texto legal da natureza/exceção fiscal."
+              placeholder="Ex.: A mercadoria está sendo entregue por conta e ordem do adquirente..."
               maxLength={2000}
               minRows={3}
               disabled={disabled}
@@ -57,37 +58,7 @@ export function SecaoObservacoes({ disabled }: SecaoObservacoesProps) {
         )}
       />
 
-      <Text size="sm" fw={600}>Nota fiscal: volumes e vencimentos</Text>
-      <Group grow align="flex-start">
-        <Controller
-          name="volumeQuantidade"
-          control={control}
-          render={({ field }) => (
-            <NumberInput label="Qtd. de volumes" min={0} allowDecimal={false} disabled={disabled} value={field.value ?? ''} onChange={(v) => field.onChange(typeof v === 'number' ? v : null)} />
-          )}
-        />
-        <Controller
-          name="volumeEspecie"
-          control={control}
-          render={({ field }) => (
-            <TextInput label="Espécie" placeholder="ex.: CAIXA, FARDO" maxLength={60} disabled={disabled} value={field.value ?? ''} onChange={(e) => field.onChange(e.currentTarget.value || null)} />
-          )}
-        />
-        <Controller
-          name="pesoLiquido"
-          control={control}
-          render={({ field }) => (
-            <NumberInput label="Peso líquido (kg)" min={0} decimalScale={3} decimalSeparator="," disabled={disabled} value={field.value ?? ''} onChange={(v) => field.onChange(typeof v === 'number' ? v : null)} />
-          )}
-        />
-        <Controller
-          name="pesoBruto"
-          control={control}
-          render={({ field }) => (
-            <NumberInput label="Peso bruto (kg)" min={0} decimalScale={3} decimalSeparator="," disabled={disabled} value={field.value ?? ''} onChange={(v) => field.onChange(typeof v === 'number' ? v : null)} />
-          )}
-        />
-      </Group>
+      <Text size="sm" fw={600}>Nota fiscal: vencimentos</Text>
       <Controller
         name="vencimentos"
         control={control}

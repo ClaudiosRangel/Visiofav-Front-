@@ -58,6 +58,8 @@ export interface NaturezaOperacao {
   cBenef?: string | null
   cstIbsCbs?: string | null
   cClassTrib?: string | null
+  /** Texto legal nas informações complementares da NF-e. */
+  mensagemNfe?: string | null
   devolucao?: boolean
   exportacao?: boolean
   movimentaEstoque?: boolean
@@ -93,6 +95,7 @@ export interface ExcecaoFiscalNatureza {
   cBenef: string | null
   cstIbsCbs: string | null
   cClassTrib: string | null
+  mensagemNfe?: string | null
 }
 
 export interface RegraTributaria {

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Controller, useFormContext } from 'react-hook-form'
-import { Grid, Paper, Select, TextInput, Title, Text } from '@mantine/core'
+import { Grid, Group, NumberInput, Paper, Select, TextInput, Title, Text } from '@mantine/core'
 import { useQuery } from '@tanstack/react-query'
 import { api } from '@/lib/api'
 import { DateInput } from '@mantine/dates'
@@ -201,6 +201,41 @@ export function SecaoEntregaTransporte({ disabled, editando }: SecaoEntregaTrans
           />
         </Grid.Col>
       </Grid>
+
+      {/* Volumes transportados (grupo vol da NF-e) */}
+      <Title order={5} mt="lg" mb="sm">
+        Volumes transportados
+      </Title>
+      <Group grow align="flex-start">
+        <Controller
+          name="volumeQuantidade"
+          control={control}
+          render={({ field }) => (
+            <NumberInput label="Qtd. de volumes" min={0} allowDecimal={false} disabled={disabled} value={field.value ?? ''} onChange={(v) => field.onChange(typeof v === 'number' ? v : null)} />
+          )}
+        />
+        <Controller
+          name="volumeEspecie"
+          control={control}
+          render={({ field }) => (
+            <TextInput label="Espécie" placeholder="ex.: CAIXA, FARDO" maxLength={60} disabled={disabled} value={field.value ?? ''} onChange={(e) => field.onChange(e.currentTarget.value || null)} />
+          )}
+        />
+        <Controller
+          name="pesoLiquido"
+          control={control}
+          render={({ field }) => (
+            <NumberInput label="Peso líquido (kg)" min={0} decimalScale={3} decimalSeparator="," disabled={disabled} value={field.value ?? ''} onChange={(v) => field.onChange(typeof v === 'number' ? v : null)} />
+          )}
+        />
+        <Controller
+          name="pesoBruto"
+          control={control}
+          render={({ field }) => (
+            <NumberInput label="Peso bruto (kg)" min={0} decimalScale={3} decimalSeparator="," disabled={disabled} value={field.value ?? ''} onChange={(v) => field.onChange(typeof v === 'number' ? v : null)} />
+          )}
+        />
+      </Group>
 
       {/* Sub-seção: Endereço de Entrega */}
       <Title order={5} mt="lg" mb="sm">

@@ -6,7 +6,7 @@
  * específica vence (produto > NCM mais longo > UF > perfil).
  */
 import { useCallback, useEffect, useState } from 'react'
-import { ActionIcon, Badge, Button, Group, Modal, NumberInput, Select, SimpleGrid, Stack, Switch, Table, Text, TextInput, Tooltip } from '@mantine/core'
+import { ActionIcon, Badge, Button, Group, Modal, NumberInput, Select, SimpleGrid, Stack, Switch, Table, Text, Textarea, TextInput, Tooltip } from '@mantine/core'
 import { IconEdit, IconPlus, IconTrash } from '@tabler/icons-react'
 import { notifications } from '@mantine/notifications'
 import { api } from '@/lib/api'
@@ -22,7 +22,7 @@ const VAZIA: Form = {
   descricao: '', prioridade: 0, ativo: true, produtoId: null, ncmPrefixo: '', ufDestino: null, perfil: null,
   cfop: '', icmsCst: null, icmsCsosn: null, icmsAliquota: '', icmsReducao: '', fcpAliquota: '', icmsStMva: '',
   icmsStAliqInterna: '', ipiCst: null, ipiAliquota: '', ipiEnquadramento: '', pisCst: null, pisAliquota: '',
-  cofinsCst: null, cofinsAliquota: '', cBenef: '', cstIbsCbs: '', cClassTrib: '',
+  cofinsCst: null, cofinsAliquota: '', cBenef: '', cstIbsCbs: '', cClassTrib: '', mensagemNfe: '',
 }
 const NUMS: (keyof Form)[] = ['icmsAliquota', 'icmsReducao', 'fcpAliquota', 'icmsStMva', 'icmsStAliqInterna', 'ipiAliquota', 'pisAliquota', 'cofinsAliquota']
 
@@ -172,6 +172,15 @@ export default function ExcecoesNatureza({ naturezaId }: { naturezaId: string })
               <TextInput label="CST IBS/CBS" placeholder="410 = imunidade" value={f.cstIbsCbs ?? ''} maxLength={3} onChange={(e) => set({ cstIbsCbs: e.currentTarget.value.replace(/\D/g, '') })} />
               <TextInput label="cClassTrib" placeholder="410004 = exportação" value={f.cClassTrib ?? ''} maxLength={6} onChange={(e) => set({ cClassTrib: e.currentTarget.value.replace(/\D/g, '') })} />
             </SimpleGrid>
+            <Textarea
+              label="Mensagem na NF-e (informações complementares)"
+              description="Impressa na nota quando esta exceção é aplicada. Ex.: Saída com suspensão do IPI conforme Art. 29 da Lei 10.637/2002."
+              value={f.mensagemNfe ?? ''}
+              onChange={(e) => set({ mensagemNfe: e.currentTarget.value })}
+              autosize
+              minRows={2}
+              maxLength={2000}
+            />
             <Group justify="flex-end">
               <Button variant="default" onClick={() => setEditando(null)}>Cancelar</Button>
               <Button onClick={salvar} loading={salvando}>Salvar exceção</Button>

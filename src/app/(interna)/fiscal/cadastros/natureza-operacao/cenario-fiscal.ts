@@ -85,6 +85,7 @@ export interface FormCenario {
   cBenef: string
   cstIbsCbs: string
   cClassTrib: string
+  mensagemNfe: string
   devolucao: boolean
   exportacao: boolean
   movimentaEstoque: boolean
@@ -116,6 +117,7 @@ export function formDaNatureza(n: Partial<NaturezaOperacao> | null): FormCenario
     cBenef: txt(n?.cBenef),
     cstIbsCbs: txt(n?.cstIbsCbs),
     cClassTrib: txt(n?.cClassTrib),
+    mensagemNfe: txt(n?.mensagemNfe),
     devolucao: !!n?.devolucao,
     exportacao: !!n?.exportacao,
     movimentaEstoque: n?.movimentaEstoque ?? true,
@@ -149,6 +151,7 @@ export function corpoCenario(f: FormCenario) {
     cBenef: s(f.cBenef),
     cstIbsCbs: s(f.cstIbsCbs),
     cClassTrib: s(f.cClassTrib),
+    mensagemNfe: s(f.mensagemNfe),
     devolucao: f.devolucao,
     exportacao: f.exportacao,
     movimentaEstoque: f.movimentaEstoque,

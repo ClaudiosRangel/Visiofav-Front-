@@ -10,8 +10,8 @@ import {
   Switch,
   ActionIcon,
   Tooltip,
-  SimpleGrid,
-} from '@mantine/core'
+  SimpleGrid,  Textarea,
+}  from '@mantine/core'
 import { IconEdit, IconTrash, IconPlus } from '@tabler/icons-react'
 import { notifications } from '@mantine/notifications'
 import { useModuloGuard } from '@/hooks/useModuloGuard'
@@ -271,6 +271,15 @@ export default function NaturezaOperacaoPage() {
                 <TextInput label="cClassTrib" description="Ex.: 000001 tributação integral" value={cenario.cClassTrib} maxLength={6}
                   onChange={(e) => setC({ cClassTrib: e.currentTarget.value.replace(/\D/g, '') })} />
               </SimpleGrid>
+              <Textarea
+                label="Mensagem na NF-e (informações complementares)"
+                description="Texto legal impresso em toda nota desta natureza (ex.: suspensão/isenção do IPI ou do ICMS). A nota também traz o local de cobrança, o valor aproximado dos impostos e a observação do pedido."
+                value={cenario.mensagemNfe}
+                onChange={(e) => setC({ mensagemNfe: e.currentTarget.value })}
+                autosize
+                minRows={2}
+                maxLength={2000}
+              />
               <Group gap="lg">
                 <Checkbox label="Devolução" checked={cenario.devolucao} onChange={(e) => setC({ devolucao: e.currentTarget.checked })} />
                 <Checkbox label="Exportação" checked={cenario.exportacao} onChange={(e) => setC({ exportacao: e.currentTarget.checked })} />
