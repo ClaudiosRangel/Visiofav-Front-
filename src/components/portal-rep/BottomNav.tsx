@@ -8,6 +8,7 @@ import {
   IconUsers,
   IconFileInvoice,
   IconTimeline,
+  IconChecklist,
   IconDotsVertical,
   IconCash,
   IconBell,
@@ -30,6 +31,7 @@ const NAV_ITEMS: NavItem[] = [
   { icon: IconHome, label: 'Dashboard', href: '/portal-rep/dashboard' },
   { icon: IconUsers, label: 'Clientes', href: '/portal-rep/clientes' },
   { icon: IconFileInvoice, label: 'Orçamentos', href: '/portal-rep/orcamentos' },
+  { icon: IconChecklist, label: 'Acompanhamento', href: '/portal-rep/acompanhamento' },
   { icon: IconTimeline, label: 'Pipeline', href: '/portal-rep/pipeline' },
 ]
 

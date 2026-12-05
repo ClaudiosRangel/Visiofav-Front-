@@ -5,7 +5,7 @@
  * O cliente pode, enquanto o link estiver aberto:
  *  - fazer quantos ENVIOS quiser (observação, alteração de arte, alteração de faca ou peça piloto),
  *    cada um com texto e até 4 imagens - todos lidos pelo Orçamento, Pedido/Proposta e Pré-impressão;
- *  - APROVAR ou CANCELAR (decisão final, fecha o link).
+ *  - APROVAR ou REPROVAR com motivo obrigatório (decisão final, fecha o link; reprovar devolve à Pré-Impressão).
  * Consome as rotas públicas /api/aprovar-arte/:token - sem Authorization.
  */
 import { useCallback, useEffect, useState } from 'react'
@@ -22,7 +22,7 @@ import {
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3333/api'
 const MAX_IMAGENS_POR_ENVIO = 4
 
-type Decisao = 'APROVADA' | 'CANCELADA_CLIENTE'
+type Decisao = 'APROVADA' | 'AJUSTE_SOLICITADO'
 type TipoEnvio = 'OBSERVACAO' | 'ALTERACAO_ARTE' | 'ALTERACAO_FACA' | 'PECA_PILOTO'
 
 interface DadosPublicos {
@@ -59,7 +59,7 @@ const COR_TIPO: Record<TipoEnvio, string> = {
   PECA_PILOTO: 'grape',
 }
 
-type Modo = 'DECIDIR' | 'CANCELAR'
+type Modo = 'DECIDIR' | 'REPROVAR'
 
 export default function AprovarArtePublicaPage() {
   const params = useParams()
@@ -149,7 +149,7 @@ export default function AprovarArtePublicaPage() {
 
   async function decidir(decisao: Decisao) {
     if (!nome.trim()) { setErro({ message: 'Informe seu nome.' }); return }
-    if (decisao === 'CANCELADA_CLIENTE' && motivo.trim().length < 1) { setErro({ message: 'Informe o motivo do cancelamento.' }); return }
+    if (decisao === 'AJUSTE_SOLICITADO' && motivo.trim().length < 1) { setErro({ message: 'Informe o motivo da reprovação.' }); return }
     setEnviando(true); setErro(null)
     try {
       const r = await fetch(`${API_BASE}/aprovar-arte/${token}/decidir`, {
@@ -184,7 +184,7 @@ export default function AprovarArtePublicaPage() {
     if (concluido) {
       const cfg = {
         APROVADA: { cor: 'teal', titulo: `${etapa === 'MOCKUP' ? 'Mockup' : 'Arte'} aprovado!`, msg: 'Obrigado! Sua aprovação foi registrada e enviada à equipe.' },
-        CANCELADA_CLIENTE: { cor: 'gray', titulo: 'Cancelamento registrado', msg: 'Registramos o cancelamento. Seu contato comercial falará com você.' },
+        AJUSTE_SOLICITADO: { cor: 'orange', titulo: 'Reprovação registrada', msg: 'Registramos o motivo e devolvemos à equipe para ajustar. Você receberá um novo link.' },
       }[concluido]
       return <Alert color={cfg.cor} icon={<IconCheck size={18} />} title={cfg.titulo}>{cfg.msg}</Alert>
     }
@@ -193,7 +193,7 @@ export default function AprovarArtePublicaPage() {
       const txt = dados.estado === 'APROVADA'
         ? `Este ${nomeEtapa} já foi aprovado. Obrigado!`
         : dados.estado === 'AJUSTE_SOLICITADO'
-          ? `Já foi solicitada uma alteração${dados.motivoAjuste ? `: "${dados.motivoAjuste}"` : ''}.`
+          ? `Já foi reprovado${dados.motivoAjuste ? `: "${dados.motivoAjuste}"` : ''}.`
           : `Este link foi cancelado${dados.motivoAjuste ? `: "${dados.motivoAjuste}"` : ''}.`
       return <Alert color={dados.estado === 'APROVADA' ? 'teal' : dados.estado === 'CANCELADA_CLIENTE' ? 'gray' : 'orange'} icon={<IconCheck size={18} />} title="Já respondido">{txt}</Alert>
     }
@@ -304,9 +304,9 @@ export default function AprovarArtePublicaPage() {
 
         <Divider label="Decisão final" labelPosition="center" />
 
-        {modo === 'CANCELAR' && (
-          <Textarea label="Motivo do cancelamento" withAsterisk minRows={3} maxLength={500}
-            placeholder="Conte o motivo" value={motivo} onChange={(e) => setMotivo(e.currentTarget.value)} />
+        {modo === 'REPROVAR' && (
+          <Textarea label="Motivo da reprovação" withAsterisk minRows={3} maxLength={500}
+            placeholder="Descreva o que precisa ser corrigido" value={motivo} onChange={(e) => setMotivo(e.currentTarget.value)} />
         )}
 
         {erro && <Alert color="red" icon={<IconAlertTriangle size={16} />}>{erro.message}</Alert>}
@@ -317,16 +317,16 @@ export default function AprovarArtePublicaPage() {
               <Button size="md" color="teal" leftSection={<IconThumbUp size={18} />} loading={enviando} onClick={() => decidir('APROVADA')}>
                 Aprovar {nomeEtapa}
               </Button>
-              <Button size="md" variant="subtle" color="gray" leftSection={<IconBan size={18} />}
-                onClick={() => { setModo('CANCELAR'); setMotivo(''); setErro(null) }}>
-                Cancelar
+              <Button size="md" variant="light" color="red" leftSection={<IconBan size={18} />}
+                onClick={() => { setModo('REPROVAR'); setMotivo(''); setErro(null) }}>
+                Reprovar
               </Button>
             </>
           )}
-          {modo === 'CANCELAR' && (
+          {modo === 'REPROVAR' && (
             <>
-              <Button size="md" color="red" leftSection={<IconBan size={18} />} loading={enviando} onClick={() => decidir('CANCELADA_CLIENTE')}>
-                Confirmar cancelamento
+              <Button size="md" color="red" leftSection={<IconBan size={18} />} loading={enviando} onClick={() => decidir('AJUSTE_SOLICITADO')}>
+                Confirmar reprovação
               </Button>
               <Button size="md" variant="subtle" color="gray" onClick={() => { setModo('DECIDIR'); setErro(null) }}>Voltar</Button>
             </>

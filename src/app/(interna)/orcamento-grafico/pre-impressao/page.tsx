@@ -91,8 +91,6 @@ export default function PreImpressaoPage() {
   const [concluido, setConcluido] = useState(false)
   const [loadingBoard, setLoadingBoard] = useState(false)
   const [acao, setAcao] = useState(false)
-  const [obsAlvo, setObsAlvo] = useState<{ etapa: string; status: string } | null>(null)
-  const [obs, setObs] = useState('')
   // Ficha Master em RASCUNHO (preenchida aqui; só vai ao cadastro do produto
   // depois que o cliente aprova a arte).
   const [fm, setFm] = useState<FichaForm>(FICHA_VAZIA)
@@ -364,14 +362,11 @@ export default function PreImpressaoPage() {
                       </Group>
                       <Badge color={cfg.color} variant="light">{cfg.label}</Badge>
                       {e.observacao && <Text size="xs" c="dimmed" fs="italic">“{e.observacao}”</Text>}
+                      {e.status !== 'CONCLUIDA' && <Text size="xs" c="dimmed">A conclusão é feita no Pedido/Proposta.</Text>}
                       <Group gap={4} mt={4}>
                         {e.status !== 'EM_ANDAMENTO' && e.status !== 'CONCLUIDA' && (
                           <Button size="compact-xs" variant="light" color="blue" leftSection={<IconPlayerPlay size={12} />}
                             loading={acao} onClick={() => mudar(e.etapa, 'EM_ANDAMENTO')}>Iniciar</Button>
-                        )}
-                        {e.status !== 'CONCLUIDA' && (
-                          <Button size="compact-xs" color="teal" leftSection={<IconCheck size={12} />}
-                            loading={acao} onClick={() => { setObsAlvo({ etapa: e.etapa, status: 'CONCLUIDA' }); setObs('') }}>Concluir</Button>
                         )}
                         {e.status === 'CONCLUIDA' && (
                           <Button size="compact-xs" variant="subtle" color="orange" leftSection={<IconArrowBackUp size={12} />}
@@ -537,22 +532,6 @@ export default function PreImpressaoPage() {
 
       <Modal opened={imgAmpliada} onClose={() => setImgAmpliada(false)} size="xl">
         {fm.imagemFaca && <Image src={fm.imagemFaca} alt="Faca" fit="contain" />}
-      </Modal>
-
-      {/* Observação ao concluir */}
-      <Modal opened={!!obsAlvo} onClose={() => setObsAlvo(null)} title="Concluir etapa" centered>
-        <Stack gap="md">
-          <Text size="sm" c="dimmed">Observação (opcional) sobre a conclusão da etapa {obsAlvo ? ETAPA_LABEL[obsAlvo.etapa] : ''}.</Text>
-          <Textarea minRows={3} value={obs} onChange={(e) => setObs(e.currentTarget.value)} placeholder="Ex.: arte aprovada internamente, aguardando cliente" />
-          <Group justify="flex-end">
-            <Button variant="default" onClick={() => setObsAlvo(null)}>Cancelar</Button>
-            <Button color="teal" loading={acao} onClick={async () => {
-              if (!obsAlvo) return
-              await mudar(obsAlvo.etapa, obsAlvo.status, obs.trim() || undefined)
-              setObsAlvo(null)
-            }}>Concluir</Button>
-          </Group>
-        </Stack>
       </Modal>
     </Stack>
   )

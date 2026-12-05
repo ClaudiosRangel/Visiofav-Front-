@@ -797,10 +797,6 @@ export default function NovaSolicitacaoPage() {
                   <Select label="Prazo de pagamento" placeholder={prazoOptions.length ? 'Selecione' : 'Nenhum prazo cadastrado'}
                     data={prazoOptions} value={w.prazoPagamentoId || null} clearable style={{ flex: 1 }}
                     onChange={(v) => setW('prazoPagamentoId', v ?? '')} />
-                  <ActionIcon variant="light" size={36} aria-label="Novo prazo de pagamento" title="Novo prazo de pagamento"
-                    onClick={() => setPrazoModal(true)}>
-                    <IconPlus size={18} />
-                  </ActionIcon>
                 </Group>
               </SimpleGrid>
               <SimpleGrid cols={{ base: 1, sm: 2 }}>

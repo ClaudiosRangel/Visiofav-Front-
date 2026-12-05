@@ -498,6 +498,7 @@ const MODULE_MENUS: Record<string, ModuleConfig> = {
       },
       { icon: IconLock, label: 'Permissões', href: '/orcamento-grafico/permissoes' },
       { icon: IconSitemap, label: 'Fluxos por Operação', href: '/orcamento-grafico/fluxos' },
+    { icon: IconTool, label: 'Catálogo do Portal', href: '/orcamento-grafico/cadastros/catalogo-comercial' },
       {
         label: 'Cadastros', icon: IconDatabase, items: [
           { icon: IconPackage, label: 'Produtos', href: '/orcamento-grafico/cadastros/produtos' },
