@@ -9,8 +9,8 @@
  * Os valores vêm do back (POST /vendas/pre-visualizar), calculados como na emissão: a tela não recalcula.
  */
 import { Alert, Badge, Button, Code, Group, Loader, Modal, Paper, ScrollArea, SimpleGrid, Stack, Table, Tabs, Text, Tooltip } from '@mantine/core'
-import { IconAlertTriangle, IconCheck, IconEdit, IconFileInvoice, IconRefresh } from '@tabler/icons-react'
-import { useCallback, useEffect, useState } from 'react'
+import { IconAlertTriangle, IconCheck, IconChevronDown, IconChevronRight, IconEdit, IconFileInvoice, IconRefresh } from '@tabler/icons-react'
+import { Fragment, useCallback, useEffect, useState, type ReactNode } from 'react'
 import { api } from '@/lib/api'
 import ProdutoModal from '@/app/(interna)/configurador/produtos/ProdutoModal'
 
@@ -100,52 +100,197 @@ function PendenciasProdutos({ dados, onEditar }: { dados: PreVisualizacaoNfe; on
 
 // ─── Tabelas ─────────────────────────────────────────────────────────────────────
 
-function TabelaItensImpostos({ itens }: { itens: any[] }) {
+const ORIGEM: Record<number, string> = {
+  0: '0 - Nacional', 1: '1 - Estrangeira (importação direta)', 2: '2 - Estrangeira (mercado interno)',
+  3: '3 - Nacional, importação > 40%', 4: '4 - Nacional (processo produtivo básico)', 5: '5 - Nacional, importação ≤ 40%',
+  6: '6 - Estrangeira sem similar (importação direta)', 7: '7 - Estrangeira sem similar (mercado interno)', 8: '8 - Nacional, importação > 70%',
+}
+
+/** Linha "rótulo: valor" dos quadros de tributo. */
+function Campo({ rotulo, valor, forte }: { rotulo: string; valor: ReactNode; forte?: boolean }) {
   return (
-    <ScrollArea type="auto">
-      <Table striped withTableBorder verticalSpacing={4} fz="xs" style={{ minWidth: 1250 }}>
-        <Table.Thead>
-          <Table.Tr>
-            <Table.Th>#</Table.Th><Table.Th>Código</Table.Th><Table.Th>Descrição</Table.Th><Table.Th>NCM</Table.Th><Table.Th>CFOP</Table.Th>
-            <Table.Th>Un</Table.Th><Table.Th ta="right">Qtd</Table.Th><Table.Th ta="right">Valor</Table.Th>
-            <Table.Th>CST ICMS</Table.Th><Table.Th ta="right">Base ICMS</Table.Th><Table.Th ta="right">% ICMS</Table.Th><Table.Th ta="right">ICMS</Table.Th>
-            <Table.Th ta="right">FCP</Table.Th><Table.Th ta="right">ICMS-ST</Table.Th>
-            <Table.Th>CST IPI</Table.Th><Table.Th ta="right">% IPI</Table.Th><Table.Th ta="right">IPI</Table.Th>
-            <Table.Th>CST PIS</Table.Th><Table.Th ta="right">PIS</Table.Th><Table.Th>CST COF</Table.Th><Table.Th ta="right">COFINS</Table.Th>
-            <Table.Th ta="right">IBS/CBS</Table.Th><Table.Th ta="right">Aprox.</Table.Th>
-          </Table.Tr>
-        </Table.Thead>
-        <Table.Tbody>
-          {itens.map((i) => (
-            <Table.Tr key={i.nItem}>
-              <Table.Td>{i.nItem}</Table.Td>
-              <Table.Td>{i.codigo}</Table.Td>
-              <Table.Td><Text size="xs" lineClamp={2}>{i.descricao}</Text></Table.Td>
-              <Table.Td>{i.ncm}</Table.Td>
-              <Table.Td>{i.cfop}</Table.Td>
-              <Table.Td>{i.unidade}</Table.Td>
-              <Table.Td ta="right">{num(i.quantidade)}</Table.Td>
-              <Table.Td ta="right">{moeda(i.valorTotal)}</Table.Td>
-              <Table.Td>{i.icms?.csosn || i.icms?.cst || '—'}</Table.Td>
-              <Table.Td ta="right">{moeda(i.icms?.baseCalculo)}</Table.Td>
-              <Table.Td ta="right">{perc(i.icms?.aliquota)}</Table.Td>
-              <Table.Td ta="right">{moeda(i.icms?.valor)}</Table.Td>
-              <Table.Td ta="right">{moeda(i.icms?.fcpValor)}</Table.Td>
-              <Table.Td ta="right">{moeda(i.icms?.valorST)}</Table.Td>
-              <Table.Td>{i.ipi?.cst || '—'}</Table.Td>
-              <Table.Td ta="right">{perc(i.ipi?.aliquota)}</Table.Td>
-              <Table.Td ta="right">{moeda(i.ipi?.valor)}</Table.Td>
-              <Table.Td>{i.pis?.cst || '—'}</Table.Td>
-              <Table.Td ta="right">{moeda(i.pis?.valor)}</Table.Td>
-              <Table.Td>{i.cofins?.cst || '—'}</Table.Td>
-              <Table.Td ta="right">{moeda(i.cofins?.valor)}</Table.Td>
-              <Table.Td ta="right">{i.ibsCbs ? moeda(Number(i.ibsCbs?.vIBS ?? i.ibsCbs?.valorIbs ?? 0) + Number(i.ibsCbs?.vCBS ?? i.ibsCbs?.valorCbs ?? 0)) : '—'}</Table.Td>
-              <Table.Td ta="right">{moeda(i.vTotTrib)}</Table.Td>
+    <Group justify="space-between" gap="xs" wrap="nowrap">
+      <Text size="xs" c="dimmed">{rotulo}</Text>
+      <Text size="xs" fw={forte ? 700 : 500} ta="right">{valor}</Text>
+    </Group>
+  )
+}
+
+function QuadroTributo({ titulo, cor, cst, children }: { titulo: string; cor: string; cst?: string | null; children: ReactNode }) {
+  return (
+    <Paper withBorder p="xs" radius="sm" style={{ borderTop: `3px solid var(--mantine-color-${cor}-6)` }}>
+      <Group justify="space-between" mb={4}>
+        <Text size="xs" fw={700}>{titulo}</Text>
+        {cst && <Badge size="xs" variant="light" color={cor}>CST {cst}</Badge>}
+      </Group>
+      <Stack gap={2}>{children}</Stack>
+    </Paper>
+  )
+}
+
+function DetalheItem({ i }: { i: any }) {
+  const icms = i.icms ?? {}
+  const st = Number(icms.valorST || 0) > 0
+  const difal = i.icmsUfDest && Number(i.icmsUfDest.vICMSUFDest || 0) + Number(i.icmsUfDest.vFCPUFDest || 0) > 0
+  const ibs = i.ibsCbs ? Number(i.ibsCbs?.vIBS ?? i.ibsCbs?.valorIbs ?? 0) : 0
+  const cbs = i.ibsCbs ? Number(i.ibsCbs?.vCBS ?? i.ibsCbs?.valorCbs ?? 0) : 0
+  return (
+    <Stack gap="xs" p="xs">
+      <Group gap="lg">
+        <Text size="xs"><Text span c="dimmed">Origem: </Text>{ORIGEM[Number(i.origem ?? 0)] ?? i.origem}</Text>
+        {i.cest && <Text size="xs"><Text span c="dimmed">CEST: </Text>{i.cest}</Text>}
+        <Text size="xs"><Text span c="dimmed">Valor unitário: </Text>{moeda(i.valorUnitario)}</Text>
+        {Number(i.valorFrete) > 0 && <Text size="xs"><Text span c="dimmed">Frete: </Text>{moeda(i.valorFrete)}</Text>}
+        {Number(i.valorDesconto) > 0 && <Text size="xs"><Text span c="dimmed">Desconto: </Text>{moeda(i.valorDesconto)}</Text>}
+      </Group>
+      <SimpleGrid cols={{ base: 1, sm: 2, lg: 4 }} spacing="xs">
+        <QuadroTributo titulo="ICMS" cor="blue" cst={icms.csosn || icms.cst}>
+          <Campo rotulo="Base de cálculo" valor={moeda(icms.baseCalculo)} />
+          {Number(icms.percentualReducao) > 0 && <Campo rotulo="Redução da base" valor={perc(icms.percentualReducao)} />}
+          <Campo rotulo="Alíquota" valor={perc(icms.aliquota)} />
+          <Campo rotulo="Valor" valor={moeda(icms.valor)} forte />
+          {Number(icms.fcpValor) > 0 && <Campo rotulo={`FCP (${perc(icms.fcpAliquota)})`} valor={moeda(icms.fcpValor)} />}
+          {st && (
+            <>
+              <Campo rotulo="Base ST" valor={moeda(icms.baseCalcST)} />
+              <Campo rotulo={`ICMS-ST (${perc(icms.aliquotaST)})`} valor={moeda(icms.valorST)} forte />
+            </>
+          )}
+          {difal && (
+            <>
+              <Campo rotulo="DIFAL UF destino" valor={moeda(i.icmsUfDest.vICMSUFDest)} />
+              <Campo rotulo="FCP UF destino" valor={moeda(i.icmsUfDest.vFCPUFDest)} />
+            </>
+          )}
+        </QuadroTributo>
+        <QuadroTributo titulo="IPI" cor="grape" cst={i.ipi?.cst}>
+          {i.ipi ? (
+            <>
+              {i.ipi.cEnq && <Campo rotulo="Enquadramento" valor={i.ipi.cEnq} />}
+              <Campo rotulo="Base de cálculo" valor={moeda(i.ipi.baseCalculo)} />
+              <Campo rotulo="Alíquota" valor={perc(i.ipi.aliquota)} />
+              <Campo rotulo="Valor" valor={moeda(i.ipi.valor)} forte />
+            </>
+          ) : <Text size="xs" c="dimmed">Sem IPI</Text>}
+        </QuadroTributo>
+        <QuadroTributo titulo="PIS" cor="teal" cst={i.pis?.cst}>
+          <Campo rotulo="Base de cálculo" valor={moeda(i.pis?.baseCalculo)} />
+          <Campo rotulo="Alíquota" valor={perc(i.pis?.aliquota)} />
+          <Campo rotulo="Valor" valor={moeda(i.pis?.valor)} forte />
+        </QuadroTributo>
+        <QuadroTributo titulo="COFINS" cor="cyan" cst={i.cofins?.cst}>
+          <Campo rotulo="Base de cálculo" valor={moeda(i.cofins?.baseCalculo)} />
+          <Campo rotulo="Alíquota" valor={perc(i.cofins?.aliquota)} />
+          <Campo rotulo="Valor" valor={moeda(i.cofins?.valor)} forte />
+        </QuadroTributo>
+      </SimpleGrid>
+      {(i.ibsCbs || i.cstIbsCbs) && (
+        <Paper withBorder p="xs" radius="sm" style={{ borderTop: '3px solid var(--mantine-color-orange-6)' }}>
+          <Group gap="lg">
+            <Text size="xs" fw={700}>IBS/CBS</Text>
+            {i.cstIbsCbs && <Badge size="xs" variant="light" color="orange">CST {i.cstIbsCbs}</Badge>}
+            {i.cClassTrib && <Text size="xs"><Text span c="dimmed">cClassTrib: </Text>{i.cClassTrib}</Text>}
+            <Text size="xs"><Text span c="dimmed">IBS: </Text>{moeda(ibs)}</Text>
+            <Text size="xs"><Text span c="dimmed">CBS: </Text>{moeda(cbs)}</Text>
+          </Group>
+        </Paper>
+      )}
+      <Text size="xs" c="dimmed">Tributos aproximados (Lei 12.741): {moeda(i.vTotTrib)}</Text>
+    </Stack>
+  )
+}
+
+function TabelaItensImpostos({ itens }: { itens: any[] }) {
+  const [aberto, setAberto] = useState<Record<number, boolean>>(() => (itens.length === 1 ? { [itens[0].nItem]: true } : {}))
+  const soma = (fn: (i: any) => number) => itens.reduce((t, i) => t + Number(fn(i) || 0), 0)
+  const tot = {
+    valor: soma((i) => i.valorTotal),
+    icms: soma((i) => Number(i.icms?.valor || 0) + Number(i.icms?.fcpValor || 0)),
+    st: soma((i) => i.icms?.valorST),
+    ipi: soma((i) => i.ipi?.valor),
+    pisCofins: soma((i) => Number(i.pis?.valor || 0) + Number(i.cofins?.valor || 0)),
+    aprox: soma((i) => i.vTotTrib),
+  }
+  const todosAbertos = itens.every((i) => aberto[i.nItem])
+  return (
+    <Stack gap="xs">
+      <Group justify="space-between">
+        <Text size="sm" c="dimmed">{itens.length} {itens.length === 1 ? 'item' : 'itens'} · clique no item para ver o cálculo de cada tributo</Text>
+        <Button size="xs" variant="subtle" onClick={() => setAberto(todosAbertos ? {} : Object.fromEntries(itens.map((i) => [i.nItem, true])))}>
+          {todosAbertos ? 'Recolher todos' : 'Expandir todos'}
+        </Button>
+      </Group>
+      <ScrollArea type="auto">
+        <Table withTableBorder highlightOnHover verticalSpacing={6} fz="xs" style={{ minWidth: 980 }}>
+          <Table.Thead>
+            <Table.Tr>
+              <Table.Th w={28} />
+              <Table.Th>#</Table.Th>
+              <Table.Th>Produto</Table.Th>
+              <Table.Th>NCM</Table.Th>
+              <Table.Th>CFOP</Table.Th>
+              <Table.Th ta="right">Qtd</Table.Th>
+              <Table.Th ta="right">Valor</Table.Th>
+              <Table.Th ta="right">ICMS</Table.Th>
+              <Table.Th ta="right">ICMS-ST</Table.Th>
+              <Table.Th ta="right">IPI</Table.Th>
+              <Table.Th ta="right">PIS + COFINS</Table.Th>
+              <Table.Th ta="right">Aprox.</Table.Th>
             </Table.Tr>
-          ))}
-        </Table.Tbody>
-      </Table>
-    </ScrollArea>
+          </Table.Thead>
+          <Table.Tbody>
+            {itens.map((i) => {
+              const ab = !!aberto[i.nItem]
+              return (
+                <Fragment key={i.nItem}>
+                  <Table.Tr style={{ cursor: 'pointer' }} onClick={() => setAberto((a) => ({ ...a, [i.nItem]: !ab }))}>
+                    <Table.Td>{ab ? <IconChevronDown size={14} /> : <IconChevronRight size={14} />}</Table.Td>
+                    <Table.Td>{i.nItem}</Table.Td>
+                    <Table.Td>
+                      <Text size="xs" fw={600}>{i.codigo}</Text>
+                      <Text size="xs" c="dimmed" lineClamp={1}>{i.descricao}</Text>
+                    </Table.Td>
+                    <Table.Td>{i.ncm}</Table.Td>
+                    <Table.Td><Badge size="sm" variant="light">{i.cfop}</Badge></Table.Td>
+                    <Table.Td ta="right">{num(i.quantidade)} {i.unidade}</Table.Td>
+                    <Table.Td ta="right" fw={600}>{moeda(i.valorTotal)}</Table.Td>
+                    <Table.Td ta="right">
+                      <Text size="xs">{moeda(Number(i.icms?.valor || 0) + Number(i.icms?.fcpValor || 0))}</Text>
+                      <Text size="10px" c="dimmed">CST {i.icms?.csosn || i.icms?.cst || '—'} · {perc(i.icms?.aliquota)}</Text>
+                    </Table.Td>
+                    <Table.Td ta="right">{Number(i.icms?.valorST || 0) > 0 ? moeda(i.icms?.valorST) : '—'}</Table.Td>
+                    <Table.Td ta="right">
+                      <Text size="xs">{moeda(i.ipi?.valor)}</Text>
+                      <Text size="10px" c="dimmed">{i.ipi ? `CST ${i.ipi.cst} · ${perc(i.ipi.aliquota)}` : 'sem IPI'}</Text>
+                    </Table.Td>
+                    <Table.Td ta="right">{moeda(Number(i.pis?.valor || 0) + Number(i.cofins?.valor || 0))}</Table.Td>
+                    <Table.Td ta="right">{moeda(i.vTotTrib)}</Table.Td>
+                  </Table.Tr>
+                  {ab && (
+                    <Table.Tr>
+                      <Table.Td colSpan={12} style={{ background: 'var(--mantine-color-default-hover)' }}>
+                        <DetalheItem i={i} />
+                      </Table.Td>
+                    </Table.Tr>
+                  )}
+                </Fragment>
+              )
+            })}
+          </Table.Tbody>
+          <Table.Tfoot>
+            <Table.Tr style={{ fontWeight: 700 }}>
+              <Table.Td colSpan={6}>Total</Table.Td>
+              <Table.Td ta="right">{moeda(tot.valor)}</Table.Td>
+              <Table.Td ta="right">{moeda(tot.icms)}</Table.Td>
+              <Table.Td ta="right">{tot.st > 0 ? moeda(tot.st) : '—'}</Table.Td>
+              <Table.Td ta="right">{moeda(tot.ipi)}</Table.Td>
+              <Table.Td ta="right">{moeda(tot.pisCofins)}</Table.Td>
+              <Table.Td ta="right">{moeda(tot.aprox)}</Table.Td>
+            </Table.Tr>
+          </Table.Tfoot>
+        </Table>
+      </ScrollArea>
+    </Stack>
   )
 }
 
