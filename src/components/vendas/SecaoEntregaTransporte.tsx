@@ -1,7 +1,10 @@
 'use client'
 
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Controller, useFormContext } from 'react-hook-form'
-import { Grid, Select, TextInput, Title, Text } from '@mantine/core'
+import { Grid, Paper, Select, TextInput, Title, Text } from '@mantine/core'
+import { useQuery } from '@tanstack/react-query'
+import { api } from '@/lib/api'
 import { DateInput } from '@mantine/dates'
 import { useTransportadoras } from '@/data/hooks/vendas/useTransportadoras'
 import { MODALIDADE_FRETE_OPTIONS } from './utils'
@@ -16,16 +19,119 @@ const UF_OPTIONS = UFS_VALIDAS.map((uf) => ({ value: uf, label: uf }))
 
 interface SecaoEntregaTransporteProps {
   disabled?: boolean
+  /** Pedido em edição: não preenche transportadora/endereço sozinho. */
+  editando?: boolean
 }
 
-export function SecaoEntregaTransporte({ disabled }: SecaoEntregaTransporteProps) {
-  const { control, formState: { errors } } = useFormContext<PedidoVendaFormValues>()
-  const { data: transportadorasData } = useTransportadoras()
+interface EnderecoBase {
+  logradouro?: string | null
+  numero?: string | null
+  complemento?: string | null
+  bairro?: string | null
+  cidade?: string | null
+  uf?: string | null
+  cep?: string | null
+}
+interface ClienteEntrega extends EnderecoBase {
+  id: string
+  transportadoraId?: string | null
+}
+interface EnderecoCliente extends EnderecoBase {
+  id: string
+  tipo: string
+  descricao?: string | null
+  ativo?: boolean
+  padrao?: boolean
+}
 
-  const transportadoraOptions = (transportadorasData?.data ?? []).map((t) => ({
-    value: t.id,
-    label: t.razaoSocial,
-  }))
+/** Valor do seletor "Transportadora" para o transporte próprio (frota da empresa, modalidade 3). */
+const PROPRIO = '__PROPRIO__'
+const MODALIDADE_PROPRIO = 3
+
+function resumoEndereco(e: EnderecoBase | null | undefined): string {
+  if (!e) return ''
+  const linha = [e.logradouro, e.numero].filter(Boolean).join(', ')
+  const local = [e.bairro, [e.cidade, e.uf].filter(Boolean).join('/')].filter(Boolean).join(' - ')
+  return [linha, local, e.cep].filter(Boolean).join(' · ')
+}
+
+function paraEnderecoEntrega(e: EnderecoBase) {
+  return {
+    logradouro: e.logradouro ?? '',
+    numero: e.numero || 'S/N',
+    complemento: e.complemento ?? '',
+    bairro: e.bairro ?? '',
+    cidade: e.cidade ?? '',
+    uf: (e.uf ?? '').toUpperCase() as any,
+    cep: (e.cep ?? '').replace(/\D/g, ''),
+  }
+}
+
+export function SecaoEntregaTransporte({ disabled, editando }: SecaoEntregaTransporteProps) {
+  const { control, watch, setValue, getValues, formState: { errors } } = useFormContext<PedidoVendaFormValues>()
+  const { data: transportadorasData } = useTransportadoras()
+  const clienteId = watch('clienteId')
+  const transportadoraId = watch('transportadoraId')
+  const modalidadeFrete = watch('modalidadeFrete')
+
+  const transportadoraOptions = [
+    { value: PROPRIO, label: 'Transporte próprio (frota da empresa)' },
+    ...(transportadorasData?.data ?? []).map((t) => ({ value: t.id, label: t.razaoSocial })),
+  ]
+
+  // Cliente e endereços de entrega cadastrados (Cadastro do cliente → Entrega).
+  const { data: cliente } = useQuery<ClienteEntrega | null>({
+    queryKey: ['cliente-por-id', clienteId],
+    enabled: !!clienteId,
+    queryFn: async () => (await api.get(`/clientes/${clienteId}`)).data ?? null,
+    staleTime: 5 * 60_000,
+  })
+  const { data: enderecosCliente } = useQuery<EnderecoCliente[]>({
+    queryKey: ['cliente-enderecos', clienteId],
+    enabled: !!clienteId,
+    queryFn: async () => ((await api.get(`/clientes/${clienteId}/enderecos`)).data ?? []) as EnderecoCliente[],
+    staleTime: 5 * 60_000,
+  })
+  const enderecosEntrega = useMemo(
+    () => (enderecosCliente ?? []).filter((e) => e.tipo === 'ENTREGA' && e.ativo !== false && e.logradouro),
+    [enderecosCliente],
+  )
+
+  // Onde entregar: endereço do cliente (padrão), um endereço de entrega do cadastro ou outro.
+  const [modoEndereco, setModoEndereco] = useState<string>(() => (getValues('enderecoEntrega')?.logradouro ? 'OUTRO' : 'CLIENTE'))
+  // Pedido carregado depois de montar (edição): endereço gravado abre como "Outro endereço".
+  const logradouroGravado = watch('enderecoEntrega.logradouro')
+  useEffect(() => {
+    if (logradouroGravado && modoEndereco === 'CLIENTE') setModoEndereco('OUTRO')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [logradouroGravado])
+  const opcoesEndereco = [
+    { value: 'CLIENTE', label: `Mesmo endereço do cliente${cliente ? ` — ${resumoEndereco(cliente)}` : ''}` },
+    ...enderecosEntrega.map((e) => ({ value: e.id, label: `${e.descricao ? e.descricao + ' — ' : 'Entrega — '}${resumoEndereco(e)}` })),
+    { value: 'OUTRO', label: 'Outro endereço' },
+  ]
+  function escolherEndereco(v: string | null) {
+    const modo = v ?? 'CLIENTE'
+    setModoEndereco(modo)
+    if (modo === 'CLIENTE') {
+      setValue('enderecoEntrega', undefined, { shouldDirty: true })
+      return
+    }
+    const cadastrado = enderecosEntrega.find((e) => e.id === modo)
+    if (cadastrado) setValue('enderecoEntrega', paraEnderecoEntrega(cadastrado) as any, { shouldDirty: true })
+  }
+
+  // Cliente novo no pedido: transportadora do cadastro do cliente (quando houver).
+  const clienteAplicado = useRef<string | null>(null)
+  useEffect(() => {
+    if (editando || !cliente || clienteAplicado.current === cliente.id) return
+    clienteAplicado.current = cliente.id
+    if (!getValues('transportadoraId') && cliente.transportadoraId) {
+      setValue('transportadoraId', cliente.transportadoraId, { shouldDirty: true })
+    }
+  }, [cliente, editando, getValues, setValue])
+
+  const valorTransportadora = transportadoraId ?? (modalidadeFrete === MODALIDADE_PROPRIO ? PROPRIO : null)
 
   return (
     <>
@@ -60,8 +166,16 @@ export function SecaoEntregaTransporte({ disabled }: SecaoEntregaTransporteProps
                 searchable
                 clearable
                 disabled={disabled}
-                value={field.value ?? null}
-                onChange={(value) => field.onChange(value ?? undefined)}
+                value={field.value ?? valorTransportadora}
+                onChange={(value) => {
+                  if (value === PROPRIO) {
+                    field.onChange(undefined)
+                    setValue('modalidadeFrete', MODALIDADE_PROPRIO, { shouldDirty: true })
+                    return
+                  }
+                  field.onChange(value ?? undefined)
+                  if (value && getValues('modalidadeFrete') === MODALIDADE_PROPRIO) setValue('modalidadeFrete', 0, { shouldDirty: true })
+                }}
                 error={errors.transportadoraId?.message}
               />
             )}
@@ -88,14 +202,28 @@ export function SecaoEntregaTransporte({ disabled }: SecaoEntregaTransporteProps
         </Grid.Col>
       </Grid>
 
-      {/* Sub-seção: Endereço de Entrega Alternativo */}
+      {/* Sub-seção: Endereço de Entrega */}
       <Title order={5} mt="lg" mb="sm">
-        Endereço de Entrega Alternativo
+        Endereço de Entrega
       </Title>
-      <Text size="xs" c="dimmed" mb="sm">
-        Preencha apenas se o endereço de entrega for diferente do cadastro do cliente.
-      </Text>
+      <Select
+        label="Entregar em"
+        data={opcoesEndereco}
+        value={modoEndereco}
+        onChange={escolherEndereco}
+        allowDeselect={false}
+        disabled={disabled || !clienteId}
+        placeholder={clienteId ? undefined : 'Selecione o cliente primeiro'}
+        mb="sm"
+      />
+      {modoEndereco === 'CLIENTE' && (
+        <Paper withBorder p="sm" radius="md" mb="sm">
+          <Text size="sm">{cliente ? resumoEndereco(cliente) || 'Cliente sem endereço no cadastro' : 'Selecione o cliente'}</Text>
+          <Text size="xs" c="dimmed">A entrega usa o endereço do cadastro do cliente.</Text>
+        </Paper>
+      )}
 
+      {modoEndereco !== 'CLIENTE' && (
       <Grid>
         <Grid.Col span={{ base: 12, sm: 8 }}>
           <Controller
@@ -225,6 +353,7 @@ export function SecaoEntregaTransporte({ disabled }: SecaoEntregaTransporteProps
           />
         </Grid.Col>
       </Grid>
+      )}
     </>
   )
 }

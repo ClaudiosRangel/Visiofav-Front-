@@ -338,7 +338,7 @@ function NovoPedidoVendaContent() {
                 </Tabs.Panel>
 
                 <Tabs.Panel value="entrega">
-                  <SecaoEntregaTransporte disabled={entregaDisabled} />
+                  <SecaoEntregaTransporte disabled={entregaDisabled} editando={isEditing} />
                 </Tabs.Panel>
 
                 <Tabs.Panel value="financeiro">

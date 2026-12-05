@@ -101,6 +101,7 @@ const MODULE_MENUS: Record<string, ModuleConfig> = {
           { icon: IconUserCircle, label: 'Clientes', href: '/configurador/clientes' },
           { icon: IconUsers, label: 'Vendedores', href: '/configurador/vendedores' },
           { icon: IconTags, label: 'Tabelas de Preço', href: '/vendas/tabelas-preco' },
+          { icon: IconTruck, label: 'Transportadoras', href: '/configurador/transportadoras' },
         ],
       },
       { icon: IconCash, label: 'PDV (Caixa)', href: '/vendas/pdv', abrirEmAbaUnica: true },
