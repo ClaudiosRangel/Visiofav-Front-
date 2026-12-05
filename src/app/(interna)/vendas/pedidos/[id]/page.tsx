@@ -15,6 +15,7 @@ import { BadgePrioridade } from '@/components/vendas/BadgePrioridade'
 import { formatarEnderecoEntrega, getProgressColor, MODALIDADE_FRETE_OPTIONS } from '@/components/vendas/utils'
 import { ModalFaturamentoParcial } from '@/components/vendas/ModalFaturamentoParcial'
 import JornadaPedido from '@/components/vendas/JornadaPedido'
+import { ConferirNfeModal, PainelFiscalPedido } from '@/components/vendas/FiscalNfePedido'
 import { api } from '@/lib/api'
 import { useMutation } from '@tanstack/react-query'
 
@@ -46,6 +47,8 @@ export default function DetalhePedidoVendaPage() {
   const [cancelModal, setCancelModal] = useState(false)
   const [motivo, setMotivo] = useState('')
   const [faturarModalOpen, setFaturarModalOpen] = useState(false)
+  const [conferirNfe, setConferirNfe] = useState(false)
+  const [abaAtiva, setAbaAtiva] = useState<string | null>('itens')
   // Assinatura do setor na liberação ao PCP (B6)
   const [assinaturaModal, setAssinaturaModal] = useState(false)
   const [senhaAssinatura, setSenhaAssinatura] = useState('')
@@ -64,6 +67,7 @@ export default function DetalhePedidoVendaPage() {
       return vendaResp
     },
     onSuccess: () => {
+      setConferirNfe(false)
       queryClient.invalidateQueries({ queryKey: ['pedidos-venda', id] })
       notifications.show({ title: '✅ Venda efetivada', message: 'Pedido enviado para separação no WMS. Contas a receber geradas.', color: 'green' })
     },
@@ -165,8 +169,8 @@ export default function DetalhePedidoVendaPage() {
               <Button color="orange" variant="light" leftSection={<IconFileInvoice size={16} />} onClick={() => setFaturarModalOpen(true)}>
                 Faturar Parcial
               </Button>
-              <Button color="green" leftSection={<IconCheck size={16} />} onClick={() => { if (confirm('Efetivar venda? Isso irá gerar contas a receber e enviar para separação no WMS.')) efetivar.mutate() }} loading={efetivar.isPending}>
-                Efetivar Venda
+              <Button color="green" leftSection={<IconCheck size={16} />} onClick={() => setConferirNfe(true)} loading={efetivar.isPending}>
+                Conferir e emitir NF-e
               </Button>
             </>
           )}
@@ -226,7 +230,7 @@ export default function DetalhePedidoVendaPage() {
 
       {/* ═══ CORPO — Tabs (Itens | Entrega | Financeiro | Observações | Histórico) ═══ */}
       <Card withBorder mb="md" p={0}>
-        <Tabs defaultValue="itens">
+        <Tabs value={abaAtiva} onChange={setAbaAtiva}>
           <Tabs.List>
             <Tabs.Tab value="itens" leftSection={<IconPackage size={16} />}>
               Itens ({pedido.itens?.length || 0})
@@ -237,6 +241,11 @@ export default function DetalhePedidoVendaPage() {
             <Tabs.Tab value="financeiro" leftSection={<IconCash size={16} />}>
               Financeiro
             </Tabs.Tab>
+            {['RASCUNHO', 'CONFIRMADO'].includes(pedido.status) && (
+              <Tabs.Tab value="fiscal" leftSection={<IconFileInvoice size={16} />}>
+                NF-e (impostos)
+              </Tabs.Tab>
+            )}
             {(pedido.observacao || pedido.observacaoNota) && (
               <Tabs.Tab value="observacoes" leftSection={<IconNotes size={16} />}>
                 Observações
@@ -250,6 +259,11 @@ export default function DetalhePedidoVendaPage() {
           </Tabs.List>
 
           <div style={{ padding: '16px' }}>
+            {/* Tab: NF-e — o que a nota vai conter e os produtos sem configuração fiscal */}
+            <Tabs.Panel value="fiscal">
+              {['RASCUNHO', 'CONFIRMADO'].includes(pedido.status) && <PainelFiscalPedido pedidoId={id} ativo={abaAtiva === 'fiscal'} />}
+            </Tabs.Panel>
+
             {/* Tab: Itens */}
             <Tabs.Panel value="itens">
               <Table striped highlightOnHover>
@@ -431,6 +445,15 @@ export default function DetalhePedidoVendaPage() {
           </Button>
         </Group>
       </Modal>
+
+      {/* Conferência da NF-e antes de emitir (pré-visualização + DANFE sem valor fiscal) */}
+      <ConferirNfeModal
+        pedidoId={id}
+        opened={conferirNfe}
+        onClose={() => setConferirNfe(false)}
+        onEmitir={() => efetivar.mutate()}
+        emitindo={efetivar.isPending}
+      />
 
       {/* Modal Faturamento Parcial */}
       {faturarModalOpen && (
