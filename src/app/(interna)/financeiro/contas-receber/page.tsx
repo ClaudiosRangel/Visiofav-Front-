@@ -14,6 +14,7 @@ import { notifications } from '@mantine/notifications'
 import { modals } from '@mantine/modals'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
+import { SelectCliente } from '@/components/clientes/SelectCliente'
 import { useModuloGuard } from '@/hooks/useModuloGuard'
 import { titulosApi } from '@/hooks/financeiro/useFinanceiroApi'
 import { cobrancaApi, type Convenio } from '@/hooks/financeiro/useCobrancaApi'
@@ -311,7 +312,7 @@ export default function ContasReceberPage() {
           <Controller name="descricao" control={criarForm.control} render={({ field }) => <TextInput label="Descrição *" error={criarForm.formState.errors.descricao?.message} mb="sm" {...field} />} />
           <Controller name="valor" control={criarForm.control} render={({ field }) => <NumberInput label="Valor *" prefix="R$ " decimalScale={2} error={criarForm.formState.errors.valor?.message} mb="sm" value={field.value} onChange={(v) => field.onChange(typeof v === 'number' ? v : 0)} />} />
           <Controller name="dataVencimento" control={criarForm.control} render={({ field }) => <DateInput label="Vencimento *" error={criarForm.formState.errors.dataVencimento?.message} mb="sm" value={field.value} onChange={field.onChange} />} />
-          <Controller name="clienteId" control={criarForm.control} render={({ field }) => <Select label="Cliente" data={clienteOptions} searchable clearable mb="sm" value={field.value || null} onChange={(v) => field.onChange(v || undefined)} />} />
+          <Controller name="clienteId" control={criarForm.control} render={({ field }) => <SelectCliente label="Cliente" mb="sm" value={field.value || null} onChange={(v) => field.onChange(v || undefined)} />} />
           <Group justify="flex-end" mt="md">
             <Button variant="default" onClick={() => setCriarModal(false)}>Cancelar</Button>
             <Button type="submit" loading={criar.isPending}>Salvar</Button>

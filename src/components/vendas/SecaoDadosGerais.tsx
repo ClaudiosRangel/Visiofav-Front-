@@ -5,6 +5,7 @@ import { DateInput } from '@mantine/dates'
 import { Controller, useFormContext } from 'react-hook-form'
 import { useQuery } from '@tanstack/react-query'
 import { api } from '@/lib/api'
+import { SelectCliente } from '@/components/clientes/SelectCliente'
 import type { PedidoVendaFormValues } from '@/lib/schemas/pedidoVendaSchema'
 
 interface SecaoDadosGeraisProps {
@@ -13,15 +14,6 @@ interface SecaoDadosGeraisProps {
 
 export function SecaoDadosGerais({ disabled }: SecaoDadosGeraisProps) {
   const { control, watch, formState: { errors } } = useFormContext<PedidoVendaFormValues>()
-
-  const { data: clientesData } = useQuery<any>({
-    queryKey: ['clientes-select'],
-    queryFn: async () => {
-      const { data } = await api.get('/clientes', { params: { limit: 100, status: 'true' } })
-      return data
-    },
-    staleTime: 1000 * 60 * 5,
-  })
 
   const { data: vendedoresData } = useQuery<any>({
     queryKey: ['vendedores-select'],
@@ -50,7 +42,6 @@ export function SecaoDadosGerais({ disabled }: SecaoDadosGeraisProps) {
     label: `${c.formaPagamento} ${c.parcelas}x ${Number(c.percentual) > 0 ? '+' : ''}${Number(c.percentual).toFixed(1)}%`,
   }))
 
-  const clienteOptions = (clientesData?.data || []).map((c: any) => ({ value: c.id, label: c.razaoSocial }))
   const vendedorOptions = (vendedoresData?.data || []).map((v: any) => ({ value: v.id, label: v.nome }))
   const tabelaOptions = (tabelasData?.data || []).filter((t: any) => t.status).map((t: any) => ({ value: t.id, label: t.nome }))
 
@@ -73,10 +64,8 @@ export function SecaoDadosGerais({ disabled }: SecaoDadosGeraisProps) {
         name="clienteId"
         control={control}
         render={({ field }) => (
-          <Select
+          <SelectCliente
             label={<>Cliente <span style={{ color: 'red' }}>*</span></>}
-            data={clienteOptions}
-            searchable
             error={errors.clienteId?.message}
             value={field.value}
             onChange={(v) => field.onChange(v || '')}

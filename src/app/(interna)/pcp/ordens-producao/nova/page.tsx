@@ -6,6 +6,7 @@ import { DateInput } from '@mantine/dates'
 import { IconArrowLeft, IconCheck, IconAlertTriangle, IconPackage } from '@tabler/icons-react'
 import { useRouter } from 'next/navigation'
 import { api } from '@/lib/api'
+import { SelectCliente } from '@/components/clientes/SelectCliente'
 import { notifications } from '@mantine/notifications'
 
 // Validação de Pantone: "PMS 200 C", "PMS 812 U", etc.
@@ -237,14 +238,11 @@ export default function NovaOrdemProducaoPage() {
               searchable
               required
             />
-            <Select
+            <SelectCliente
               label="Cliente (proprietário do estoque)"
-              placeholder="Selecione o cliente"
-              data={clientes}
               value={clienteId}
               onChange={setClienteId}
-              searchable
-              clearable
+              somenteAtivos={false}
             />
           </Group>
 

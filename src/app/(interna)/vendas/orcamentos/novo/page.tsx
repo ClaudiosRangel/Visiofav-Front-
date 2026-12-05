@@ -13,6 +13,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useModuloGuard } from '@/hooks/useModuloGuard'
 import { useCriarOrcamento } from '@/data/hooks/vendas/useOrcamento'
 import { api } from '@/lib/api'
+import { SelectCliente } from '@/components/clientes/SelectCliente'
 
 interface ItemForm {
   produtoId: string
@@ -41,11 +42,9 @@ export default function NovoOrcamentoPage() {
   const [itens, setItens] = useState<ItemForm[]>([{ produtoId: '', quantidade: 1, precoUnitario: 0, desconto: 0, unidade: 'UN' }])
 
   // Fetch options
-  const { data: clientesData } = useQuery<any>({ queryKey: ['clientes-select'], queryFn: async () => (await api.get('/clientes', { params: { limit: 100, status: 'true' } })).data, staleTime: 300000 })
   const { data: vendedoresData } = useQuery<any>({ queryKey: ['vendedores-select'], queryFn: async () => (await api.get('/vendedores', { params: { limit: 100, status: 'true' } })).data, staleTime: 300000 })
   const { data: produtosData } = useQuery<any>({ queryKey: ['produtos-select'], queryFn: async () => (await api.get('/produtos', { params: { limit: 200, status: 'true' } })).data, staleTime: 300000 })
 
-  const clienteOptions = (clientesData?.data || []).map((c: any) => ({ value: c.id, label: c.razaoSocial }))
   const vendedorOptions = (vendedoresData?.data || []).map((v: any) => ({ value: v.id, label: v.nome }))
   const produtoOptions = (produtosData?.data || []).map((p: any) => ({ value: p.id, label: `${p.codigo} — ${p.nome}` }))
 
@@ -125,7 +124,7 @@ export default function NovoOrcamentoPage() {
       {/* Cabeçalho */}
       <Card withBorder mb="md" p="md">
         <SimpleGrid cols={{ base: 1, sm: 2, lg: 4 }}>
-          <Select label="Cliente *" data={clienteOptions} searchable value={clienteId} onChange={setClienteId} placeholder="Selecione..." />
+          <SelectCliente label="Cliente *" value={clienteId} onChange={setClienteId} />
           <Select label="Vendedor" data={vendedorOptions} searchable clearable value={vendedorId} onChange={setVendedorId} />
           <DateInput label="Validade *" placeholder="DD/MM/AAAA" valueFormat="DD/MM/YYYY" value={validadeAte} onChange={setValidadeAte} clearable />
           <TextInput label="Contato (Nome)" value={contatoNome} onChange={(e) => setContatoNome(e.currentTarget.value)} />
