@@ -22,6 +22,7 @@ import { SecaoFinanceiro } from '@/components/vendas/SecaoFinanceiro'
 import { SecaoItensPedido } from '@/components/vendas/SecaoItensPedido'
 import { SecaoObservacoes } from '@/components/vendas/SecaoObservacoes'
 import type { StatusPedido } from '@/data/hooks/vendas/types'
+import { precoUnitarioDoItem } from '@/lib/vendas/preco-item'
 
 const DEFAULT_VALUES: PedidoVendaFormValues = {
   clienteId: '',
@@ -124,7 +125,10 @@ function NovoPedidoVendaContent() {
           produtoId: item.produtoId,
           unidade: item.unidade || item.produto?.unidade || 'UN',
           quantidade: Number(item.quantidade),
-          precoUnitario: Number(item.precoUnitario),
+          // A API guarda o preço unitário em `precoBase` (não existe coluna
+          // precoUnitario). Ler o campo errado abria a edição com preço 0 e,
+          // ao salvar, trocava o valor real do pedido.
+          precoUnitario: precoUnitarioDoItem(item),
           desconto: Number(item.desconto || 0),
           descontoValor: Number(item.descontoValor || 0),
           frete: Number(item.frete || 0),

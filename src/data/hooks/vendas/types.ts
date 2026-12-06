@@ -30,7 +30,10 @@ export interface ItemPedidoVenda {
   produto?: { id: string; codigo: string; nome: string; unidade: string }
   unidade: string
   quantidade: number
-  precoUnitario: number
+  /** Só no formulário. A API devolve o preço unitário em `precoBase`. */
+  precoUnitario?: number
+  /** Preço unitário gravado no item (antes do desconto). */
+  precoBase?: number
   desconto: number            // percentual
   descontoValor: number       // valor fixo
   frete: number

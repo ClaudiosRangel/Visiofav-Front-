@@ -18,6 +18,7 @@ import JornadaPedido from '@/components/vendas/JornadaPedido'
 import { ConferirNfeModal, PainelFiscalPedido, usePreVisualizacaoNfe } from '@/components/vendas/FiscalNfePedido'
 import { api } from '@/lib/api'
 import { useMutation } from '@tanstack/react-query'
+import { precoUnitarioDoItem } from '@/lib/vendas/preco-item'
 
 const statusColors: Record<string, string> = {
   RASCUNHO: 'gray', CONFIRMADO: 'blue', EM_SEPARACAO: 'orange', EFETIVADO: 'teal', FATURADO: 'green', CANCELADO: 'red',
@@ -333,7 +334,7 @@ export default function DetalhePedidoVendaPage() {
                       <Table.Td fw={500}>{item.produto?.nome || item.produtoId}</Table.Td>
                       <Table.Td>{item.unidade || item.produto?.unidade || '—'}</Table.Td>
                       <Table.Td>{Number(item.quantidade)}</Table.Td>
-                      <Table.Td>{formatCurrency(item.precoUnitario)}</Table.Td>
+                      <Table.Td>{formatCurrency(precoUnitarioDoItem(item))}</Table.Td>
                       <Table.Td>{formatCurrency(item.precoFinal)}</Table.Td>
                       <Table.Td>{formatCurrency(item.descontoValor)}</Table.Td>
                       <Table.Td>{formatCurrency(item.frete)}</Table.Td>
