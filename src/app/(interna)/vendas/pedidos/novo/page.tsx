@@ -100,17 +100,18 @@ function NovoPedidoVendaContent() {
         prioridade: pedidoExistente.prioridade || 'NORMAL',
         origemPedido: pedidoExistente.origemPedido || 'MANUAL',
         numeroPedidoCliente: pedidoExistente.numeroPedidoCliente || '',
-        dataValidade: pedidoExistente.dataValidade || undefined,
-        dataEntrega: pedidoExistente.dataEntrega || undefined,
+        dataValidade: pedidoExistente.dataValidade ? String(pedidoExistente.dataValidade).slice(0, 10) : undefined,
+        dataEntrega: pedidoExistente.dataEntrega ? String(pedidoExistente.dataEntrega).slice(0, 10) : undefined,
         transportadoraId: pedidoExistente.transportadoraId || undefined,
-        modalidadeFrete: pedidoExistente.modalidadeFrete ?? undefined,
+        // O banco guarda a modalidade como texto ("3"); o formulário trabalha com número.
+        modalidadeFrete: pedidoExistente.modalidadeFrete != null && String(pedidoExistente.modalidadeFrete) !== '' ? Number(pedidoExistente.modalidadeFrete) : undefined,
         enderecoEntrega: pedidoExistente.enderecoEntrega
           ? { ...pedidoExistente.enderecoEntrega, uf: pedidoExistente.enderecoEntrega.uf as any }
           : undefined,
         tipoDesconto: pedidoExistente.tipoDesconto || undefined,
-        descontoGeral: pedidoExistente.descontoGeral ?? undefined,
+        descontoGeral: pedidoExistente.descontoGeral != null ? Number(pedidoExistente.descontoGeral) : undefined,
         tipoAcrescimo: pedidoExistente.tipoAcrescimo || undefined,
-        acrescimoGeral: pedidoExistente.acrescimoGeral ?? undefined,
+        acrescimoGeral: pedidoExistente.acrescimoGeral != null ? Number(pedidoExistente.acrescimoGeral) : undefined,
         observacao: pedidoExistente.observacao || undefined,
         observacaoNota: pedidoExistente.observacaoNota || undefined,
         volumeQuantidade: pedidoExistente.volumeQuantidade ?? undefined,
@@ -210,6 +211,12 @@ function NovoPedidoVendaContent() {
   // Navigate to tab with first error
   function onInvalid(formErrors: typeof errors) {
     const errorFields = Object.keys(formErrors)
+    const primeiro = (Object.values(formErrors) as any[]).map((e) => e?.message || e?.root?.message).find(Boolean)
+    notifications.show({
+      title: 'Confira o pedido',
+      message: primeiro ? String(primeiro) : `Há campos inválidos: ${errorFields.join(', ')}`,
+      color: 'red',
+    })
     if (errorFields.includes('itens') || errorFields.some(f => f.startsWith('itens'))) {
       setActiveTab('itens')
     } else if (['dataEntrega', 'transportadoraId', 'modalidadeFrete', 'enderecoEntrega'].some(f => errorFields.includes(f))) {
@@ -225,7 +232,12 @@ function NovoPedidoVendaContent() {
   async function onSubmit(data: PedidoVendaFormValues) {
     try {
       if (isEditing) {
-        await editarPedido.mutateAsync(data)
+        // Pedido confirmado: só vão os campos que ainda podem mudar (entrega, transporte, volumes,
+        // vencimentos e observações). O resto do pedido fica como foi confirmado.
+        const corpo = status === 'CONFIRMADO'
+          ? (Object.fromEntries(Object.entries(data).filter(([k]) => !isFieldDisabled(k, status))) as PedidoVendaFormValues)
+          : data
+        await editarPedido.mutateAsync(corpo)
         notifications.show({
           title: 'Sucesso',
           message: 'Pedido atualizado com sucesso',

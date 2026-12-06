@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import {
   Button, Card, Group, Text, Table, Badge, LoadingOverlay, Modal, Textarea,
-  SimpleGrid, Paper, Tabs, Divider, PasswordInput,
+  SimpleGrid, Paper, Tabs, Divider, PasswordInput, Tooltip, Alert, Loader,
 } from '@mantine/core'
 import { IconArrowLeft, IconCheck, IconX, IconFileInvoice, IconPackage, IconTruck, IconCash, IconNotes, IconHistory } from '@tabler/icons-react'
 import { notifications } from '@mantine/notifications'
@@ -15,7 +15,7 @@ import { BadgePrioridade } from '@/components/vendas/BadgePrioridade'
 import { formatarEnderecoEntrega, getProgressColor, MODALIDADE_FRETE_OPTIONS } from '@/components/vendas/utils'
 import { ModalFaturamentoParcial } from '@/components/vendas/ModalFaturamentoParcial'
 import JornadaPedido from '@/components/vendas/JornadaPedido'
-import { ConferirNfeModal, PainelFiscalPedido } from '@/components/vendas/FiscalNfePedido'
+import { ConferirNfeModal, PainelFiscalPedido, usePreVisualizacaoNfe } from '@/components/vendas/FiscalNfePedido'
 import { api } from '@/lib/api'
 import { useMutation } from '@tanstack/react-query'
 
@@ -36,6 +36,50 @@ function getModalidadeFreteLabel(modalidade: number | undefined | null): string 
   if (modalidade === undefined || modalidade === null) return '—'
   const option = MODALIDADE_FRETE_OPTIONS.find(o => o.value === String(modalidade))
   return option?.label || String(modalidade)
+}
+
+function rotuloCondicao(pedido: any): string {
+  const c = (pedido?.tabelaPreco?.condicoes ?? []).find((x: any) => x.id === pedido?.condicaoPagId)
+  if (!c) return '—'
+  const perc = Number(c.percentual || 0)
+  return `${c.formaPagamento} ${c.parcelas}x${perc ? ` (${perc > 0 ? '+' : ''}${perc.toFixed(1)}%)` : ''}`
+}
+
+/** Fatura e duplicatas que a NF-e vai gerar (mesmo cálculo da emissão): quando o valor será recebido. */
+function DuplicatasPrevistas({ pedidoId, ativo }: { pedidoId: string; ativo: boolean }) {
+  const { dados, carregando, erro } = usePreVisualizacaoNfe(pedidoId, ativo)
+  const dups: any[] = dados?.cobranca?.duplicatas ?? []
+  return (
+    <Paper withBorder p="sm" radius="md">
+      <Text size="sm" fw={600} mb={6}>Recebimento previsto (fatura / duplicatas)</Text>
+      {carregando && <Group gap="xs"><Loader size="xs" /><Text size="sm" c="dimmed">Calculando…</Text></Group>}
+      {erro && <Alert color="red" variant="light">{erro}</Alert>}
+      {dados && !carregando && (dups.length ? (
+        <Table withTableBorder striped verticalSpacing={4}>
+          <Table.Thead>
+            <Table.Tr><Table.Th>Duplicata</Table.Th><Table.Th>Vencimento</Table.Th><Table.Th ta="right">Valor</Table.Th></Table.Tr>
+          </Table.Thead>
+          <Table.Tbody>
+            {dups.map((d, i) => (
+              <Table.Tr key={i}>
+                <Table.Td>{d.numero}</Table.Td>
+                <Table.Td>{d.vencimento ? new Date(d.vencimento).toLocaleDateString('pt-BR') : '—'}</Table.Td>
+                <Table.Td ta="right">{formatCurrency(d.valor)}</Table.Td>
+              </Table.Tr>
+            ))}
+          </Table.Tbody>
+          <Table.Tfoot>
+            <Table.Tr><Table.Td colSpan={2} fw={700}>Total</Table.Td><Table.Td ta="right" fw={700}>{formatCurrency(dups.reduce((t, d) => t + Number(d.valor || 0), 0))}</Table.Td></Table.Tr>
+          </Table.Tfoot>
+        </Table>
+      ) : (
+        <Text size="sm" c="dimmed">
+          {dados.montada ? 'Pagamento à vista: a nota não gera duplicatas.' : 'Corrija as pendências da NF-e (aba NF-e) para ver as duplicatas.'}
+        </Text>
+      ))}
+      <Text size="xs" c="dimmed" mt={6}>As datas contam a partir da emissão da nota (hoje, se emitida agora). Ao emitir, as duplicatas viram contas a receber.</Text>
+    </Paper>
+  )
 }
 
 export default function DetalhePedidoVendaPage() {
@@ -166,6 +210,9 @@ export default function DetalhePedidoVendaPage() {
           )}
           {pedido.status === 'CONFIRMADO' && (
             <>
+              <Tooltip label="Pedido confirmado: altera entrega, transporte, volumes, vencimentos e observações">
+                <Button variant="light" onClick={() => router.push(`/vendas/pedidos/novo?editId=${id}`)}>Editar</Button>
+              </Tooltip>
               <Button color="orange" variant="light" leftSection={<IconFileInvoice size={16} />} onClick={() => setFaturarModalOpen(true)}>
                 Faturar Parcial
               </Button>
@@ -246,11 +293,9 @@ export default function DetalhePedidoVendaPage() {
                 NF-e (impostos)
               </Tabs.Tab>
             )}
-            {(pedido.observacao || pedido.observacaoNota) && (
-              <Tabs.Tab value="observacoes" leftSection={<IconNotes size={16} />}>
-                Observações
-              </Tabs.Tab>
-            )}
+            <Tabs.Tab value="observacoes" leftSection={<IconNotes size={16} />}>
+              Observações
+            </Tabs.Tab>
             {pedido.vendasEfetivadas && pedido.vendasEfetivadas.length > 0 && (
               <Tabs.Tab value="historico" leftSection={<IconHistory size={16} />}>
                 Faturamentos ({pedido.vendasEfetivadas.length})
@@ -313,12 +358,17 @@ export default function DetalhePedidoVendaPage() {
                 <div><Text size="sm" c="dimmed">Transportadora</Text><Text>{pedido.transportadora?.razaoSocial || '—'}</Text></div>
                 <div><Text size="sm" c="dimmed">Modalidade de Frete</Text><Text>{getModalidadeFreteLabel(pedido.modalidadeFrete)}</Text></div>
               </SimpleGrid>
-              {pedido.enderecoEntrega && (
-                <div style={{ marginTop: 16 }}>
-                  <Text size="sm" c="dimmed">Endereço de Entrega Alternativo</Text>
-                  <Text>{formatarEnderecoEntrega(pedido.enderecoEntrega)}</Text>
-                </div>
-              )}
+              <Text size="sm" fw={600} mt="md" mb={4}>Volumes transportados</Text>
+              <SimpleGrid cols={{ base: 2, sm: 4 }}>
+                <div><Text size="sm" c="dimmed">Qtd. de volumes</Text><Text>{pedido.volumeQuantidade ?? '—'}</Text></div>
+                <div><Text size="sm" c="dimmed">Espécie</Text><Text>{pedido.volumeEspecie || '—'}</Text></div>
+                <div><Text size="sm" c="dimmed">Peso líquido (kg)</Text><Text>{pedido.pesoLiquido != null ? Number(pedido.pesoLiquido).toLocaleString('pt-BR', { minimumFractionDigits: 3 }) : '—'}</Text></div>
+                <div><Text size="sm" c="dimmed">Peso bruto (kg)</Text><Text>{pedido.pesoBruto != null ? Number(pedido.pesoBruto).toLocaleString('pt-BR', { minimumFractionDigits: 3 }) : '—'}</Text></div>
+              </SimpleGrid>
+              <div style={{ marginTop: 16 }}>
+                <Text size="sm" c="dimmed">Endereço de entrega</Text>
+                <Text>{pedido.enderecoEntrega ? formatarEnderecoEntrega(pedido.enderecoEntrega) : 'Mesmo endereço do cliente'}</Text>
+              </div>
             </Tabs.Panel>
 
             {/* Tab: Financeiro */}
@@ -329,11 +379,18 @@ export default function DetalhePedidoVendaPage() {
                 <div><Text size="sm" c="dimmed">Tipo Acréscimo</Text><Text>{pedido.tipoAcrescimo || '—'}</Text></div>
                 <div><Text size="sm" c="dimmed">Acréscimo Geral</Text><Text>{pedido.acrescimoGeral != null ? formatCurrency(pedido.acrescimoGeral) : '—'}</Text></div>
               </SimpleGrid>
+              <Divider my="md" />
+              <SimpleGrid cols={{ base: 1, sm: 2 }} mb="sm">
+                <div><Text size="sm" c="dimmed">Condição de pagamento</Text><Text>{rotuloCondicao(pedido)}</Text></div>
+                <div><Text size="sm" c="dimmed">Vencimentos informados (dias)</Text><Text>{pedido.vencimentos || 'Automático (prazo do orçamento ou da condição)'}</Text></div>
+              </SimpleGrid>
+              {['RASCUNHO', 'CONFIRMADO'].includes(pedido.status) && <DuplicatasPrevistas pedidoId={id} ativo={abaAtiva === 'financeiro'} />}
             </Tabs.Panel>
 
             {/* Tab: Observações */}
-            {(pedido.observacao || pedido.observacaoNota) && (
+            {(
               <Tabs.Panel value="observacoes">
+                {!pedido.observacao && !pedido.observacaoNota && <Text size="sm" c="dimmed">Sem observações.</Text>}
                 {pedido.observacao && (
                   <div style={{ marginBottom: 12 }}>
                     <Text size="sm" c="dimmed">Observação Interna</Text>
@@ -342,8 +399,8 @@ export default function DetalhePedidoVendaPage() {
                 )}
                 {pedido.observacaoNota && (
                   <div>
-                    <Text size="sm" c="dimmed">Observação para Nota Fiscal</Text>
-                    <Text>{pedido.observacaoNota}</Text>
+                    <Text size="sm" c="dimmed">Informações complementares da NF-e</Text>
+                    <Text style={{ whiteSpace: 'pre-wrap' }}>{pedido.observacaoNota}</Text>
                   </div>
                 )}
               </Tabs.Panel>
