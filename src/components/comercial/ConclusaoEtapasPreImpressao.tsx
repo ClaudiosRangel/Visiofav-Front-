@@ -56,7 +56,7 @@ export default function ConclusaoEtapasPreImpressao({ pedidoId, onChanged }: { p
   return (
     <Paper p="md" withBorder>
       <Group gap="xs" mb="xs"><IconChecklist size={18} /><Text fw={600}>Conclusão das etapas da Pré-Impressão</Text></Group>
-      <Text size="xs" c="dimmed" mb="sm">A Pré-Impressão inicia as etapas. Conclua aqui quando estiver tudo certo.</Text>
+      <Text size="xs" c="dimmed" mb="sm">A Pré-Impressão inicia as etapas. Só é possível concluir a etapa que ela já iniciou.</Text>
       <Stack gap={6}>
         {etapas.map((e) => (
           <Group key={e.etapa} justify="space-between" wrap="nowrap">
@@ -65,9 +65,12 @@ export default function ConclusaoEtapasPreImpressao({ pedidoId, onChanged }: { p
               <Badge color={COR[e.status].color} variant="light">{COR[e.status].label}</Badge>
               {!e.relevante && <Badge size="xs" variant="outline" color="gray">opc.</Badge>}
             </Group>
-            {e.status !== 'CONCLUIDA' && (
+            {e.status === 'EM_ANDAMENTO' && (
               <Button size="compact-xs" color="teal" leftSection={<IconCheck size={12} />}
                 onClick={() => { setAlvo(e.etapa); setObs('') }}>Concluir</Button>
+            )}
+            {e.status === 'PENDENTE' && (
+              <Text size="xs" c="dimmed">Aguardando a Pré-Impressão iniciar</Text>
             )}
           </Group>
         ))}
