@@ -10,6 +10,8 @@ import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
 import {
   Badge, Box, Button, Card, Group, Loader, Paper, Progress, ScrollArea, Select, SimpleGrid, Stack, Table, Tabs, Text, TextInput, Title, Tooltip,
 } from '@mantine/core'
+import { Alert, SegmentedControl, Switch } from '@mantine/core'
+import { notifications } from '@mantine/notifications'
 import { IconPrinter, IconRefresh, IconSearch } from '@tabler/icons-react'
 import { api } from '@/lib/api'
 
@@ -26,14 +28,52 @@ interface FilaVG {
   etapaId: string; opId: string; os: string; cliente: string | null; produto: string | null; descricao: string; status: string
   entrega: string | null; base: 'UNIDADE' | 'TIRAGEM'; planejado: number; produzido: number; progresso: number
   setupMin: number; operacaoMin: number; horasRestantes: number; inicioPrevisto: string | null; fimPrevisto: string | null
+  velocidadeOs: number | null; velocidadeUsada: number | null; origemTempo: 'OS' | 'MAQUINA' | 'PDF'
   segmentos: Array<{ dia: string; horas: number }>; etapaAnterior: AnteriorVG[]
 }
 interface MaquinaVG {
   id: string; codigo: string; nome: string; grupo: string; grupoCodigo: string | null; grupoPosicao: number; posicao: number
-  unidade: string; velocidade: number | null; horasDia: number | null; capacidade: Array<{ dia: string; horas: number }>; fila: FilaVG[]
+  unidade: string; velocidade: number | null; tempoPorVelocidade: boolean; horasDia: number | null; capacidade: Array<{ dia: string; horas: number }>; fila: FilaVG[]
 }
 interface AguardandoVG { opId: string; os: string; cliente: string | null; produto: string | null; entrega: string | null; cartao: string | null; parcial: boolean }
-interface DadosVG { geradoEm: string; desde: string; dias: string[]; ops: OpVG[]; maquinas: MaquinaVG[]; aguardandoCartao: AguardandoVG[] }
+interface DadosVG {
+  geradoEm: string; desde: string; dias: string[]; ops: OpVG[]; maquinas: MaquinaVG[]; aguardandoCartao: AguardandoVG[]
+  podeEditar?: boolean; simulado?: boolean
+}
+
+// ─── Simulação / edição ─────────────────────────────────────────────────────
+type Modo = 'consulta' | 'simular' | 'editar'
+interface SimCentro { velocidade?: number | null; horasDia?: number; tempoPorVelocidade?: boolean }
+interface SimEtapa { velocidade?: number | null; setupMin?: number; tiragem?: number }
+interface Simulacao { centros: Record<string, SimCentro>; etapas: Record<string, SimEtapa> }
+const SIM_VAZIA: Simulacao = { centros: {}, etapas: {} }
+const simVazia = (s: Simulacao) => !Object.keys(s.centros).length && !Object.keys(s.etapas).length
+
+/** Ações de edição passadas às abas (null = só consulta). */
+interface Edicao {
+  modo: Modo
+  alterarMaquina: (id: string, v: SimCentro) => void
+  alterarEtapa: (id: string, v: SimEtapa) => void
+}
+
+/** Campo numérico que só confirma ao sair do campo ou com Enter (não recalcula a cada tecla). */
+function CampoNumero({ valor, placeholder, onConfirmar, largura = 90, decimais = 0, desabilitado }: {
+  valor: number | null | undefined; placeholder?: string; onConfirmar: (v: number | null) => void; largura?: number; decimais?: number; desabilitado?: boolean
+}) {
+  const [txt, setTxt] = useState(valor != null ? String(valor) : '')
+  useEffect(() => { setTxt(valor != null ? String(valor) : '') }, [valor])
+  const confirmar = () => {
+    const t = txt.trim().replace(/\./g, '').replace(',', '.')
+    const n = t === '' ? null : Number(t)
+    if (n != null && (!Number.isFinite(n) || n < 0)) { setTxt(valor != null ? String(valor) : ''); return }
+    const r = n == null ? null : Math.round(n * 10 ** decimais) / 10 ** decimais
+    if (r !== (valor ?? null)) onConfirmar(r)
+  }
+  return (
+    <TextInput size="xs" w={largura} value={txt} placeholder={placeholder} disabled={desabilitado}
+      onChange={(e) => setTxt(e.currentTarget.value)} onBlur={confirmar} onKeyDown={(e) => { if (e.key === 'Enter') (e.currentTarget as HTMLInputElement).blur() }} />
+  )
+}
 
 // ─── Datas: dias inteiros (entrega = data civil; previsões = instante local) ─
 const DIA_MS = 86400000
@@ -70,11 +110,18 @@ export default function VisaoGeralProgramacaoPage() {
   })
   const [aba, setAba] = useState<string>('painel')
   const [osConsulta, setOsConsulta] = useState<string | null>(null)
+  const [modo, setModo] = useState<Modo>('consulta')
+  const [sim, setSim] = useState<Simulacao>(SIM_VAZIA)
+  const [aplicando, setAplicando] = useState(false)
+
+  const simulando = modo === 'simular' && !simVazia(sim)
 
   const carregar = useCallback(async () => {
     setCarregando(true)
     try {
-      const { data } = await api.get<DadosVG>('/pcp/visao-geral-programacao', { params: { desde } })
+      const { data } = simulando
+        ? await api.post<DadosVG>('/pcp/visao-geral-programacao/simular', { desde, simulacao: sim })
+        : await api.get<DadosVG>('/pcp/visao-geral-programacao', { params: { desde } })
       setDados(data)
       setErro(null)
     } catch (e: any) {
@@ -82,13 +129,55 @@ export default function VisaoGeralProgramacaoPage() {
     } finally {
       setCarregando(false)
     }
-  }, [desde])
+  }, [desde, simulando, sim])
 
   useEffect(() => {
     carregar()
     const t = setInterval(carregar, 60000)
     return () => clearInterval(t)
   }, [carregar])
+
+  const erroAcao = (e: any) => notifications.show({ title: 'Não foi possível salvar', message: e?.response?.data?.message || 'Erro ao salvar', color: 'red' })
+
+  // Simular: guarda a alteração só na tela. Editar: grava de verdade (vale para Gantt e Programação).
+  const alterarMaquina = useCallback(async (id: string, v: SimCentro) => {
+    if (modo === 'simular') { setSim((s) => ({ ...s, centros: { ...s.centros, [id]: { ...s.centros[id], ...v } } })); return }
+    if (modo !== 'editar') return
+    try {
+      await api.patch(`/pcp/visao-geral-programacao/maquina/${id}`, v)
+      notifications.show({ message: 'Máquina atualizada. A programação foi recalculada.', color: 'green' })
+      carregar()
+    } catch (e) { erroAcao(e) }
+  }, [modo, carregar])
+
+  const alterarEtapa = useCallback(async (id: string, v: SimEtapa) => {
+    if (modo === 'simular') { setSim((s) => ({ ...s, etapas: { ...s.etapas, [id]: { ...s.etapas[id], ...v } } })); return }
+    if (modo !== 'editar') return
+    try {
+      await api.patch(`/pcp/visao-geral-programacao/etapa/${id}`, v)
+      notifications.show({ message: 'OS atualizada. A programação foi recalculada.', color: 'green' })
+      carregar()
+    } catch (e) { erroAcao(e) }
+  }, [modo, carregar])
+
+  async function aplicarSimulacao() {
+    const temTiragem = Object.values(sim.etapas).some((e) => e.tiragem != null)
+    if (!confirm(`Gravar de verdade as alterações simuladas?\n\nVelocidades, setup e horas/dia passam a valer no Gantt e na Programação.${temTiragem ? '\nA tiragem simulada NÃO é gravada (ela vem da OP).' : ''}`)) return
+    setAplicando(true)
+    try {
+      for (const [id, v] of Object.entries(sim.centros)) await api.patch(`/pcp/visao-geral-programacao/maquina/${id}`, v)
+      for (const [id, v] of Object.entries(sim.etapas)) {
+        const { tiragem: _t, ...resto } = v
+        if (Object.keys(resto).length) await api.patch(`/pcp/visao-geral-programacao/etapa/${id}`, resto)
+      }
+      notifications.show({ message: 'Simulação aplicada na programação.', color: 'green' })
+      setSim(SIM_VAZIA)
+      setModo('consulta')
+    } catch (e) { erroAcao(e) } finally { setAplicando(false) }
+  }
+
+  const edicao: Edicao = { modo, alterarMaquina, alterarEtapa }
+  const qtdSim = Object.keys(sim.centros).length + Object.keys(sim.etapas).length
 
   useEffect(() => { try { localStorage.setItem('vg_prog_desde', desde) } catch { /* ignora */ } }, [desde])
 
@@ -100,17 +189,49 @@ export default function VisaoGeralProgramacaoPage() {
         <div>
           <Title order={3}>Visão Geral da Programação</Title>
           <Text size="xs" c="dimmed">
-            Somente consulta · dados da Programação e dos Apontamentos
+            {dados?.simulado ? 'SIMULAÇÃO (não salva)' : 'Dados da Programação e dos Apontamentos'}
             {dados && ` · ${dados.ops.length} OS · atualizado às ${new Date(dados.geradoEm).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`}
             {' · atualiza sozinha a cada minuto'}
           </Text>
         </div>
-        <Tooltip label="Atualizar agora">
-          <Button variant="default" size="xs" leftSection={carregando ? <Loader size={12} /> : <IconRefresh size={14} />} onClick={carregar}>
-            Atualizar
-          </Button>
-        </Tooltip>
+        <Group gap="sm">
+          <SegmentedControl
+            size="xs"
+            value={modo}
+            onChange={(v) => setModo(v as Modo)}
+            data={[
+              { value: 'consulta', label: 'Consulta' },
+              { value: 'simular', label: 'Simular' },
+              ...(dados?.podeEditar ? [{ value: 'editar', label: 'Editar' }] : []),
+            ]}
+          />
+          <Tooltip label="Atualizar agora">
+            <Button variant="default" size="xs" leftSection={carregando ? <Loader size={12} /> : <IconRefresh size={14} />} onClick={carregar}>
+              Atualizar
+            </Button>
+          </Tooltip>
+        </Group>
       </Group>
+
+      {modo === 'simular' && (
+        <Alert color="yellow" variant="light" p="xs">
+          <Group justify="space-between" gap="sm">
+            <Text size="sm">
+              <b>Simulação:</b> altere velocidade, setup, tiragem e horas/dia na aba Programação das máquinas. Nada é salvo: o resultado vale só nesta tela
+              (previsões, painel e carga). {qtdSim ? `${qtdSim} alteração(ões) simulada(s).` : 'Nenhuma alteração ainda.'}
+            </Text>
+            <Group gap="xs">
+              <Button size="xs" variant="default" disabled={!qtdSim} onClick={() => setSim(SIM_VAZIA)}>Descartar simulação</Button>
+              {dados?.podeEditar && <Button size="xs" color="orange" disabled={!qtdSim} loading={aplicando} onClick={aplicarSimulacao}>Aplicar de verdade</Button>}
+            </Group>
+          </Group>
+        </Alert>
+      )}
+      {modo === 'editar' && (
+        <Alert color="orange" variant="light" p="xs">
+          <Text size="sm"><b>Editar:</b> as alterações em velocidade, setup e horas/dia são gravadas na hora e valem também no Gantt e na Programação.</Text>
+        </Alert>
+      )}
 
       {erro && <Text c="red" size="sm">{erro}</Text>}
       {!dados ? (
@@ -124,7 +245,7 @@ export default function VisaoGeralProgramacaoPage() {
             <Tabs.Tab value="carga">Carga das máquinas</Tabs.Tab>
           </Tabs.List>
           <Tabs.Panel value="painel" pt="md"><Painel dados={dados} desde={desde} setDesde={setDesde} abrirOp={abrirOp} /></Tabs.Panel>
-          <Tabs.Panel value="maquinas" pt="md"><ProgramacaoMaquinas dados={dados} abrirOp={abrirOp} /></Tabs.Panel>
+          <Tabs.Panel value="maquinas" pt="md"><ProgramacaoMaquinas dados={dados} abrirOp={abrirOp} edicao={edicao} /></Tabs.Panel>
           <Tabs.Panel value="consulta" pt="md"><ConsultaOp dados={dados} os={osConsulta} setOs={setOsConsulta} /></Tabs.Panel>
           <Tabs.Panel value="carga" pt="md"><CargaMaquinas dados={dados} /></Tabs.Panel>
         </Tabs>
@@ -329,7 +450,7 @@ function gruposOrdenados(maquinas: MaquinaVG[]) {
   return [...mapa.entries()].sort((a, b) => a[1] - b[1]).map(([g]) => g)
 }
 
-function ProgramacaoMaquinas({ dados, abrirOp }: { dados: DadosVG; abrirOp: (os: string) => void }) {
+function ProgramacaoMaquinas({ dados, abrirOp, edicao }: { dados: DadosVG; abrirOp: (os: string) => void; edicao: Edicao }) {
   const grupos = useMemo(() => gruposOrdenados(dados.maquinas), [dados.maquinas])
   // A fila de espera "Aguardando cartão" fica no grupo da Cortadeira (ou no primeiro grupo).
   const grupoAguardando = dados.maquinas.find((m) => m.grupoCodigo === 'CORTADEIRA')?.grupo ?? grupos[0]
@@ -387,28 +508,52 @@ function ProgramacaoMaquinas({ dados, abrirOp }: { dados: DadosVG; abrirOp: (os:
           </ScrollArea>
         </Card>
       ) : atual ? (
-        <FilaMaquina m={atual} abrirOp={abrirOp} />
+        <FilaMaquina m={atual} abrirOp={abrirOp} edicao={edicao} />
       ) : (
         <Text c="dimmed" size="sm">Nenhuma máquina neste grupo.</Text>
       )}
       <Text size="xs" c="dimmed">
-        Filas na ordem da Programação. Início/término previstos calculados pelo mesmo motor do Gantt (turno, exceções de calendário e fila da máquina).
+        Filas na ordem da Programação. Previsão sempre de agora em diante, pelo mesmo motor do Gantt (turno, exceções de calendário e fila da máquina).
+        Horas = tiragem que falta ÷ velocidade + setup. Velocidade da OS &gt; velocidade padrão da máquina (com "Calcular pela velocidade" ligado) &gt; tempo do PDF.
         Feito = produção apontada. Quando a etapa é finalizada, a OS sai da fila e o registro continua em Consulta de OP.
       </Text>
     </Stack>
   )
 }
 
-function FilaMaquina({ m, abrirOp }: { m: MaquinaVG; abrirOp: (os: string) => void }) {
+function FilaMaquina({ m, abrirOp, edicao }: { m: MaquinaVG; abrirOp: (os: string) => void; edicao: Edicao }) {
   const total = m.fila.reduce((t, x) => t + x.horasRestantes, 0)
   const fim = m.fila.reduce<string | null>((f, x) => (x.fimPrevisto && (!f || x.fimPrevisto > f) ? x.fimPrevisto : f), null)
+  const editavel = edicao.modo !== 'consulta'
+  const simular = edicao.modo === 'simular'
   return (
-    <Card withBorder p="sm">
-      <Group gap="sm" mb={6}>
+    <Card withBorder p="sm" style={editavel ? { borderColor: simular ? 'var(--mantine-color-yellow-6)' : 'var(--mantine-color-orange-6)' } : undefined}>
+      <Group gap="md" mb={6} align="flex-end">
         <Text fw={600}>{m.nome}</Text>
         {m.unidade === 'unid.' && <Badge size="xs" variant="light">unidades</Badge>}
-        {m.horasDia != null && <Text size="xs" c="dimmed">Horas/dia: {f1(m.horasDia)}</Text>}
-        {m.velocidade != null && <Text size="xs" c="dimmed">Velocidade padrão: {nf(m.velocidade)} {m.unidade}/h</Text>}
+        {editavel ? (
+          <>
+            <div>
+              <Text size="10px" c="dimmed">Horas/dia</Text>
+              <CampoNumero valor={m.horasDia} largura={70} decimais={1} placeholder="10"
+                onConfirmar={(v) => v != null && v >= 1 && v <= 24 && edicao.alterarMaquina(m.id, { horasDia: v })} />
+            </div>
+            <div>
+              <Text size="10px" c="dimmed">Velocidade padrão ({m.unidade}/h)</Text>
+              <CampoNumero valor={m.velocidade} largura={110} placeholder="sem velocidade"
+                onConfirmar={(v) => edicao.alterarMaquina(m.id, v ? { velocidade: v, tempoPorVelocidade: true } : { velocidade: null, tempoPorVelocidade: false })} />
+            </div>
+            <Tooltip label="Ligado: o tempo das OS sai de tiragem ÷ velocidade. Desligado: usa o tempo que veio do PDF (salvo OS com velocidade própria).">
+              <Switch size="xs" label="Calcular pela velocidade" checked={m.tempoPorVelocidade}
+                onChange={(e) => edicao.alterarMaquina(m.id, { tempoPorVelocidade: e.currentTarget.checked })} />
+            </Tooltip>
+          </>
+        ) : (
+          <>
+            {m.horasDia != null && <Text size="xs" c="dimmed">Horas/dia: {f1(m.horasDia)}</Text>}
+            {m.velocidade != null && <Text size="xs" c="dimmed">Velocidade padrão: {nf(m.velocidade)} {m.unidade}/h{m.tempoPorVelocidade ? '' : ' (não usada)'}</Text>}
+          </>
+        )}
         <Text size="xs" c="dimmed">Total: {f1(total)} h{fim ? ` · fila termina em ` : ''}{fim && <b>{fmtDataHora(fim)}</b>}</Text>
       </Group>
       <ScrollArea>
@@ -416,7 +561,7 @@ function FilaMaquina({ m, abrirOp }: { m: MaquinaVG; abrirOp: (os: string) => vo
           <Table.Thead>
             <Table.Tr>
               <Table.Th>#</Table.Th><Table.Th>OS</Table.Th><Table.Th>Cliente / Produto</Table.Th><Table.Th>Entrega</Table.Th>
-              <Table.Th>Tiragem ({m.unidade})</Table.Th><Table.Th>Setup (h)</Table.Th><Table.Th>{m.unidade === 'unid.' ? 'Unid.' : 'Folhas'} feitas</Table.Th>
+              <Table.Th>Tiragem ({m.unidade})</Table.Th><Table.Th>Veloc. ({m.unidade}/h)</Table.Th><Table.Th>Setup (h)</Table.Th><Table.Th>{m.unidade === 'unid.' ? 'Unid.' : 'Folhas'} feitas</Table.Th>
               <Table.Th>Horas rest.</Table.Th><Table.Th>Início / Término previsto</Table.Th><Table.Th>Situação</Table.Th><Table.Th>Etapa anterior</Table.Th>
             </Table.Tr>
           </Table.Thead>
@@ -440,8 +585,25 @@ function FilaMaquina({ m, abrirOp }: { m: MaquinaVG; abrirOp: (os: string) => vo
                   </Table.Td>
                   <Table.Td>{x.cliente}<Text size="xs" c="dimmed">{x.produto}</Text></Table.Td>
                   <Table.Td style={{ whiteSpace: 'nowrap' }}>{fmtDia(ent)}</Table.Td>
-                  <Table.Td ta="right">{nf(x.planejado)}</Table.Td>
-                  <Table.Td ta="right">{x.setupMin ? f1(x.setupMin / 60) : ''}</Table.Td>
+                  <Table.Td ta="right">
+                    {simular
+                      ? <CampoNumero valor={x.planejado} largura={90} onConfirmar={(v) => v && edicao.alterarEtapa(x.etapaId, { tiragem: v })} />
+                      : nf(x.planejado)}
+                  </Table.Td>
+                  <Table.Td ta="right">
+                    {editavel && x.status !== 'CONCLUIDA'
+                      ? <CampoNumero valor={x.velocidadeOs} largura={80} placeholder={x.velocidadeUsada != null ? nf(x.velocidadeUsada) : m.velocidade != null ? nf(m.velocidade) : 'PDF'}
+                          onConfirmar={(v) => edicao.alterarEtapa(x.etapaId, { velocidade: v })} />
+                      : x.velocidadeUsada != null
+                        ? <Tooltip label={x.origemTempo === 'OS' ? 'Velocidade desta OS' : 'Velocidade padrão da máquina'}><Text span size="sm" fw={x.origemTempo === 'OS' ? 700 : undefined}>{nf(x.velocidadeUsada)}</Text></Tooltip>
+                        : <Tooltip label="Sem velocidade: tempo que veio do PDF da OP"><Text span size="xs" c="dimmed">PDF</Text></Tooltip>}
+                  </Table.Td>
+                  <Table.Td ta="right">
+                    {editavel && x.status !== 'CONCLUIDA'
+                      ? <CampoNumero valor={Math.round((x.setupMin / 60) * 100) / 100} largura={60} decimais={2}
+                          onConfirmar={(v) => edicao.alterarEtapa(x.etapaId, { setupMin: Math.round((v ?? 0) * 60) })} />
+                      : x.setupMin ? f1(x.setupMin / 60) : ''}
+                  </Table.Td>
                   <Table.Td>
                     {nf(x.produzido)}
                     <Text size="xs" c="dimmed">{Math.round(x.progresso)}% · faltam {nf(Math.max(0, x.planejado - x.produzido))}</Text>
@@ -466,7 +628,7 @@ function FilaMaquina({ m, abrirOp }: { m: MaquinaVG; abrirOp: (os: string) => vo
                 </Table.Tr>
               )
             })}
-            {!m.fila.length && <Table.Tr><Table.Td colSpan={11}><Text size="sm" c="dimmed">Fila vazia.</Text></Table.Td></Table.Tr>}
+            {!m.fila.length && <Table.Tr><Table.Td colSpan={12}><Text size="sm" c="dimmed">Fila vazia.</Text></Table.Td></Table.Tr>}
           </Table.Tbody>
         </Table>
       </ScrollArea>

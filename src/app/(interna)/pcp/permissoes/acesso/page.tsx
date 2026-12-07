@@ -32,6 +32,7 @@ const ACOES_POR_MENU: Record<string, string[]> = {
   'ordens-producao': ['visualizar', 'criar', 'editar', 'excluir', 'alterar-status', 'cancelar'],
   'importar-op': ['visualizar', 'importar', 'confirmar'],
   'programacao': ['visualizar', 'iniciar', 'finalizar', 'pausar', 'apontar', 'mover', 'desmembrar'],
+  'visao-geral-programacao': ['visualizar', 'editar'],
   'liberacoes': ['visualizar', 'criar', 'separar', 'entregar'],
   'cadastros': ['visualizar', 'criar', 'editar', 'excluir'],
   'configuracao': ['visualizar', 'editar'],
