@@ -10,7 +10,7 @@ import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
 import {
   Badge, Box, Button, Card, Group, Loader, Paper, Progress, ScrollArea, Select, SimpleGrid, Stack, Table, Tabs, Text, TextInput, Title, Tooltip,
 } from '@mantine/core'
-import { Alert, SegmentedControl, Switch } from '@mantine/core'
+import { Alert, Modal, SegmentedControl, Switch, Textarea } from '@mantine/core'
 import { notifications } from '@mantine/notifications'
 import { IconPrinter, IconRefresh, IconSearch } from '@tabler/icons-react'
 import { api } from '@/lib/api'
@@ -47,6 +47,10 @@ interface SimCentro { velocidade?: number | null; horasDia?: number; tempoPorVel
 interface SimEtapa { velocidade?: number | null; setupMin?: number; tiragem?: number }
 interface Simulacao { centros: Record<string, SimCentro>; etapas: Record<string, SimEtapa> }
 const SIM_VAZIA: Simulacao = { centros: {}, etapas: {} }
+interface CenarioVG {
+  id: string; nome: string; descricao: string | null; simulacao: Partial<Simulacao>; alteracoes: number
+  criadoPor: string | null; criadoEm: string; atualizadoEm: string; aplicadoEm: string | null; aplicadoPor: string | null
+}
 const simVazia = (s: Simulacao) => !Object.keys(s.centros).length && !Object.keys(s.etapas).length
 
 /** Ações de edição passadas às abas (null = só consulta). */
@@ -170,14 +174,72 @@ export default function VisaoGeralProgramacaoPage() {
         const { tiragem: _t, ...resto } = v
         if (Object.keys(resto).length) await api.patch(`/pcp/visao-geral-programacao/etapa/${id}`, resto)
       }
+      if (cenarioAtual) await api.post(`/pcp/visao-geral-programacao/cenarios/${cenarioAtual.id}/aplicado`, {}).catch(() => undefined)
       notifications.show({ message: 'Simulação aplicada na programação.', color: 'green' })
       setSim(SIM_VAZIA)
+      setCenarioAtual(null)
       setModo('consulta')
     } catch (e) { erroAcao(e) } finally { setAplicando(false) }
   }
 
   const edicao: Edicao = { modo, alterarMaquina, alterarEtapa }
   const qtdSim = Object.keys(sim.centros).length + Object.keys(sim.etapas).length
+
+  // ── Cenários salvos ──────────────────────────────────────────────────────────
+  const [cenarios, setCenarios] = useState<CenarioVG[]>([])
+  const [cenarioAtual, setCenarioAtual] = useState<CenarioVG | null>(null)
+  const [salvarAberto, setSalvarAberto] = useState(false)
+  const [nomeCenario, setNomeCenario] = useState('')
+  const [descCenario, setDescCenario] = useState('')
+  const [comoNovo, setComoNovo] = useState(true)
+  const [salvandoCenario, setSalvandoCenario] = useState(false)
+
+  const carregarCenarios = useCallback(async () => {
+    try { setCenarios((await api.get<CenarioVG[]>('/pcp/visao-geral-programacao/cenarios')).data) } catch { /* sem cenários */ }
+  }, [])
+  useEffect(() => { if (modo === 'simular') carregarCenarios() }, [modo, carregarCenarios])
+
+  function abrirCenario(id: string | null) {
+    const c = cenarios.find((x) => x.id === id) ?? null
+    if (qtdSim && !confirm('Abrir outro cenário descarta as alterações que não foram salvas. Continuar?')) return
+    setCenarioAtual(c)
+    setSim(c ? { centros: c.simulacao.centros ?? {}, etapas: c.simulacao.etapas ?? {} } : SIM_VAZIA)
+  }
+
+  function iniciarSalvar() {
+    setNomeCenario(cenarioAtual?.nome ?? '')
+    setDescCenario(cenarioAtual?.descricao ?? '')
+    setComoNovo(!cenarioAtual)
+    setSalvarAberto(true)
+  }
+
+  async function salvarCenario() {
+    if (!nomeCenario.trim()) return
+    setSalvandoCenario(true)
+    try {
+      const body = { nome: nomeCenario.trim(), descricao: descCenario.trim() || null, simulacao: sim }
+      if (cenarioAtual && !comoNovo) {
+        await api.put(`/pcp/visao-geral-programacao/cenarios/${cenarioAtual.id}`, body)
+        setCenarioAtual({ ...cenarioAtual, nome: body.nome, descricao: body.descricao, simulacao: sim })
+      } else {
+        const { data } = await api.post<{ id: string }>('/pcp/visao-geral-programacao/cenarios', body)
+        setCenarioAtual({ id: data.id, nome: body.nome, descricao: body.descricao, simulacao: sim, alteracoes: qtdSim, criadoPor: null, criadoEm: new Date().toISOString(), atualizadoEm: new Date().toISOString(), aplicadoEm: null, aplicadoPor: null })
+      }
+      notifications.show({ message: `Cenário "${body.nome}" salvo. Nada foi aplicado na produção.`, color: 'green' })
+      setSalvarAberto(false)
+      carregarCenarios()
+    } catch (e) { erroAcao(e) } finally { setSalvandoCenario(false) }
+  }
+
+  async function excluirCenario() {
+    if (!cenarioAtual || !confirm(`Excluir o cenário "${cenarioAtual.nome}"?`)) return
+    try {
+      await api.delete(`/pcp/visao-geral-programacao/cenarios/${cenarioAtual.id}`)
+      setCenarioAtual(null)
+      setSim(SIM_VAZIA)
+      carregarCenarios()
+    } catch (e) { erroAcao(e) }
+  }
 
   useEffect(() => { try { localStorage.setItem('vg_prog_desde', desde) } catch { /* ignora */ } }, [desde])
 
@@ -221,12 +283,44 @@ export default function VisaoGeralProgramacaoPage() {
               (previsões, painel e carga). {qtdSim ? `${qtdSim} alteração(ões) simulada(s).` : 'Nenhuma alteração ainda.'}
             </Text>
             <Group gap="xs">
-              <Button size="xs" variant="default" disabled={!qtdSim} onClick={() => setSim(SIM_VAZIA)}>Descartar simulação</Button>
+              <Select
+                size="xs" w={240} clearable searchable placeholder="Abrir cenário salvo…"
+                value={cenarioAtual?.id ?? null}
+                onChange={abrirCenario}
+                data={cenarios.map((c) => ({
+                  value: c.id,
+                  label: `${c.nome} · ${c.alteracoes} alt.${c.criadoPor ? ` · ${c.criadoPor}` : ''}${c.aplicadoEm ? ' · aplicado' : ''}`,
+                }))}
+                nothingFoundMessage="Nenhum cenário salvo"
+              />
+              <Button size="xs" variant="light" disabled={!qtdSim} onClick={iniciarSalvar}>Salvar cenário</Button>
+              {cenarioAtual && <Button size="xs" variant="subtle" color="red" onClick={excluirCenario}>Excluir</Button>}
+              <Button size="xs" variant="default" disabled={!qtdSim} onClick={() => { setSim(SIM_VAZIA); setCenarioAtual(null) }}>Descartar simulação</Button>
               {dados?.podeEditar && <Button size="xs" color="orange" disabled={!qtdSim} loading={aplicando} onClick={aplicarSimulacao}>Aplicar de verdade</Button>}
             </Group>
           </Group>
         </Alert>
       )}
+      {modo === 'simular' && cenarioAtual && (
+        <Text size="xs" c="dimmed">
+          Cenário aberto: <b>{cenarioAtual.nome}</b>{cenarioAtual.descricao ? ` — ${cenarioAtual.descricao}` : ''}
+          {cenarioAtual.aplicadoEm ? ` · aplicado em ${new Date(cenarioAtual.aplicadoEm).toLocaleString('pt-BR')}${cenarioAtual.aplicadoPor ? ` por ${cenarioAtual.aplicadoPor}` : ''}` : ''}
+        </Text>
+      )}
+      <Modal opened={salvarAberto} onClose={() => setSalvarAberto(false)} title="Salvar cenário de simulação" centered>
+        <Stack gap="sm">
+          <Text size="xs" c="dimmed">O cenário guarda só as alterações simuladas ({qtdSim}). Não muda o Gantt nem a Programação até alguém clicar em Aplicar de verdade.</Text>
+          <TextInput label="Nome" placeholder="Ex.: CD-5 a 6.000 folhas/h + 16h/dia" value={nomeCenario} onChange={(e) => setNomeCenario(e.currentTarget.value)} maxLength={120} data-autofocus />
+          <Textarea label="Observação (opcional)" autosize minRows={2} value={descCenario} onChange={(e) => setDescCenario(e.currentTarget.value)} />
+          {cenarioAtual && (
+            <Switch label={`Salvar como novo cenário (desligado: atualiza "${cenarioAtual.nome}")`} checked={comoNovo} onChange={(e) => setComoNovo(e.currentTarget.checked)} />
+          )}
+          <Group justify="flex-end">
+            <Button variant="default" onClick={() => setSalvarAberto(false)}>Cancelar</Button>
+            <Button onClick={salvarCenario} loading={salvandoCenario} disabled={!nomeCenario.trim()}>Salvar</Button>
+          </Group>
+        </Stack>
+      </Modal>
       {modo === 'editar' && (
         <Alert color="orange" variant="light" p="xs">
           <Text size="sm"><b>Editar:</b> as alterações em velocidade, setup e horas/dia são gravadas na hora e valem também no Gantt e na Programação.</Text>

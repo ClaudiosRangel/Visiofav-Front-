@@ -521,10 +521,12 @@ export default function GanttProducaoPage() {
   // atual, intacto). 'reordenar' = arrastar troca a ORDEM da fila da máquina
   // (PATCH /pcp/etapas/reordenar), sem travar no tempo. Toggle no cabeçalho
   // para eliminar ambiguidade entre as duas interações de drag.
-  const [modoGantt, setModoGantt] = useState<'reagendar' | 'reordenar'>('reagendar')
+  // Padrão = 'reordenar': arrastar só muda a ordem da fila (sem travar data). Travar é uma
+  // decisão explícita (menu → Travar nesta data / Enviar para data…), como nos APS de mercado.
+  const [modoGantt, setModoGantt] = useState<'reagendar' | 'reordenar'>('reordenar')
   // modoRef vivo (igual ao ppmRef): os handlers de pointer são useCallback e
   // capturam o valor no momento da criação; o ref garante que leiam o modo ATUAL.
-  const modoRef = useRef<'reagendar' | 'reordenar'>('reagendar')
+  const modoRef = useRef<'reagendar' | 'reordenar'>('reordenar')
   modoRef.current = modoGantt
   // Evita duplo-disparo do reordenar enquanto persiste.
   const [reordenandoFila, setReordenandoFila] = useState(false)
@@ -675,6 +677,31 @@ export default function GanttProducaoPage() {
     try {
       await api.patch(`/pcp/etapas/${etapaId}/destravar`, {})
       notifications.show({ title: 'Etapa destravada', message: 'Agenda volta ao cálculo automático.', color: 'blue' })
+      await carregar()
+    } catch (e: any) {
+      notifications.show({ title: 'Erro', message: e?.response?.data?.message || 'Falha ao destravar.', color: 'red' })
+    } finally {
+      setSalvandoAgenda(false)
+    }
+  }
+
+  /** Quantas etapas ativas estão com a data travada (âncora). */
+  const qtdTravadas = useMemo(
+    () => timeline.reduce((t, op) => t + op.etapas.filter((e) => e.agendaTravada && e.status !== 'CONCLUIDA').length, 0),
+    [timeline],
+  )
+
+  /** Destrava todas as datas travadas (voltam à fila da máquina). */
+  async function destravarTodas() {
+    if (!confirm(`Destravar as ${qtdTravadas} OPs com data travada?\n\nElas voltam ao cálculo automático pela ordem da fila de cada máquina.`)) return
+    setSalvandoAgenda(true)
+    try {
+      const { data } = await api.post('/pcp/etapas/destravar-todas', {})
+      notifications.show({
+        title: 'Datas destravadas',
+        message: `${data.destravadas} etapa(s) destravada(s).${data.semPermissao ? ` ${data.semPermissao} sem permissão de mover.` : ''}`,
+        color: 'blue',
+      })
       await carregar()
     } catch (e: any) {
       notifications.show({ title: 'Erro', message: e?.response?.data?.message || 'Falha ao destravar.', color: 'red' })
@@ -1587,7 +1614,7 @@ export default function GanttProducaoPage() {
           <Tooltip
             multiline
             w={280}
-            label="Reagendar: arrastar no tempo trava a etapa naquela data. Reordenar fila: arrastar um bloco sobre outro da mesma máquina troca a ordem da fila dela."
+            label="Reordenar fila (padrão): arrastar um bloco sobre outro da mesma máquina muda a ordem da fila e o Gantt recalcula, sem travar nada. Arrastar e travar data: soltar a barra num horário TRAVA a etapa nessa data. Para travar uma OP específica, use o botão direito → Travar nesta data / Enviar para data…"
           >
             <Group gap={4} wrap="nowrap">
               <IconInfoCircle size={14} color="var(--mantine-color-dimmed)" />
@@ -1597,12 +1624,19 @@ export default function GanttProducaoPage() {
                 disabled={reordenandoFila || salvandoAgenda}
                 onChange={(v) => setModoGantt(v as 'reagendar' | 'reordenar')}
                 data={[
-                  { value: 'reagendar', label: (<Group gap={4} wrap="nowrap"><IconArrowsLeftRight size={13} /><span>Reagendar</span></Group>) },
                   { value: 'reordenar', label: (<Group gap={4} wrap="nowrap"><IconArrowsSort size={13} /><span>Reordenar fila</span></Group>) },
+                  { value: 'reagendar', label: (<Group gap={4} wrap="nowrap"><IconArrowsLeftRight size={13} /><span>Arrastar e travar data</span></Group>) },
                 ]}
               />
             </Group>
           </Tooltip>
+          {qtdTravadas > 0 && (
+            <Tooltip label="Remove a trava de data de todas as OPs: voltam ao cálculo automático pela fila da máquina.">
+              <Button size="xs" variant="light" color="orange" leftSection={<IconLockOpen size={13} />} loading={salvandoAgenda} onClick={destravarTodas}>
+                Destravar todas ({qtdTravadas})
+              </Button>
+            </Tooltip>
+          )}
           {/* Modo de visualização: Gantt (barras) ou Mapa de carga (visão geral). */}
           <SegmentedControl
             size="xs"
