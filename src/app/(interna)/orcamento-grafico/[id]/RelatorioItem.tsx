@@ -35,6 +35,9 @@ interface RelatorioSecaoLinha {
   variavel?: number | null
   unitario?: number | null
   subtotal: number
+  formato?: string | null
+  folhas?: number | null
+  aviso?: string | null
 }
 
 interface RelatorioPlano {
@@ -166,6 +169,20 @@ function fmtPerc(val: number | string | null | undefined): string {
   return `${num.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`
 }
 
+/** Horas decimais → h:mm (como no pré-cálculo). */
+function fmtHora(val: number | null | undefined): string {
+  if (val == null || !Number.isFinite(Number(val))) return '—'
+  const min = Math.round(Number(val) * 60)
+  return `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`
+}
+
+/** Quantidade da linha conforme a unidade: horas em h:mm, kg com 2 casas, demais inteiro. */
+function fmtQtd(val: number | null | undefined, unidade?: string): string {
+  if (val == null) return '—'
+  if (unidade === 'H') return fmtHora(val)
+  return Number(val).toLocaleString('pt-BR', { minimumFractionDigits: unidade === 'KG' || unidade === 'M2' ? 2 : 0, maximumFractionDigits: unidade === 'KG' || unidade === 'M2' ? 2 : 4 })
+}
+
 function fmtNum(val: number | string | null | undefined): string {
   if (val == null) return '—'
   const num = typeof val === 'string' ? parseFloat(val) : val
@@ -205,10 +222,18 @@ function SecaoLinhas({ titulo, linhas }: { titulo: string; linhas?: RelatorioSec
         <Table.Tbody>
           {linhas.map((l, i) => (
             <Table.Tr key={i}>
-              <Table.Td>{l.item}</Table.Td>
+              <Table.Td>
+                <Text size="xs" fw={500}>{l.item}</Text>
+                {(l.formato || l.folhas != null) && (
+                  <Text size="10px" c="dimmed">
+                    {[l.formato ? `Formato ${l.formato}` : null, l.folhas != null ? `${fmtNum(l.folhas)} folhas` : null].filter(Boolean).join(' · ')}
+                  </Text>
+                )}
+                {l.aviso && <Text size="10px" c="orange">{l.aviso}</Text>}
+              </Table.Td>
               <Table.Td>{l.unidade || '—'}</Table.Td>
-              <Table.Td ta="right">{l.fixo != null ? fmtMoeda(l.fixo) : '—'}</Table.Td>
-              <Table.Td ta="right">{l.variavel != null ? fmtMoeda(l.variavel) : '—'}</Table.Td>
+              <Table.Td ta="right">{fmtQtd(l.fixo, l.unidade ?? undefined)}</Table.Td>
+              <Table.Td ta="right">{fmtQtd(l.variavel, l.unidade ?? undefined)}</Table.Td>
               <Table.Td ta="right">{l.unitario != null ? fmtMoeda(l.unitario) : '—'}</Table.Td>
               <Table.Td ta="right" fw={600}>{fmtMoeda(l.subtotal)}</Table.Td>
             </Table.Tr>

@@ -184,7 +184,7 @@ export interface ItemParaEditar {
    */
   resultadoCalculo?:
     | {
-        papel?: { precoKg?: number } | null
+        papel?: { precoKg?: number; pesoKg?: number; custo?: number } | null
         custoProducao?: number
         custoTotal?: number
         cevPerc?: number
@@ -225,6 +225,12 @@ export function itemParaForm(
   let precoKgCarregado = 0
   if (item.resultadoCalculo?.papel?.precoKg) {
     precoKgCarregado = Number(item.resultadoCalculo.papel.precoKg)
+  }
+  // Sem o preço gravado: deduz do custo ÷ peso do último cálculo; só então o provisório 4,50.
+  if (precoKgCarregado <= 0) {
+    const peso = Number(item.resultadoCalculo?.papel?.pesoKg ?? 0)
+    const custo = Number(item.resultadoCalculo?.papel?.custo ?? 0)
+    if (peso > 0 && custo > 0) precoKgCarregado = Math.round((custo / peso) * 10000) / 10000
   }
   if (precoKgCarregado <= 0) precoKgCarregado = 4.5
 
