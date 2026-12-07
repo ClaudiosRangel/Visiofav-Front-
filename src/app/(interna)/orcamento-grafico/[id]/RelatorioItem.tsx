@@ -72,6 +72,7 @@ interface RelatorioPlano {
 }
 
 interface RelatorioMargem {
+  selecionada?: boolean | null
   markupPerc?: number | null
   margemValor?: number | null
   cmPerc?: number | null
@@ -135,6 +136,8 @@ interface RelatorioOrcamento {
     pisCofins?: number | null
     comissoes?: number | null
     impostoIpi?: number | null
+    impostos?: number | null
+    despAdm?: number | null
     totalPerc?: number | null
   }
   prazos?: {
@@ -553,6 +556,9 @@ export default function RelatorioItem({
           <Text fw={600} size="sm" mb="sm">CEV (Custos e Encargos de Venda)</Text>
           <Table fz="sm">
             <Table.Tbody>
+              {cev.impostos != null && (
+                <Table.Tr><Table.Td>Impostos</Table.Td><Table.Td ta="right">{fmtPerc(cev.impostos)}</Table.Td></Table.Tr>
+              )}
               {cev.icms != null && (
                 <Table.Tr><Table.Td>ICMS</Table.Td><Table.Td ta="right">{fmtPerc(cev.icms)}</Table.Td></Table.Tr>
               )}
@@ -567,6 +573,9 @@ export default function RelatorioItem({
               )}
               {cev.comissoes != null && (
                 <Table.Tr><Table.Td>Comissões</Table.Td><Table.Td ta="right">{fmtPerc(cev.comissoes)}</Table.Td></Table.Tr>
+              )}
+              {!!cev.despAdm && (
+                <Table.Tr><Table.Td>Desp. Administrativas</Table.Td><Table.Td ta="right">{fmtPerc(cev.despAdm)}</Table.Td></Table.Tr>
               )}
               <Table.Tr>
                 <Table.Td fw={600}>Total CEV</Table.Td>
@@ -648,8 +657,11 @@ export default function RelatorioItem({
                   const primeiroMilUnit = m.primeiroMil?.precoUnitario ?? null
                   const milSeguinteUnit = m.milSeguinte?.precoUnitario ?? null
                   return (
-                    <Table.Tr key={i}>
-                      <Table.Td ta="right">{fmtPerc(m.markupPerc)}</Table.Td>
+                    <Table.Tr key={i} fw={m.selecionada ? 700 : undefined} bg={m.selecionada ? 'var(--mantine-color-green-light)' : undefined}>
+                      <Table.Td ta="right">
+                        {fmtPerc(m.markupPerc)}
+                        {m.selecionada && <Badge ml={6} size="xs" color="green" variant="filled">usada</Badge>}
+                      </Table.Td>
                       <Table.Td ta="right">{fmtMoeda(m.margemValor)}</Table.Td>
                       <Table.Td ta="right">{fmtPerc(m.cmPerc)}</Table.Td>
                       <Table.Td ta="right">{fmtMoeda(m.cmValor)}</Table.Td>
