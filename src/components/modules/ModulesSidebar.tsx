@@ -113,8 +113,9 @@ export default function ModulesSidebar({ collapsed, onToggle, isAdmin, onCleanup
         <SidebarItem icon={IconChartBar} label="Relatórios" onClick={() => router.push('/relatorios')} />
         <SidebarItem icon={IconChartColumn} label="Indicadores" onClick={() => router.push('/indicadores')} />
 
-        <Divider my="sm" label="ADMINISTRAÇÃO" labelPosition="left" styles={{ label: { fontSize: 10, fontWeight: 600, color: '#9CA3AF', letterSpacing: '0.05em' } }} />
+        {(perfilAtual !== 'OPERADOR') && <Divider my="sm" label="ADMINISTRAÇÃO" labelPosition="left" styles={{ label: { fontSize: 10, fontWeight: 600, color: '#9CA3AF', letterSpacing: '0.05em' } }} />}
 
+        {(perfilAtual !== 'OPERADOR') && (<>
         {/* Configurações com sub-menu */}
         <UnstyledButton
           onClick={() => setConfigOpen(!configOpen)}
@@ -146,10 +147,15 @@ export default function ModulesSidebar({ collapsed, onToggle, isAdmin, onCleanup
             )}
           </Stack>
         </Collapse>
+        </>)}
 
-        <SidebarItem icon={IconUsers} label="Usuários" onClick={() => router.push('/configurador/usuarios')} />
-        <SidebarItem icon={IconShieldCheck} label="Permissões" onClick={() => router.push('/permissoes')} />
-        <SidebarItem icon={IconFileText} label="Logs" onClick={() => router.push('/logs')} />
+        {(perfilAtual !== 'OPERADOR') && (
+          <>
+            <SidebarItem icon={IconUsers} label="Usuários" onClick={() => router.push('/configurador/usuarios')} />
+            <SidebarItem icon={IconShieldCheck} label="Permissões" onClick={() => router.push('/permissoes')} />
+            <SidebarItem icon={IconFileText} label="Logs" onClick={() => router.push('/logs')} />
+          </>
+        )}
       </Stack>
 
       {/* Footer */}

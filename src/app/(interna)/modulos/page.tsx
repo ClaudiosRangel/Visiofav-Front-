@@ -147,7 +147,10 @@ export default function ModulosPage() {
   const perfil = getUserPerfil()
   const modulosVisiveis = MODULOS_CONFIG.filter(
     (m) => {
-      if (m.modulo === 'CONFIGURADOR') return true
+      // Configurador: oculto apenas para o perfil OPERADOR (supervisores seguem com acesso).
+      if (m.modulo === 'CONFIGURADOR') return perfil !== 'OPERADOR'
+      // Fiscal: a tela de Usuários grava FISCAL; o card histórico usa CTE.
+      if (m.modulo === 'CTE') return modulos.includes('CTE') || modulos.includes('FISCAL')
       // Portal Representante: visível para ADMIN/SUPER_ADMIN OU para quem recebeu
       // a permissão do módulo (Configurador → Usuários).
       if (m.modulo === 'PORTAL_REPRESENTANTE') {
