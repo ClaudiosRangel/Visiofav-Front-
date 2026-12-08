@@ -24,6 +24,8 @@ interface CatalogoComercial {
   acabamentos: Array<{ id: string; codigo: string; nome: string }>
   acondicionamentos: Array<{ id: string; nome: string }>
   suportes: Array<{ id: string; descricao: string; tipoSuporte: string; gramaturas: string[] }>
+  /** Opções definidas na aba Microondulados do Catálogo do Portal. */
+  microondulados?: Array<{ id: string; descricao: string; tipoSuporte: string; gramaturas: string[] }>
   prazos: Array<{ id: string; descricao: string }>
 }
 
@@ -248,7 +250,7 @@ export default function NovaSolicitacaoPage() {
   const [pdfs, setPdfs] = useState<File[]>([])
   const [w, setWega] = useState({
     mercado: '', ufOrigem: '', cidade: '', produtoNome: '',
-    tipoEntrega: 'UNICA' as 'UNICA' | 'FRACIONADA', entregaFracionadaDias: '',
+    tipoEntrega: 'UNICA' as 'UNICA' | 'FRACIONADA', entregaFracionadaDias: '', dataEntrega: '',
     prazoPagamentoId: '', variacoesArte: '', cartaoFsc: false, corteInternoVerso: false, passtime: false,
     numeroMatriz: '', acondicionamento: '', quantidadePorVolume: '', quemEnviaProposta: '' as '' | 'REPRESENTANTE' | 'EMPRESA',
     anexo1Url: '', anexo2Url: '', discriminacao: '', entregaEndereco: '',
@@ -308,7 +310,8 @@ export default function NovaSolicitacaoPage() {
   const acabamentosOptions = (catalogo?.acabamentos ?? []).map((a) => ({ value: a.id, label: a.nome }))
   const prazoOptions = (catalogo?.prazos ?? []).map((p) => ({ value: p.id, label: p.descricao }))
   const acondicionamentoOptions = useMemo(() => {
-    const nomes = [...(catalogo?.acondicionamentos ?? []).map((a) => a.nome), ...SUG_ACONDICIONAMENTO]
+    const doCatalogo = (catalogo?.acondicionamentos ?? []).map((a) => a.nome)
+    const nomes = doCatalogo.length > 0 ? doCatalogo : [...SUG_ACONDICIONAMENTO]
     return Array.from(new Set(nomes.map((n) => n.trim()).filter(Boolean)))
   }, [catalogo])
 
@@ -322,12 +325,15 @@ export default function NovaSolicitacaoPage() {
     const todos = catalogo?.suportes ?? []
     const micro = todos.filter((s) => /MICRO/i.test(s.tipoSuporte))
     const cartao = todos.filter((s) => !/MICRO/i.test(s.tipoSuporte))
-    const lista = funcao === 'Microondulado' ? (micro.length ? micro : todos) : (cartao.length ? cartao : todos)
+    const definidos = catalogo?.microondulados ?? []
+    const lista = funcao === 'Microondulado'
+      ? (definidos.length ? definidos : micro.length ? micro : todos)
+      : (cartao.length ? cartao : todos)
     const atual = camadas[camadasDef.indexOf(funcao)]?.suporte
     return Array.from(new Set([...lista.map((s) => s.descricao), ...(atual ? [atual] : [])]))
   }
   function gramaturasDe(suporte: string) {
-    const s = (catalogo?.suportes ?? []).find((x) => x.descricao === suporte)
+    const s = [...(catalogo?.microondulados ?? []), ...(catalogo?.suportes ?? [])].find((x) => x.descricao === suporte)
     return s?.gramaturas ?? []
   }
 
@@ -404,6 +410,7 @@ export default function NovaSolicitacaoPage() {
         ...(w.produtoNome.trim() ? { produtoNome: w.produtoNome.trim() } : {}),
         tipoEntrega: w.tipoEntrega,
         ...(w.tipoEntrega === 'FRACIONADA' ? { entregaFracionadaDias: w.entregaFracionadaDias.trim() } : {}),
+      ...(w.dataEntrega ? { dataEntrega: w.dataEntrega } : {}),
         entregaMesmoEndereco,
         ...(!entregaMesmoEndereco ? { entregaEndereco: w.entregaEndereco.trim() } : {}),
         quemEnviaProposta: w.quemEnviaProposta as 'REPRESENTANTE' | 'EMPRESA',
@@ -832,6 +839,9 @@ export default function NovaSolicitacaoPage() {
                 )}
               </SimpleGrid>
 
+              <TextInput type="date" label="Data de entrega" description="Quando o cliente precisa receber"
+                min={new Date(Date.now() - 3 * 3600 * 1000).toISOString().slice(0, 10)}
+                value={w.dataEntrega} onChange={(e) => setW('dataEntrega', e.currentTarget.value)} />
               <Switch label="Entrega no mesmo endereço do CNPJ" checked={entregaMesmoEndereco}
                 onChange={(e) => setEntregaMesmoEndereco(e.currentTarget.checked)} />
               {!entregaMesmoEndereco && (

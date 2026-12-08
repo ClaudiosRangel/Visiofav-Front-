@@ -38,7 +38,7 @@ export const SUG_ACABAMENTOS = [
 ]
 
 // #24 Acondicionamento
-export const SUG_ACONDICIONAMENTO = ['Caixa', 'Pacote', 'Cintado', 'Opcional']
+export const SUG_ACONDICIONAMENTO = ['Caixa Padrão', 'Caixa Opcional', 'Palete', 'Pacote']
 
 // #14 Especificação (temperatura/uso)
 export const SUG_ESPECIFICACAO = ['Comum', 'Congelado', 'Forno']

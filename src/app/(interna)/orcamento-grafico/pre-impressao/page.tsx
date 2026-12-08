@@ -21,6 +21,7 @@ import AprovacaoEtapaPanel from '@/components/comercial/AprovacaoEtapaPanel'
 import FluxoPedidoBanner from '@/components/comercial/FluxoPedidoBanner'
 import MateriaisPedidoPanel from '@/components/comercial/MateriaisPedidoPanel'
 import SiglaAcabadoField from '@/components/comercial/SiglaAcabadoField'
+import ResumoTecnicoCompacto from '@/components/comercial/ResumoTecnicoCompacto'
 
 
 interface FichaForm {
@@ -49,6 +50,18 @@ interface ResumoPedido {
   totalRelevantes: number
   setorResponsavel: string | null
   tempoParadoMinutos: number | null
+  tipoEmbalagem?: string | null
+  quantidade?: number | null
+  tiragens?: string | null
+  cartao?: string | null
+  gramatura?: string | null
+  medidas?: string | null
+  acabamentos?: string | null
+  siglaAcabado?: string | null
+  dataEntrega?: string | null
+  operacao?: string
+  orcamentoNumero?: number | null
+  etapaCalculo?: string | null
 }
 
 interface EtapaView {
@@ -330,6 +343,17 @@ export default function PreImpressaoPage() {
                     </Button>
                   </Group>
                 </Group>
+                <Group gap={6} mt={6} wrap="wrap">
+                  {p.produtoNome && <Badge size="sm" variant="outline" color="gray">{p.produtoNome}</Badge>}
+                  {p.tipoEmbalagem && p.tipoEmbalagem !== p.produtoNome && <Badge size="sm" variant="outline" color="gray">{p.tipoEmbalagem}</Badge>}
+                  {(p.tiragens || p.quantidade != null) && <Badge size="sm" variant="light" color="blue">Tiragem {p.tiragens || p.quantidade?.toLocaleString('pt-BR')}</Badge>}
+                  {p.cartao && <Badge size="sm" variant="light" color="gray">{p.cartao}{p.gramatura ? ` · ${p.gramatura}` : ''}</Badge>}
+                  {p.medidas && <Badge size="sm" variant="light" color="gray">{p.medidas} mm</Badge>}
+                  {p.siglaAcabado && <Badge size="sm" variant="light" color="indigo">Sigla {p.siglaAcabado}</Badge>}
+                  {p.dataEntrega && <Badge size="sm" variant="light" color="orange">Entrega {new Date(`${p.dataEntrega.slice(0, 10)}T12:00:00`).toLocaleDateString('pt-BR')}</Badge>}
+                  {p.orcamentoNumero != null && <Badge size="sm" variant="light" color="teal">Orçamento {p.orcamentoNumero}</Badge>}
+                </Group>
+                {p.acabamentos && <Text size="xs" c="dimmed" mt={4} lineClamp={1} title={p.acabamentos}>Acabamentos: {p.acabamentos}</Text>}
               </Paper>
             )
           })}
@@ -383,6 +407,8 @@ export default function PreImpressaoPage() {
             </Paper>
 
             <FluxoPedidoBanner pedidoId={aberto.pedidoId} />
+
+            <ResumoTecnicoCompacto pedidoId={aberto.pedidoId} />
 
             {/* Linha do tempo das etapas */}
             <Paper p="md" radius="md" withBorder>

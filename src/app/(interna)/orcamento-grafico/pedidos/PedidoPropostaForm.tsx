@@ -42,6 +42,7 @@ interface FormState {
   cidade: string
   tipoEntrega: 'UNICA' | 'FRACIONADA' | ''
   entregaFracionadaDias: string
+  dataEntrega: string
   prazoPagamento: string
   produtoNome: string
   tipoEmbalagem: string
@@ -123,7 +124,7 @@ const COMPOSICOES_PP: Record<string, string[]> = {
 
 const VAZIO: FormState = {
   origem: 'INTERNA', tipoPedido: 'NOVO', clienteNome: '', clienteCpfCnpj: '', clienteTelefone: '', jaCliente: false,
-  mercado: '', ufOrigem: '', cidade: '', tipoEntrega: '', entregaFracionadaDias: '', prazoPagamento: '',
+  mercado: '', ufOrigem: '', cidade: '', tipoEntrega: '', entregaFracionadaDias: '', dataEntrega: '', prazoPagamento: '',
   produtoNome: '', tipoEmbalagem: '', quantidade: '', cartao: '', gramatura: '', medidasTexto: '',
   cartaoFsc: false, corteInternoVerso: false, passtime: false, acabamentos: '', matriz: '',
   acabamentoManual: false, quantidadePorVolume: '', variacoesArte: '', exportacao: '', dataValidade: '',
@@ -206,6 +207,7 @@ export default function PedidoPropostaForm({ pedidoId }: { pedidoId?: string }) 
   const [suportes, setSuportes] = useState<string[]>([])
   const [suportesCat, setSuportesCat] = useState<Array<{ descricao: string; tipoSuporte: string; gramaturas: string[] }>>([])
   const [acondOpc, setAcondOpc] = useState<string[]>([])
+  const [microsCat, setMicrosCat] = useState<Array<{ descricao: string; tipoSuporte: string; gramaturas: string[] }>>([])
 
   // Ponto 3 — modal de imagem ampliada
   const [imgAmpliada, setImgAmpliada] = useState<string | null>(null)
@@ -232,11 +234,13 @@ export default function PedidoPropostaForm({ pedidoId }: { pedidoId?: string }) 
   function suportesDaCamada(funcao: string) {
     const micro = suportesCat.filter((s) => /MICRO/i.test(s.tipoSuporte))
     const cartao = suportesCat.filter((s) => !/MICRO/i.test(s.tipoSuporte))
-    const lista = funcao === 'Microondulado' ? (micro.length ? micro : suportesCat) : (cartao.length ? cartao : suportesCat)
+    const lista = funcao === 'Microondulado'
+      ? (microsCat.length ? microsCat : micro.length ? micro : suportesCat)
+      : (cartao.length ? cartao : suportesCat)
     return Array.from(new Set(lista.map((s) => s.descricao)))
   }
   function gramaturasDe(suporte: string) {
-    return suportesCat.find((s) => s.descricao === suporte)?.gramaturas ?? []
+    return [...microsCat, ...suportesCat].find((s) => s.descricao === suporte)?.gramaturas ?? []
   }
 
   useEffect(() => {
@@ -268,6 +272,7 @@ export default function PedidoPropostaForm({ pedidoId }: { pedidoId?: string }) 
         funcao: c.funcao ?? '', suporte: c.suporte ?? '', gramatura: c.gramatura ?? '',
       }))
     }
+    if (typeof d.dataEntrega === 'string') out.dataEntrega = d.dataEntrega.slice(0, 10)
     // Tiragens: usa o texto se existir; senão deriva da quantidade numérica.
     if (!out.tiragensTexto && d.quantidade != null) out.tiragensTexto = String(d.quantidade)
     return out as Partial<FormState>
@@ -307,10 +312,10 @@ export default function PedidoPropostaForm({ pedidoId }: { pedidoId?: string }) 
         setTiposEmb((data?.tiposEmbalagem ?? []).map((t: { descricao: string }) => t.descricao).filter(Boolean))
         setSuportes((data?.suportes ?? []).map((s: { descricao: string }) => s.descricao).filter(Boolean))
         setSuportesCat(data?.suportes ?? [])
-        setAcondOpc(Array.from(new Set([
-          ...(data?.acondicionamentos ?? []).map((a: { nome: string }) => a.nome),
-          ...SUG_ACONDICIONAMENTO,
-        ].map((n: string) => n.trim()).filter(Boolean))))
+        setMicrosCat(data?.microondulados ?? [])
+        const doCatalogo: string[] = (data?.acondicionamentos ?? []).map((a: { nome: string }) => a.nome)
+        setAcondOpc(Array.from(new Set((doCatalogo.length > 0 ? doCatalogo : [...SUG_ACONDICIONAMENTO])
+          .map((n: string) => n.trim()).filter(Boolean))))
       })
       .catch(() => { setAcabamentosCad([]); setTiposEmb([]); setSuportes([]); setSuportesCat([]); setAcondOpc([...SUG_ACONDICIONAMENTO]) })
   }, [])
@@ -513,6 +518,7 @@ export default function PedidoPropostaForm({ pedidoId }: { pedidoId?: string }) 
     p.quantidade = primeira ?? (form.quantidade === '' ? null : Number(form.quantidade))
     p.tiragensTexto = form.tiragensTexto.trim() || null
     p.tipoEntrega = form.tipoEntrega || null
+    p.dataEntrega = form.dataEntrega || null
     p.exportacao = form.exportacao || null
     p.materiaPrimaCamadas = camadasForm.some((c) => c.suporte.trim())
       ? camadasForm.filter((c) => c.suporte.trim()).map((c) => ({ funcao: c.funcao, suporte: c.suporte.trim(), gramatura: c.gramatura.trim() || null }))
@@ -847,6 +853,8 @@ export default function PedidoPropostaForm({ pedidoId }: { pedidoId?: string }) 
           <Select label="Entrega" clearable data={[
             { value: 'UNICA', label: 'Única' }, { value: 'FRACIONADA', label: 'Fracionada' },
           ]} value={form.tipoEntrega || null} onChange={(v) => set('tipoEntrega', (v as FormState['tipoEntrega']) || '')} />
+          <TextInput type="date" label="Data de entrega" value={form.dataEntrega}
+            onChange={(e) => set('dataEntrega', e.currentTarget.value)} />
           {form.tipoEntrega === 'FRACIONADA' && (
             <TextInput label="A cada quantos dias?" value={form.entregaFracionadaDias} onChange={(e) => set('entregaFracionadaDias', e.currentTarget.value)} />
           )}

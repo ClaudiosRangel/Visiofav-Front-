@@ -22,7 +22,8 @@ function Dados({ p }: { p: Proposta }) {
   const itens: Array<[string, unknown]> = [
     ['Cliente', p.clienteNome], ['CNPJ', p.clienteCpfCnpj], ['Telefone', p.clienteTelefone],
     ['Mercado', p.mercado], ['UF / Cidade', [p.ufOrigem, p.cidade].filter(Boolean).join(' / ')],
-    ['Entrega', p.tipoEntrega], ['Fracionada (dias)', p.entregaFracionadaDias],
+    ['Entrega', p.tipoEntrega], ['Data de entrega', p.dataEntrega ? new Date(String(p.dataEntrega).slice(0, 10) + 'T12:00:00').toLocaleDateString('pt-BR') : null],
+    ['Fracionada (dias)', p.entregaFracionadaDias],
     ['Prazo de pagamento', p.prazoPagamento], ['Produto', p.produtoNome],
     ['Tipo de embalagem', p.tipoEmbalagem], ['Quantidade', p.quantidade], ['Tiragens', p.tiragensTexto],
     ['Cartão', p.cartao], ['Gramatura', p.gramatura], ['Medidas (C x L x A)', p.medidasTexto],

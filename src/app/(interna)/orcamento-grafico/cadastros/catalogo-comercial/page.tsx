@@ -15,14 +15,15 @@ import { notifications } from '@mantine/notifications'
 import { IconEdit, IconPlus, IconSparkles, IconTrash } from '@tabler/icons-react'
 import { api } from '@/lib/api'
 
-type Tipo = 'ACABAMENTO' | 'CARTAO' | 'ACONDICIONAMENTO'
+type Tipo = 'ACABAMENTO' | 'CARTAO' | 'MICROONDULADO' | 'ACONDICIONAMENTO'
 interface Item { id: string; nome: string; ordem: number; status: boolean; vinculos: Array<{ refId: string; rotulo: string }> }
 interface Opcao { value: string; label: string }
 
 const ABAS: Array<{ tipo: Tipo; titulo: string; ajuda: string }> = [
   { tipo: 'ACABAMENTO', titulo: 'Acabamentos', ajuda: 'Ex.: "Plastificação" vinculada a Poliéster. O representante vê só o nome comercial.' },
   { tipo: 'CARTAO', titulo: 'Cartões', ajuda: 'Ex.: Fibra longa, Duplex, Triplex, vinculados aos suportes de produção.' },
-  { tipo: 'ACONDICIONAMENTO', titulo: 'Acondicionamento', ajuda: 'Ex.: Pallet, Caixa opcional, Caixa padrão.' },
+  { tipo: 'MICROONDULADO', titulo: 'Microondulados', ajuda: 'Opções que o representante vê quando a composição é Cartão + Microondulado. Vincule aos suportes de produção. Sem itens, o portal usa os suportes do tipo microondulado.' },
+  { tipo: 'ACONDICIONAMENTO', titulo: 'Acondicionamento', ajuda: 'Ex.: Caixa Padrão, Caixa Opcional, Palete, Pacote.' },
 ]
 
 function erroMsg(err: any, padrao: string): string {
@@ -49,10 +50,13 @@ export default function CatalogoComercialPage() {
 
   const carregarOpcoes = useCallback(async () => {
     try {
-      if (tipo === 'CARTAO') {
+      if (tipo === 'CARTAO' || tipo === 'MICROONDULADO') {
         const { data } = await api.get('/orcamento-grafico/suportes', { params: { limit: 100 } })
         const lista = Array.isArray(data) ? data : (data?.itens ?? data?.data ?? [])
-        setOpcoes(lista.map((s: any) => ({ value: s.id, label: s.descricao })))
+        // Microondulados: mostra primeiro os suportes do tipo micro; se não houver nenhum, todos.
+        const micros = lista.filter((s: any) => /MICRO/i.test(String(s.tipoSuporte ?? '')))
+        const base = tipo === 'MICROONDULADO' && micros.length > 0 ? micros : lista
+        setOpcoes(base.map((s: any) => ({ value: s.id, label: s.descricao })))
       } else {
         const { data } = await api.get('/orcamento-grafico/acabamentos', { params: { limit: 100 } })
         const lista = Array.isArray(data) ? data : (data?.itens ?? data?.data ?? [])
