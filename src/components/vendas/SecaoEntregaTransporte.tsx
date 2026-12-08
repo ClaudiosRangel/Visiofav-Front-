@@ -6,6 +6,7 @@ import { Grid, Group, NumberInput, Paper, Select, TextInput, Title, Text } from 
 import { useQuery } from '@tanstack/react-query'
 import { api } from '@/lib/api'
 import { DateInput } from '@mantine/dates'
+import { dataLocalDeTexto, textoDeDataLocal } from '@/lib/data-local'
 import { useTransportadoras } from '@/data/hooks/vendas/useTransportadoras'
 import { MODALIDADE_FRETE_OPTIONS } from './utils'
 import type { PedidoVendaFormValues } from '@/lib/schemas/pedidoVendaSchema'
@@ -145,8 +146,8 @@ export function SecaoEntregaTransporte({ disabled, editando }: SecaoEntregaTrans
                 label="Data de Entrega"
                 placeholder="Selecione a data"
                 disabled={disabled}
-                value={field.value ? new Date(field.value) : null}
-                onChange={(date) => field.onChange(date ? date.toISOString().split('T')[0] : undefined)}
+                value={dataLocalDeTexto(field.value)}
+                onChange={(date) => field.onChange(textoDeDataLocal(date) ?? undefined)}
                 error={errors.dataEntrega?.message}
                 clearable
               />

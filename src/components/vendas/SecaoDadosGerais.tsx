@@ -2,6 +2,7 @@
 
 import { Select, TextInput } from '@mantine/core'
 import { DateInput } from '@mantine/dates'
+import { dataLocalDeTexto, textoDeDataLocal } from '@/lib/data-local'
 import { Controller, useFormContext } from 'react-hook-form'
 import { useQuery } from '@tanstack/react-query'
 import { api } from '@/lib/api'
@@ -175,8 +176,8 @@ export function SecaoDadosGerais({ disabled }: SecaoDadosGeraisProps) {
             placeholder="DD/MM/AAAA"
             valueFormat="DD/MM/YYYY"
             clearable
-            value={field.value ? new Date(field.value) : null}
-            onChange={(date) => field.onChange(date ? date.toISOString() : '')}
+            value={dataLocalDeTexto(field.value)}
+            onChange={(date) => field.onChange(textoDeDataLocal(date) ?? '')}
             error={errors.dataValidade?.message}
             disabled={disabled}
           />

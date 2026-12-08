@@ -14,6 +14,7 @@ import {
   Collapse,
 } from '@mantine/core'
 import { DateInput } from '@mantine/dates'
+import { dataLocalDeTexto, textoDeDataLocal } from '@/lib/data-local'
 import { IconPlus, IconTrash, IconChevronDown, IconChevronRight } from '@tabler/icons-react'
 import { Controller, useFormContext, useFieldArray } from 'react-hook-form'
 import { useQuery } from '@tanstack/react-query'
@@ -359,8 +360,8 @@ export function SecaoItensPedido({ disabled, status }: SecaoItensPedidoProps) {
                                   placeholder="DD/MM/AAAA"
                                   valueFormat="DD/MM/YYYY"
                                   clearable
-                                  value={f.value ? new Date(f.value) : null}
-                                  onChange={(date) => f.onChange(date ? date.toISOString() : '')}
+                                  value={dataLocalDeTexto(f.value)}
+                                  onChange={(date) => f.onChange(textoDeDataLocal(date) ?? '')}
                                   disabled={itemDisabled}
                                 />
                               )}
