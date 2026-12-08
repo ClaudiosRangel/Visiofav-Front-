@@ -254,7 +254,7 @@ export default function JanelaPlanoFolha({
                       <Badge size="xs" variant="light" color="blue">Impressão</Badge>
                     </Group>
                   </Table.Td>
-                  <Table.Td><Text size="sm">1x1</Text></Table.Td>
+                  <Table.Td><Text size="sm">{(folha.aproveitamento ?? folha.resultadoCalculo?.encaixe?.aproveitamento) ? `${folha.aproveitamento ?? folha.resultadoCalculo?.encaixe?.aproveitamento}x1` : '1x1'}</Text></Table.Td>
                   <Table.Td><Text size="sm">{textoFormato(folha.formatoFolhaLarguraMm, folha.formatoFolhaAlturaMm)}</Text></Table.Td>
                   <Table.Td>
                     {imp.maquinaId
@@ -263,7 +263,7 @@ export default function JanelaPlanoFolha({
                   </Table.Td>
                   <Table.Td><Text size="sm">{imp.cores || '—'}</Text></Table.Td>
                   <Table.Td><Text size="sm">{opcoes.tiraRetira ? 'Sim' : 'Não'}</Text></Table.Td>
-                  <Table.Td ta="right"><Text size="sm">1</Text></Table.Td>
+                  <Table.Td ta="right"><Text size="sm">{imp.entradas ?? 1}</Text></Table.Td>
                   <Table.Td><Button size="compact-xs" variant="subtle" onClick={() => setImpDetalhe(indice)}>Detalhes…</Button></Table.Td>
                 </Table.Tr>
               ))}

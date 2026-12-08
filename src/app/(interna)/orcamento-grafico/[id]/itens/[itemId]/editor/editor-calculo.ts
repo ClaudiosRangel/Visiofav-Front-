@@ -17,6 +17,20 @@ export interface ImpressaoFolha {
   chapasJogos?: number | null
   /** Quantidade de lavagens (informativo; padrão = nº de cores). */
   lavagens?: number | null
+  /** Digitados na janela da impressão (vazio = calculado pela máquina). */
+  producaoHora?: number | null
+  entradas?: number | null
+  tempoAcertoMin?: number | null
+}
+
+/** O que a impressão do plano usou no cálculo (servidor). */
+export interface ImpressaoCalculada {
+  tiragem?: number | null
+  folhas?: number | null
+  producaoHora?: number | null
+  entradas?: number | null
+  tempoAcertoMin?: number | null
+  tempoProducaoMin?: number | null
 }
 
 export interface OpcoesFolha {
@@ -71,6 +85,7 @@ export interface FolhaApi {
   camposManuais: string[]
   alteradaNoEditor: boolean
   custoTotal: number | null
+  impressaoCalculada?: ImpressaoCalculada | null
   resultadoCalculo?: { encaixe?: { aproveitamento?: number; folhasNecessarias?: number } } | null
 }
 
