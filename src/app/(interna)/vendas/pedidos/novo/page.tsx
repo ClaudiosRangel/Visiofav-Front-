@@ -142,7 +142,10 @@ function NovoPedidoVendaContent() {
           outrasDespesas: Number(item.outrasDespesas || 0),
           observacaoItem: item.observacaoItem || undefined,
           dataEntregaItem: item.dataEntregaItem || undefined,
-          comissaoPercItem: item.comissaoPercItem ?? undefined,
+          // A API devolve o % como texto ("0.00"); o formulário trabalha com número.
+          comissaoPercItem: item.comissaoPercItem != null && String(item.comissaoPercItem) !== '' && Number.isFinite(Number(item.comissaoPercItem))
+            ? Number(item.comissaoPercItem)
+            : undefined,
         })),
       })
     }
@@ -221,7 +224,20 @@ function NovoPedidoVendaContent() {
   // Navigate to tab with first error
   function onInvalid(formErrors: typeof errors) {
     const errorFields = Object.keys(formErrors)
-    const primeiro = (Object.values(formErrors) as any[]).map((e) => e?.message || e?.root?.message).find(Boolean)
+    // Erro dentro de um item: mostra "Item N — campo: motivo" em vez de só "itens".
+    const doItem = (() => {
+      const lista = (formErrors as any)?.itens
+      if (!Array.isArray(lista)) return null
+      for (let i = 0; i < lista.length; i++) {
+        const campos = lista[i]
+        if (!campos) continue
+        for (const [campo, e] of Object.entries(campos as Record<string, any>)) {
+          if (e?.message) return `Item ${i + 1} — ${campo}: ${e.message}`
+        }
+      }
+      return null
+    })()
+    const primeiro = doItem ?? (Object.values(formErrors) as any[]).map((e) => e?.message || e?.root?.message).find(Boolean)
     notifications.show({
       title: 'Confira o pedido',
       message: primeiro ? String(primeiro) : `Há campos inválidos: ${errorFields.join(', ')}`,
