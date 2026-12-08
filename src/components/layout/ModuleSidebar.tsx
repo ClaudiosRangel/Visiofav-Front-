@@ -253,6 +253,15 @@ const MODULE_MENUS: Record<string, ModuleConfig> = {
           { icon: IconArrowsExchange, label: 'Mudança de Picking', href: '/wms/picking/mudancas' },
         ],
       },
+      {
+        label: 'Almoxarifado', icon: IconPackage, items: [
+          { icon: IconChartBar, label: 'Painel', href: '/almoxarifado/painel' },
+          { icon: IconBuildingWarehouse, label: 'Saldos', href: '/almoxarifado/saldos' },
+          { icon: IconClipboardCheck, label: 'Requisições', href: '/almoxarifado/requisicoes' },
+          { icon: IconHistory, label: 'Histórico de Movimentos', href: '/almoxarifado/movimentos' },
+          { icon: IconSettings, label: 'Configurações', href: '/almoxarifado/configuracoes' },
+        ],
+      },
 
       // ── OPERACIONAL ──
       {
@@ -442,6 +451,15 @@ const MODULE_MENUS: Record<string, ModuleConfig> = {
       { icon: IconClipboardCheck, label: 'Apontamentos', href: '/pcp/apontamentos' },
       { icon: IconGauge, label: 'Contagem por Contador', href: '/pcp/contagem' },
       { icon: IconPackage, label: 'Liberação de Materiais', href: '/pcp/liberacoes' },
+      {
+        label: 'Almoxarifado', icon: IconPackage, items: [
+          { icon: IconChartBar, label: 'Painel', href: '/almoxarifado/painel' },
+          { icon: IconBuildingWarehouse, label: 'Saldos', href: '/almoxarifado/saldos' },
+          { icon: IconClipboardCheck, label: 'Requisições', href: '/almoxarifado/requisicoes' },
+          { icon: IconHistory, label: 'Histórico de Movimentos', href: '/almoxarifado/movimentos' },
+          { icon: IconSettings, label: 'Configurações', href: '/almoxarifado/configuracoes' },
+        ],
+      },
       { icon: IconArrowsExchange, label: 'Conversão de Unidades', href: '/pcp/conversao' },
       {
         label: 'Gerencial', icon: IconReportAnalytics, items: [
@@ -627,7 +645,7 @@ export function detectModule(pathname: string): string | null {
   if (pathname.startsWith('/configurador/hierarquia')) return 'wms'
   if (pathname.startsWith('/configurador')) return 'configurador'
   // Nota: /configurador/hierarquia já cobre hierarquia-relatorio e hierarquia-migracao (startsWith).
-  if (pathname.startsWith('/wms') || pathname.startsWith('/recebimento') || pathname.startsWith('/expedicao') || pathname.startsWith('/picking') || pathname.startsWith('/movimentacao') || pathname.startsWith('/inventario') || pathname.startsWith('/estoque') || pathname.startsWith('/gestao')) return 'wms'
+  if (pathname.startsWith('/wms') || pathname.startsWith('/recebimento') || pathname.startsWith('/expedicao') || pathname.startsWith('/picking') || pathname.startsWith('/movimentacao') || pathname.startsWith('/inventario') || pathname.startsWith('/estoque') || pathname.startsWith('/almoxarifado') || pathname.startsWith('/gestao')) return 'wms'
   return null
 }
 
