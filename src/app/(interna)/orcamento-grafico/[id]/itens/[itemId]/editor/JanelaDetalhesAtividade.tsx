@@ -11,7 +11,7 @@ import { IconPlus, IconTrash } from '@tabler/icons-react'
 import { api } from '@/lib/api'
 
 import { useRestricoesMateriais } from '../../../_hooks/useRestricoesMateriais'
-import type { AtividadeApi, CentroOpcao, DetalhesAtividade, MaterialAtividade } from './editor-calculo'
+import { detalhesSemOCalculado, type AtividadeApi, type CentroOpcao, type DetalhesAtividade, type MaterialAtividade } from './editor-calculo'
 import { carregarCentros } from './carregar-centros'
 
 export interface JanelaDetalhesAtividadeProps {
@@ -59,11 +59,17 @@ export default function JanelaDetalhesAtividade({ atividade, nomePlano, editavel
   if (!atividade) return null
   const ro = !editavel
   const set = (p: Partial<DetalhesAtividade>) => setD((x) => ({ ...x, ...p }))
+  const calc = atividade.calculado ?? {}
+  // Valor exibido: o digitado; sem digitação, o que o cálculo usou.
+  const val = <K extends keyof DetalhesAtividade>(k: K) => (d[k] ?? calc[k] ?? '') as never
+  const digitado = (k: keyof DetalhesAtividade) =>
+    d[k] != null && d[k] !== '' && (calc[k] == null || String(calc[k]) !== String(d[k]))
+  const desc = (k: keyof DetalhesAtividade) => (digitado(k) ? 'Digitado' : calc[k] != null ? 'Calculado' : undefined)
 
   return (
     <Modal opened onClose={onFechar} size="lg" centered title={<Text fw={700}>Acabamento: {atividade.nome} — {nomePlano}</Text>}>
       <Stack gap="sm">
-        <Text size="xs" c="dimmed">Campo vazio usa o valor do cadastro da atividade.</Text>
+        <Text size="xs" c="dimmed">Os campos vêm calculados (tiragem do orçamento, produção/hora da máquina e restrição, repetições da montagem). Altere para usar outro valor; o que for digitado muda o preço.</Text>
         <SimpleGrid cols={2} spacing="xs">
           <Select
             label="Centro de produção"
@@ -86,13 +92,13 @@ export default function JanelaDetalhesAtividade({ atividade, nomePlano, editavel
           />
         </SimpleGrid>
         <SimpleGrid cols={3} spacing="xs">
-          <NumberInput label="Tiragem" value={d.tiragem ?? ''} onChange={(v) => set({ tiragem: n(v) })} readOnly={ro} thousandSeparator="." decimalSeparator="," />
-          <NumberInput label="Produção/hora" value={d.producaoHora ?? ''} onChange={(v) => set({ producaoHora: n(v) })} readOnly={ro} thousandSeparator="." decimalSeparator="," />
-          <NumberInput label="Entradas" value={d.entradas ?? ''} onChange={(v) => set({ entradas: n(v) })} readOnly={ro} />
-          <TextInput label="Repetições" placeholder="2x2" value={d.repeticoes ?? ''} onChange={(e) => set({ repeticoes: e.currentTarget.value || null })} readOnly={ro} />
-          <NumberInput label="Tempo 1º acerto (min)" value={d.tempoPrimeiroAcertoMin ?? ''} onChange={(v) => set({ tempoPrimeiroAcertoMin: n(v) })} readOnly={ro} />
-          <NumberInput label="Quant. de acertos" value={d.quantAcertos ?? ''} onChange={(v) => set({ quantAcertos: n(v) })} readOnly={ro} />
-          <NumberInput label="Tempo por acerto (min)" value={d.tempoPorAcertoMin ?? ''} onChange={(v) => set({ tempoPorAcertoMin: n(v) })} readOnly={ro} />
+          <NumberInput label="Tiragem" description={desc('tiragem')} value={val('tiragem')} onChange={(v) => set({ tiragem: n(v) })} readOnly={ro} thousandSeparator="." decimalSeparator="," />
+          <NumberInput label="Produção/hora" description={desc('producaoHora')} value={val('producaoHora')} onChange={(v) => set({ producaoHora: n(v) })} readOnly={ro} thousandSeparator="." decimalSeparator="," />
+          <NumberInput label="Entradas" description={desc('entradas')} value={val('entradas')} onChange={(v) => set({ entradas: n(v) })} readOnly={ro} />
+          <TextInput label="Repetições" description={desc('repeticoes')} placeholder="2x2" value={val('repeticoes')} onChange={(e) => set({ repeticoes: e.currentTarget.value || null })} readOnly={ro} />
+          <NumberInput label="Tempo 1º acerto (min)" description={desc('tempoPrimeiroAcertoMin')} value={val('tempoPrimeiroAcertoMin')} onChange={(v) => set({ tempoPrimeiroAcertoMin: n(v) })} readOnly={ro} />
+          <NumberInput label="Quant. de acertos" description={desc('quantAcertos')} value={val('quantAcertos')} onChange={(v) => set({ quantAcertos: n(v) })} readOnly={ro} />
+          <NumberInput label="Tempo por acerto (min)" description={desc('tempoPorAcertoMin')} value={val('tempoPorAcertoMin')} onChange={(v) => set({ tempoPorAcertoMin: n(v) })} readOnly={ro} />
           <NumberInput label="Quebra fixa (%)" value={d.quebraFixa ?? ''} onChange={(v) => set({ quebraFixa: n(v) })} readOnly={ro} decimalSeparator="," />
           <NumberInput label="Quebra variável (%)" value={d.quebraVariavel ?? ''} onChange={(v) => set({ quebraVariavel: n(v) })} readOnly={ro} decimalSeparator="," />
           <TextInput label="Formato corte" placeholder="570 x 800" value={d.formatoCorte ?? ''} onChange={(e) => set({ formatoCorte: e.currentTarget.value || null })} readOnly={ro} />
@@ -158,7 +164,7 @@ export default function JanelaDetalhesAtividade({ atividade, nomePlano, editavel
           {editavel && (
             <Button
               loading={salvando}
-              onClick={() => onSalvar({ detalhes: d, materiais: materiais.filter((m) => m.materialAcabamentoId), infoComplementar: info.trim() || null })}
+              onClick={() => onSalvar({ detalhes: detalhesSemOCalculado(d, atividade.calculado), materiais: materiais.filter((m) => m.materialAcabamentoId), infoComplementar: info.trim() || null })}
             >
               Salvar
             </Button>

@@ -109,6 +109,31 @@ export interface AtividadeApi {
   camposManuais: string[]
   /** Centro do cadastro da atividade (usado quando nenhum foi escolhido). */
   centroPadraoId?: string | null
+  /** Valores que o cálculo usou (tiragem, produção/hora da faixa e restrição, repetições, acertos). */
+  calculado?: DetalhesAtividade | null
+}
+
+/** Campos da janela "Detalhes..." que o cálculo preenche (o que o usuário digitar por cima vale). */
+export const CAMPOS_CALCULADOS_ATIVIDADE = [
+  'tiragem', 'producaoHora', 'entradas', 'repeticoes', 'tempoPrimeiroAcertoMin', 'quantAcertos', 'tempoPorAcertoMin',
+] as const
+
+/**
+ * Só fica gravado como digitado o que difere do calculado: abrir e salvar sem mexer não "trava" valores,
+ * e o campo igual ao calculado volta a acompanhar o cálculo. Puro.
+ */
+export function detalhesSemOCalculado(d: DetalhesAtividade, calculado: DetalhesAtividade | null | undefined): DetalhesAtividade {
+  const saida: DetalhesAtividade = { ...d }
+  for (const k of CAMPOS_CALCULADOS_ATIVIDADE) {
+    const v = saida[k]
+    if (v == null || v === '') {
+      delete saida[k]
+      continue
+    }
+    const c = calculado?.[k]
+    if (c != null && String(c).trim().toLowerCase() === String(v).trim().toLowerCase()) delete saida[k]
+  }
+  return saida
 }
 
 export interface CentroOpcao {
