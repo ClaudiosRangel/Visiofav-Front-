@@ -51,7 +51,7 @@ export function useNfe() {
     const qc = useQueryClient()
     return useMutation({
       mutationFn: async ({ id, textoCorrecao }: { id: string; textoCorrecao: string }) => {
-        const { data } = await api.post(`/fiscal/nfe/${id}/cce`, { textoCorrecao })
+        const { data } = await api.post(`/fiscal/nfe/${id}/carta-correcao`, { textoCorrecao })
         return data
       },
       onSuccess: () => qc.invalidateQueries({ queryKey: ['fiscal', 'nfe'] }),

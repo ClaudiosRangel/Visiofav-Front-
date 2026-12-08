@@ -111,9 +111,13 @@ export default function DetalhePedidoVendaPage() {
       })
       return vendaResp
     },
-    onSuccess: () => {
+    onSuccess: (resp: any) => {
       setConferirNfe(false)
       queryClient.invalidateQueries({ queryKey: ['pedidos-venda', id] })
+      if (resp?.homologacao) {
+        notifications.show({ title: 'NF-e de homologação emitida', message: 'Ambiente de homologação: sem valor fiscal. O pedido, o estoque e o financeiro não foram alterados.', color: 'blue', autoClose: 10000 })
+        return
+      }
       notifications.show({ title: '✅ Venda efetivada', message: 'Pedido enviado para separação no WMS. Contas a receber geradas.', color: 'green' })
     },
     onError: (err: any) => { notifications.show({ title: 'Erro', message: err?.response?.data?.message || 'Falha ao efetivar', color: 'red' }) },
