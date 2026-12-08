@@ -1,6 +1,6 @@
 'use client'
 
-import { Suspense, useEffect, useMemo, useState } from 'react'
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Button, Card, Group, Text, LoadingOverlay, Tabs, Divider, Paper,
   SimpleGrid, Badge,
@@ -12,7 +12,7 @@ import { notifications } from '@mantine/notifications'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useModuloGuard } from '@/hooks/useModuloGuard'
 import { api } from '@/lib/api'
-import { pedidoVendaSchema, type PedidoVendaFormValues } from '@/lib/schemas/pedidoVendaSchema'
+import { criarPedidoVendaSchema, type DatasOriginaisPedido, type PedidoVendaFormValues } from '@/lib/schemas/pedidoVendaSchema'
 import { usePedidoVenda, useCriarPedido, useEditarPedido } from '@/data/hooks/vendas/usePedidoVenda'
 import { isFieldDisabled, calcularTotalItem } from '@/components/vendas/utils'
 import { BannerStatus } from '@/components/vendas/BannerStatus'
@@ -79,9 +79,11 @@ function NovoPedidoVendaContent() {
     }
   }, [pedidoExistente, router])
 
-  // Form setup
+  // Form setup. As datas gravadas do pedido em edição ficam aceitas (entrega já vencida não trava o salvar).
+  const datasOriginais = useRef<DatasOriginaisPedido>({})
+  const schema = useMemo(() => criarPedidoVendaSchema(() => datasOriginais.current), [])
   const methods = useForm<PedidoVendaFormValues>({
-    resolver: zodResolver(pedidoVendaSchema),
+    resolver: zodResolver(schema),
     defaultValues: DEFAULT_VALUES,
   })
 
@@ -93,6 +95,10 @@ function NovoPedidoVendaContent() {
   // Populate form when editing
   useEffect(() => {
     if (pedidoExistente && isEditing) {
+      datasOriginais.current = {
+        dataEntrega: pedidoExistente.dataEntrega ? String(pedidoExistente.dataEntrega).slice(0, 10) : null,
+        dataValidade: pedidoExistente.dataValidade ? String(pedidoExistente.dataValidade).slice(0, 10) : null,
+      }
       reset({
         clienteId: pedidoExistente.clienteId || '',
         vendedorId: pedidoExistente.vendedorId || '',

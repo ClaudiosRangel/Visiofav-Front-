@@ -33,7 +33,30 @@ const itemSchema = z.object({
   return precoFinal >= 0
 }, { message: 'Desconto total excede o preço do produto', path: ['descontoValor'] })
 
-export const pedidoVendaSchema = z.object({
+/** Datas já gravadas no pedido (edição): uma data que já estava no pedido pode ficar, mesmo no passado. */
+export interface DatasOriginaisPedido {
+  dataEntrega?: string | null
+  dataValidade?: string | null
+}
+
+/** A data pode ser salva? Vazia, hoje ou depois, ou igual à que já estava gravada no pedido. Pura. */
+export function dataDoPedidoAceita(val: string | undefined, original?: string | null, hoje: Date = new Date()): boolean {
+  if (!val) return true
+  const dia = val.slice(0, 10)
+  if (original && String(original).slice(0, 10) === dia) return true
+  // Compara o dia civil local (AAAA-MM-DD): new Date('AAAA-MM-DD') é meia-noite UTC e, no Brasil, cairia no
+  // dia anterior — "hoje" era recusado.
+  const pad = (n: number) => String(n).padStart(2, '0')
+  const hojeTxt = `${hoje.getFullYear()}-${pad(hoje.getMonth() + 1)}-${pad(hoje.getDate())}`
+  return dia >= hojeTxt
+}
+
+/**
+ * Schema do pedido. `originais` (opcional) devolve as datas gravadas do pedido em edição: o pedido
+ * confirmado com entrega já vencida continua podendo ser salvo; só a troca para uma data passada é barrada.
+ */
+export function criarPedidoVendaSchema(originais: () => DatasOriginaisPedido = () => ({})) {
+  return z.object({
   // Dados Gerais
   clienteId: z.string().min(1, 'Cliente é obrigatório'),
   vendedorId: z.string().optional(),
@@ -43,16 +66,16 @@ export const pedidoVendaSchema = z.object({
   origemPedido: z.enum(['MANUAL', 'ECOMMERCE', 'EDI', 'ORCAMENTO']).default('MANUAL'),
   numeroPedidoCliente: z.string().max(60).optional(),
   orcamentoOrigemId: z.string().optional(),
-  dataValidade: z.string().optional().refine((val) => {
-    if (!val) return true
-    return new Date(val) >= new Date(new Date().toDateString())
-  }, 'Data de validade deve ser igual ou posterior a hoje'),
+  dataValidade: z.string().optional().refine(
+    (val) => dataDoPedidoAceita(val, originais().dataValidade),
+    'Data de validade deve ser igual ou posterior a hoje',
+  ),
 
   // Entrega e Transporte
-  dataEntrega: z.string().optional().refine((val) => {
-    if (!val) return true
-    return new Date(val) >= new Date(new Date().toDateString())
-  }, 'Data de entrega deve ser igual ou posterior a hoje'),
+  dataEntrega: z.string().optional().refine(
+    (val) => dataDoPedidoAceita(val, originais().dataEntrega),
+    'Data de entrega deve ser igual ou posterior a hoje',
+  ),
   transportadoraId: z.string().optional(),
   modalidadeFrete: z.number().optional(),
   enderecoEntrega: enderecoEntregaSchema.optional(),
@@ -117,5 +140,8 @@ export const pedidoVendaSchema = z.object({
     ctx.addIssue({ code: 'custom', message: 'Acréscimo geral é obrigatório quando tipo de acréscimo é selecionado', path: ['acrescimoGeral'] })
   }
 })
+}
+
+export const pedidoVendaSchema = criarPedidoVendaSchema()
 
 export type PedidoVendaFormValues = z.infer<typeof pedidoVendaSchema>
