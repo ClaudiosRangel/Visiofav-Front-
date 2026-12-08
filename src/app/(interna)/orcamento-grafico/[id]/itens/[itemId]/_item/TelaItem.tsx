@@ -725,13 +725,18 @@ export default function TelaItem({ orcamentoId, itemId, linhaProdutoIdNovo = nul
             >
               Calcular
             </Button>
-            <Tooltip label={idItemAtual ? 'Planos do cálculo: refinar plano a plano' : 'Salve o item para abrir o Editor do cálculo'}>
+            <Tooltip label={!idItemAtual || sujo ? 'Grava o item e abre o Editor do cálculo' : 'Planos do cálculo: refinar plano a plano'}>
               <Button
                 variant="light"
                 size="sm"
                 leftSection={<IconLayersSubtract size={16} />}
-                onClick={() => idItemAtual && guarda.navegar(`/orcamento-grafico/${orcamentoId}/itens/${idItemAtual}/editor`)}
-                disabled={ocupado || !idItemAtual}
+                onClick={() => {
+                  const urlEditor = (id: string) => `/orcamento-grafico/${orcamentoId}/itens/${id}/editor`
+                  // Item novo ou com alterações: grava o rascunho e abre o Editor (não precisa salvar antes).
+                  if (!idItemAtual || sujo) void salvar(urlEditor, true)
+                  else router.push(urlEditor(idItemAtual))
+                }}
+                disabled={ocupado}
                 data-testid="tela-item-editor"
               >
                 Editor
