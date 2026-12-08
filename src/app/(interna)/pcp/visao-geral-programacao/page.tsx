@@ -29,6 +29,7 @@ interface FilaVG {
   entrega: string | null; base: 'UNIDADE' | 'TIRAGEM'; planejado: number; produzido: number; progresso: number
   setupMin: number; operacaoMin: number; horasRestantes: number; inicioPrevisto: string | null; fimPrevisto: string | null
   velocidadeOs: number | null; velocidadeUsada: number | null; origemTempo: 'OS' | 'MAQUINA' | 'PDF'
+  aguardando?: string | null; ultrapassada?: boolean
   segmentos: Array<{ dia: string; horas: number }>; etapaAnterior: AnteriorVG[]
 }
 interface MaquinaVG {
@@ -704,7 +705,19 @@ function FilaMaquina({ m, abrirOp, edicao }: { m: MaquinaVG; abrirOp: (os: strin
                   </Table.Td>
                   <Table.Td ta="right">{x.fimPrevisto ? f1(x.horasRestantes) : ''}</Table.Td>
                   <Table.Td style={{ whiteSpace: 'nowrap' }}>{x.inicioPrevisto && <>{fmtDataHora(x.inicioPrevisto)}<br /><b>{fmtDataHora(x.fimPrevisto)}</b></>}</Table.Td>
-                  <Table.Td>{situacao}</Table.Td>
+                  <Table.Td>
+                    {situacao}
+                    {x.aguardando && (
+                      <Tooltip label={`Começa quando a etapa anterior desta OS termina na ${x.aguardando}. Para adiantar, reordene a fila daquela máquina.`}>
+                        <Text size="xs" c="orange">⏳ aguarda {x.aguardando}</Text>
+                      </Tooltip>
+                    )}
+                    {x.ultrapassada && (
+                      <Tooltip label="Era a próxima da fila, mas ainda espera a etapa anterior. A máquina adiantou a seguinte para não ficar parada.">
+                        <Text size="xs" c="dimmed">↷ máquina adiantou a seguinte</Text>
+                      </Tooltip>
+                    )}
+                  </Table.Td>
                   <Table.Td>
                     <Group gap={4}>
                       {x.etapaAnterior.length === 0 && <Text span size="xs" c="dimmed">primeira etapa</Text>}
