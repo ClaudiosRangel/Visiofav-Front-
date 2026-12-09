@@ -3,17 +3,24 @@
 import { useCallback, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import {
+  Anchor,
+  Badge,
+  Box,
   Button,
   Card,
   Group,
+  Paper,
   Select,
+  SimpleGrid,
   Stack,
   Text,
   TextInput,
   Title,
 } from '@mantine/core'
 import { notifications } from '@mantine/notifications'
-import { IconArrowLeft } from '@tabler/icons-react'
+import {
+  IconArrowLeft, IconCircleCheck, IconMail, IconPhone, IconSearch, IconUserPlus,
+} from '@tabler/icons-react'
 import { useCriarCliente } from '@/data/hooks/portal-rep-app/usePortalRepClientes'
 import { validarCpf, validarCnpj } from '@/components/portal-rep/formatters'
 import type { CriarClientePayload } from '@/data/hooks/portal-rep-app/types'
@@ -40,6 +47,15 @@ function validarDocumento(doc: string): { valido: boolean; erro: string | null }
       : { valido: false, erro: 'CNPJ inválido' }
   }
   return { valido: false, erro: 'Documento deve ter 11 (CPF) ou 14 (CNPJ) dígitos' }
+}
+
+function Bloco({ titulo, children }: { titulo: string; children: React.ReactNode }) {
+  return (
+    <Paper withBorder radius="lg" p={{ base: 'md', sm: 'lg' }} bg="white">
+      <Text fw={700} size="md" mb="sm">{titulo}</Text>
+      {children}
+    </Paper>
+  )
 }
 
 export default function NovoClientePage() {
@@ -164,174 +180,121 @@ export default function NovoClientePage() {
     })
   }
 
+  const cadastroCompleto = formValido && !!telefone.trim() && !!cep.trim() && !!logradouro.trim() && !!numero.trim() && !!cidade.trim() && !!uf
+
   return (
-    <Stack gap="md" p="md">
-      <Group gap="xs">
-        <Button
-          variant="subtle"
-          size="compact-sm"
-          leftSection={<IconArrowLeft size={16} />}
-          onClick={() => router.back()}
-        >
-          Voltar
-        </Button>
-      </Group>
+    <Box maw={1000} mx="auto" w="100%" p={{ base: 'sm', md: 0 }} pb={90}>
+      <form onSubmit={handleSubmit}>
+        <Stack gap="md">
+          <Anchor component="button" type="button" size="sm" c="green.7" fw={600} onClick={() => router.push('/portal-rep/clientes')}>
+            <Group gap={4}><IconArrowLeft size={16} />Voltar para Clientes</Group>
+          </Anchor>
 
-      <Title order={3}>Novo Cliente</Title>
-
-      <Card shadow="xs" withBorder radius="md" p="lg">
-        <form onSubmit={handleSubmit}>
-          <Stack gap="md">
-            {/* Dados da empresa */}
-            <TextInput
-              label="Razão Social"
-              placeholder="Nome da empresa / pessoa física"
-              value={razaoSocial}
-              onChange={(e) => setRazaoSocial(e.currentTarget.value)}
-              required
-            />
-
-            <TextInput
-              label="Nome Fantasia"
-              placeholder="Nome fantasia (opcional)"
-              value={nomeFantasia}
-              onChange={(e) => setNomeFantasia(e.currentTarget.value)}
-            />
-
-            <TextInput
-              label="CPF/CNPJ"
-              placeholder="Somente números"
-              value={cpfCnpj}
-              onChange={(e) => handleDocumentoChange(e.currentTarget.value)}
-              error={erroDocumento}
-              required
-            />
-
-            <TextInput
-              label="Inscrição Estadual"
-              placeholder="IE (opcional)"
-              value={inscricaoEstadual}
-              onChange={(e) => setInscricaoEstadual(e.currentTarget.value)}
-            />
-
-            {/* Contato */}
-            <TextInput
-              label="Telefone"
-              placeholder="(XX) XXXXX-XXXX"
-              value={telefone}
-              onChange={(e) => setTelefone(e.currentTarget.value)}
-            />
-
-            <TextInput
-              label="E-mail"
-              placeholder="email@exemplo.com"
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.currentTarget.value)}
-            />
-
-            {/* Endereço */}
-            <Title order={5} mt="sm">
-              Endereço
-            </Title>
-
-            <TextInput
-              label="CEP"
-              placeholder="00000-000"
-              value={cep}
-              onChange={(e) => handleCepChange(e.currentTarget.value)}
-              disabled={buscandoCep}
-              description={buscandoCep ? 'Buscando endereço...' : undefined}
-            />
-
-            <TextInput
-              label="Logradouro"
-              placeholder="Rua, Av, etc."
-              value={logradouro}
-              onChange={(e) => setLogradouro(e.currentTarget.value)}
-            />
-
-            <Group grow>
-              <TextInput
-                label="Número"
-                placeholder="Nº"
-                value={numero}
-                onChange={(e) => setNumero(e.currentTarget.value)}
-              />
-              <TextInput
-                label="Complemento"
-                placeholder="Apto, Sala, etc."
-                value={complemento}
-                onChange={(e) => setComplemento(e.currentTarget.value)}
-              />
+          <Group justify="space-between" align="flex-start" wrap="wrap" gap="sm">
+            <div>
+              <Group gap="xs">
+                <Title order={2}>Novo Cliente</Title>
+                <Badge color={cadastroCompleto ? 'green' : 'gray'} variant="light" leftSection={cadastroCompleto ? <IconCircleCheck size={12} /> : undefined}>
+                  {cadastroCompleto ? 'Cadastro completo' : formValido ? 'Dados mínimos' : 'Em preenchimento'}
+                </Badge>
+              </Group>
+              <Text size="sm" c="dimmed">Preencha as informações abaixo para cadastrar um novo cliente no sistema.</Text>
+            </div>
+            <Group gap="xs">
+              <Button type="submit" color="green" leftSection={<IconCircleCheck size={16} />}
+                loading={criarCliente.isPending} disabled={!formValido || criarCliente.isPending}>
+                Salvar Cliente
+              </Button>
+              <Button variant="default" onClick={() => router.push('/portal-rep/clientes')}>Cancelar</Button>
             </Group>
+          </Group>
 
-            <TextInput
-              label="Bairro"
-              placeholder="Bairro"
-              value={bairro}
-              onChange={(e) => setBairro(e.currentTarget.value)}
-            />
+          {mostrarVinculacao && (
+            <Card withBorder radius="md" bg="yellow.0" p="sm">
+              <Stack gap="xs">
+                <Text size="sm" fw={500} c="yellow.9">Este CPF/CNPJ já está cadastrado no sistema.</Text>
+                <Text size="sm" c="dimmed">Deseja solicitar a vinculação deste cliente à sua carteira?</Text>
+                <Button variant="light" color="yellow" size="xs" w="fit-content"
+                  onClick={() => {
+                    notifications.show({ message: 'Solicitação de vinculação enviada. Aguarde aprovação.', color: 'blue' })
+                    router.push('/portal-rep/clientes')
+                  }}>
+                  Solicitar Vinculação
+                </Button>
+              </Stack>
+            </Card>
+          )}
 
-            <Group grow>
-              <TextInput
-                label="Cidade"
-                placeholder="Cidade"
-                value={cidade}
-                onChange={(e) => setCidade(e.currentTarget.value)}
-              />
-              <Select
-                label="UF"
-                placeholder="Selecione"
-                data={UF_OPTIONS}
-                value={uf}
-                onChange={setUf}
-                searchable
-                clearable
-              />
+          <Bloco titulo="Dados Básicos">
+            <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
+              <TextInput label="Razão Social" placeholder="Nome da empresa / pessoa física" withAsterisk
+                value={razaoSocial} onChange={(e) => setRazaoSocial(e.currentTarget.value)} />
+              <TextInput label="Nome Fantasia" placeholder="Nome fantasia (opcional)"
+                value={nomeFantasia} onChange={(e) => setNomeFantasia(e.currentTarget.value)} />
+              <TextInput label="CPF / CNPJ" placeholder="Somente números" withAsterisk inputMode="numeric"
+                value={cpfCnpj} onChange={(e) => handleDocumentoChange(e.currentTarget.value)} error={erroDocumento}
+                rightSection={documentoValido ? <IconCircleCheck size={16} color="var(--mantine-color-green-6)" /> : undefined} />
+              <TextInput label="Inscrição Estadual" placeholder="IE (opcional)"
+                value={inscricaoEstadual} onChange={(e) => setInscricaoEstadual(e.currentTarget.value)} />
+            </SimpleGrid>
+          </Bloco>
+
+          <Bloco titulo="Contato">
+            <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
+              <TextInput label="Telefone" placeholder="(XX) XXXXX-XXXX" leftSection={<IconPhone size={16} />} inputMode="tel"
+                value={telefone} onChange={(e) => setTelefone(e.currentTarget.value)} />
+              <TextInput label="E-mail" placeholder="email@exemplo.com" type="email" leftSection={<IconMail size={16} />}
+                value={email} onChange={(e) => setEmail(e.currentTarget.value)} />
+            </SimpleGrid>
+          </Bloco>
+
+          <Bloco titulo="Endereço">
+            <Stack gap="md">
+              <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
+                <TextInput
+                  label={
+                    <Group justify="space-between" w="100%" wrap="nowrap" gap="xs" component="span">
+                      <span>CEP</span>
+                      <Anchor component="button" type="button" size="xs" c="green.7" fw={600}
+                        onClick={() => void buscarCep(cep)} disabled={cep.replace(/\D/g, '').length !== 8}>
+                        <Group gap={4} component="span"><IconSearch size={12} />Buscar CEP</Group>
+                      </Anchor>
+                    </Group>
+                  }
+                  styles={{ label: { width: '100%' } }}
+                  placeholder="00000-000" leftSection={<IconSearch size={16} />} inputMode="numeric"
+                  value={cep} onChange={(e) => handleCepChange(e.currentTarget.value)} disabled={buscandoCep}
+                  description={buscandoCep ? 'Buscando endereço...' : undefined}
+                />
+                <TextInput label="Logradouro" placeholder="Rua, Av, etc."
+                  value={logradouro} onChange={(e) => setLogradouro(e.currentTarget.value)} />
+              </SimpleGrid>
+              <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="md">
+                <TextInput label="Número" placeholder="Nº" value={numero} onChange={(e) => setNumero(e.currentTarget.value)} />
+                <TextInput label="Complemento" placeholder="Apto, Sala, etc." value={complemento} onChange={(e) => setComplemento(e.currentTarget.value)} />
+                <TextInput label="Bairro" placeholder="Bairro" value={bairro} onChange={(e) => setBairro(e.currentTarget.value)} />
+              </SimpleGrid>
+              <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
+                <TextInput label="Cidade" placeholder="Cidade" value={cidade} onChange={(e) => setCidade(e.currentTarget.value)} />
+                <Select label="UF" placeholder="Selecione" data={UF_OPTIONS} value={uf} onChange={setUf} searchable clearable />
+              </SimpleGrid>
+            </Stack>
+          </Bloco>
+
+          <Paper className="portal-barra-envio" withBorder shadow="md" radius="lg" p="sm"
+            style={{ position: 'sticky', zIndex: 20, backdropFilter: 'blur(8px)', background: 'rgba(255,255,255,0.94)' }}>
+            <style>{`.portal-barra-envio { bottom: 78px } @media (min-width: 48em) { .portal-barra-envio { bottom: 12px } }`}</style>
+            <Group gap="sm" wrap="wrap">
+              <Button type="submit" color="green" leftSection={<IconUserPlus size={16} />}
+                loading={criarCliente.isPending} disabled={!formValido || criarCliente.isPending}>
+                Cadastrar Cliente
+              </Button>
+              <Button variant="default" onClick={() => router.push('/portal-rep/clientes')}>Cancelar</Button>
+              <Text size="xs" c="dimmed"><Text span c="red">*</Text> Campos de preenchimento obrigatório</Text>
             </Group>
-
-            {/* Mensagem de documento existente */}
-            {mostrarVinculacao && (
-              <Card withBorder radius="md" bg="yellow.0" p="sm">
-                <Stack gap="xs">
-                  <Text size="sm" fw={500} c="yellow.9">
-                    Este CPF/CNPJ já está cadastrado no sistema.
-                  </Text>
-                  <Text size="sm" c="dimmed">
-                    Deseja solicitar a vinculação deste cliente à sua carteira?
-                  </Text>
-                  <Button
-                    variant="light"
-                    color="yellow"
-                    size="xs"
-                    onClick={() => {
-                      notifications.show({
-                        message: 'Solicitação de vinculação enviada. Aguarde aprovação.',
-                        color: 'blue',
-                      })
-                      router.push('/portal-rep/clientes')
-                    }}
-                  >
-                    Solicitar Vinculação
-                  </Button>
-                </Stack>
-              </Card>
-            )}
-
-            {/* Botão de submit */}
-            <Button
-              type="submit"
-              fullWidth
-              loading={criarCliente.isPending}
-              disabled={!formValido || criarCliente.isPending}
-              mt="sm"
-            >
-              Cadastrar Cliente
-            </Button>
-          </Stack>
-        </form>
-      </Card>
-    </Stack>
+          </Paper>
+        </Stack>
+      </form>
+    </Box>
   )
 }
