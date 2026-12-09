@@ -107,9 +107,11 @@ export default function DetalheOpPage() {
         ...(typeof editEntregaQtd === 'number' && editEntregaQtd > 0 ? { quantidade: editEntregaQtd } : {}),
         codigoPedido: editEntregaPedido.trim() || null,
       })
-      notifications.show({ title: 'Entrega atualizada', message: 'Data de programação de entrega salva.', color: 'green' })
+      notifications.show({ title: 'Entrega atualizada', message: 'Data salva. A entrega da OP na Programação foi atualizada.', color: 'green' })
       setEditEntrega(null)
       await recarregarProgramacoes()
+      // A data de entrega da OP acompanha a próxima entrega (cabeçalho e Programação).
+      try { const { data } = await api.get(`/ordens-producao/${id}`); setOp(data) } catch { /* próxima abertura */ }
     } catch (err: any) {
       notifications.show({ title: 'Erro', message: err?.response?.data?.message || 'Falha ao salvar a entrega.', color: 'red' })
     } finally {
@@ -216,6 +218,8 @@ export default function DetalheOpPage() {
       await api.patch(`/ordens-producao/${id}`, { dataEntregaPrevista: `${entregaInput}T12:00:00` })
       setOp((prev: any) => ({ ...prev, dataEntregaPrevista: `${entregaInput}T12:00:00` }))
       setEditandoEntrega(false)
+      // Com uma única entrega pendente, ela acompanha a nova data: atualiza a aba Entregas.
+      recarregarProgramacoes().catch(() => undefined)
       notifications.show({ title: 'Entrega atualizada', message: `Nova data: ${entregaInput.split('-').reverse().join('/')}`, color: 'green' })
     } catch (err: any) {
       notifications.show({ title: 'Erro', message: err?.response?.data?.message || 'Falha ao salvar', color: 'red' })

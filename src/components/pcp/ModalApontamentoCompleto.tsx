@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { Modal, Group, Stack, Text, Badge, Button, Progress, Divider, Box, NumberInput, Textarea, Select } from '@mantine/core'
-import { IconPlayerPlay, IconPlayerPause, IconPlayerStop, IconTrash } from '@tabler/icons-react'
+import { IconArrowLeft, IconPlayerPlay, IconPlayerPause, IconPlayerStop, IconTrash } from '@tabler/icons-react'
 import { api } from '@/lib/api'
 import { notifications } from '@mantine/notifications'
 
@@ -342,6 +342,11 @@ export default function ModalApontamentoCompleto({ opened, onClose, etapa, onAct
               Encerrar Produção
             </Button>
           )}
+
+          {/* Voltar: o cabeçalho (com o X) fica oculto nesta tela; sem este botão só fechava com Esc. */}
+          <Button variant="default" leftSection={<IconArrowLeft size={16} />} onClick={onClose} disabled={loading !== ''}>
+            Voltar
+          </Button>
         </Group>
       </Stack>
     </Modal>

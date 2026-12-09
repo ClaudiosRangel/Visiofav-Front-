@@ -1426,6 +1426,8 @@ export default function ProgramacaoPage() {
         notifications.show({ title: 'Etapa desmembrada', message: `Dividida em ${partesValidas.length} partes (quantidade + tiragem)`, color: 'green' })
         setModalDesmembrar(null)
         setFormDesmembrar([{ centroProducaoId: '', quantidade: 0 }, { centroProducaoId: '', quantidade: 0 }])
+        // Recarrega o painel (silencioso): as partes aparecem já nas máquinas escolhidas, sem atualizar a página.
+        try { const { data } = await api.get('/pcp/programacao/painel'); setPainel(data) } catch { /* próxima atualização */ }
       } catch (err: any) { notifications.show({ title: 'Erro', message: err?.response?.data?.message || 'Falha', color: 'red' }) }
       return
     }
@@ -1439,6 +1441,8 @@ export default function ProgramacaoPage() {
       notifications.show({ title: 'Etapa desmembrada', message: `Dividida em ${partesValidas.length} partes (${baseDesmembrar === 'TIRAGEM' ? 'tiragem' : 'quantidade'})`, color: 'green' })
       setModalDesmembrar(null)
       setFormDesmembrar([{ centroProducaoId: '', quantidade: 0 }, { centroProducaoId: '', quantidade: 0 }])
+      // Recarrega o painel (silencioso): as partes aparecem já nas máquinas escolhidas, sem atualizar a página.
+      try { const { data } = await api.get('/pcp/programacao/painel'); setPainel(data) } catch { /* próxima atualização */ }
     } catch (err: any) { notifications.show({ title: 'Erro', message: err?.response?.data?.message || 'Falha', color: 'red' }) }
   }
 
