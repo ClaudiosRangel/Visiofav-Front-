@@ -1,5 +1,6 @@
 'use client'
 
+import OrigemOpBadge from '@/components/pcp/OrigemOpBadge'
 import { useEffect, useState } from 'react'
 import { Title, Stack, Group, Card, Badge, Text, ScrollArea, Loader, Center, ThemeIcon } from '@mantine/core'
 import { IconGripVertical } from '@tabler/icons-react'
@@ -72,7 +73,7 @@ export default function KanbanPage() {
                             <ThemeIcon size="xs" variant="transparent" c="dimmed">
                               <IconGripVertical size={12} />
                             </ThemeIcon>
-                            <Text size="sm" fw={600}>OP #{op.numero}</Text>
+                            <Text size="sm" fw={600}>OP #{op.numero}</Text><OrigemOpBadge origem={op.origem} />
                           </Group>
                           <Badge size="xs" color={PRIORIDADE_COLORS[op.prioridade]} variant="dot">
                             {op.prioridade}

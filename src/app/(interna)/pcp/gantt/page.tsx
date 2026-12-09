@@ -97,6 +97,8 @@ interface OpTimeline {
   statusObs: string | null
   // Linha de Produto (campo "Produto:" do PDF). null = OP sem a informação.
   linhaProduto?: LinhaProdutoFront | null
+  /** Vizor x Calcgraf (classificado no backend). */
+  origem?: { rotulo: string; detalhe: string; nasceuNoVizor: boolean } | null
   etapas: EtapaTimeline[]
 }
 
@@ -146,6 +148,8 @@ interface GanttBar {
   statusObs: string | null
   // Linha de Produto da OP (cor da barra quando não há cor personalizada).
   linhaCodigo: string | null
+  origemRotulo?: string | null
+  origemDetalhe?: string | null
   linhaRotulo: string | null
   // Indicador GERAL da OP (spec pcp-gantt-melhorias, Req 5.1 — filtro por
   // indicador). Propagado de op.indicadorGeral para filtrar as barras.
@@ -1116,6 +1120,8 @@ export default function GanttProducaoPage() {
           statusObs: op.statusObs ?? null,
           linhaCodigo: op.linhaProduto?.codigo ?? null,
           linhaRotulo: op.linhaProduto?.rotulo ?? null,
+          origemRotulo: op.origem?.rotulo ?? null,
+          origemDetalhe: op.origem?.detalhe ?? null,
           indicadorGeral: op.indicadorGeral,
         })
 
@@ -2165,6 +2171,7 @@ export default function GanttProducaoPage() {
                           <Text size="xs" fw={700}>
                             OP {bar.opNumero} — {bar.produtoNome || rotuloPlano(bar.descricao)}
                             {bar.faceLabel ? ` · ${bar.faceLabel}` : ''}
+                            {bar.origemRotulo ? ` · ${bar.origemRotulo}` : ''}
                           </Text>
                           <Text size="xs">{bar.clienteNome || '—'} | Qtd: {bar.quantidade.toLocaleString('pt-BR')}</Text>
                           <Text size="xs" c="dimmed">Operação: {rotuloPlano(bar.descricao)}{bar.passada > 1 ? ` · ${bar.passada}ª passada` : ''}</Text>

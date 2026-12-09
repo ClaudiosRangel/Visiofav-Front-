@@ -1,5 +1,6 @@
 'use client'
 
+import OrigemOpBadge from '@/components/pcp/OrigemOpBadge'
 import { useEffect, useState } from 'react'
 import { Title, Stack, Card, Group, Badge, Text, Table, Tabs, Button, Loader, Center, Divider, Timeline, NumberInput, ActionIcon, Tooltip, Modal, TextInput, Select } from '@mantine/core'
 import { IconArrowLeft, IconPackage, IconRoute, IconClipboardCheck, IconTruck, IconPalette, IconFileTypePdf, IconPencil, IconCheck, IconX, IconPlus, IconLayoutGrid } from '@tabler/icons-react'
@@ -399,6 +400,7 @@ export default function DetalheOpPage() {
       <Group>
         <Button variant="subtle" leftSection={<IconArrowLeft size={16} />} onClick={() => router.push('/pcp/ordens-producao')}>Voltar</Button>
         <Title order={3}>OP #{op.referenciaExterna || op.numero}</Title>
+        <OrigemOpBadge origem={op.origem} size="sm" />
         <Badge color={STATUS_COLORS[op.status]} size="lg">{op.status}</Badge>
         <Badge color={PRIORIDADE_COLORS[op.prioridade]} variant="light">{op.prioridade}</Badge>
         <Text size="sm" c="dimmed">{op.percentualConcluido}% concluído</Text>

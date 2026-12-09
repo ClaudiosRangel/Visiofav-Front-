@@ -1,5 +1,6 @@
 'use client'
 
+import OrigemOpBadge from '@/components/pcp/OrigemOpBadge'
 import { useEffect, useState, useRef } from 'react'
 import { Title, Stack, Table, Badge, Group, Button, TextInput, Pagination, ActionIcon, Text, Loader, Center, Tooltip, Tabs } from '@mantine/core'
 import { IconPlus, IconSearch, IconEye, IconTrash, IconFileTypePdf, IconUpload, IconHistory, IconScissors } from '@tabler/icons-react'
@@ -282,7 +283,7 @@ export default function OrdensProducaoPage() {
               ))}
               {statusFilter !== 'RC' && data.map((op) => (
                 <Table.Tr key={op.id}>
-                  <Table.Td fw={600}>{op.referenciaExterna || op.numero}</Table.Td>
+                  <Table.Td fw={600}>{op.referenciaExterna || op.numero} <OrigemOpBadge origem={op.origem} /></Table.Td>
                   <Table.Td>{op.produtoNome || op.produtoId?.substring(0, 8)}</Table.Td>
                   <Table.Td>{op.clienteNome || <Text c="dimmed" span>-</Text>}</Table.Td>
                   <Table.Td>{Number(op.quantidade)} {op.unidadeMedida}</Table.Td>

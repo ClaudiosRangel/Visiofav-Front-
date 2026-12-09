@@ -32,6 +32,7 @@ import EditarCabecalhoModal from './EditarCabecalhoModal'
 import FechamentoOrcamento from './FechamentoOrcamento'
 import { ReformaTributariaOrcamento, type ReformaOrcamento } from './ReformaTributariaOrcamento'
 import { OpModalOpcoes, useEmissaoOp, type OpcoesEmissaoOp } from './EmitirOp'
+import DadosOpModal from '@/components/pcp/DadosOpModal'
 
 import { useOrcamentoHierarquia } from './_hooks/useOrcamentoHierarquia'
 import { useFechamentoTotalizador } from './_hooks/useFechamentoTotalizador'
@@ -151,6 +152,8 @@ function OrcamentoDetalheConteudo() {
   const [encaixeItem, setEncaixeItem] = useState<ItemResumoDTO | null>(null)
   const [opModalOpen, setOpModalOpen] = useState(false)
   const [opAlvo, setOpAlvo] = useState<string | null>(null)
+  // Item cujo formulário "Dados da OP" (entrega, prioridade, faca, cartão) está aberto.
+  const [dadosOpItem, setDadosOpItem] = useState<string | null>(null)
   const { emitindo, emitirItem } = useEmissaoOp(id)
 
   const hierarquia = useOrcamentoHierarquia(id)
@@ -364,7 +367,10 @@ function OrcamentoDetalheConteudo() {
 
   const confirmarEmissaoOp = async (opcoes: OpcoesEmissaoOp, emails: string[]) => {
     if (!opAlvo) return
-    const ok = await emitirItem(opAlvo, opcoes, emails)
+    const ok = await emitirItem(opAlvo, opcoes, emails, () => {
+      setOpModalOpen(false)
+      setDadosOpItem(opAlvo)
+    })
     if (ok) {
       setOpModalOpen(false)
       await atualizarTudo()
@@ -644,6 +650,15 @@ function OrcamentoDetalheConteudo() {
         descricao="Emitir a Ordem de Produção para este item."
         loading={emitindo}
         onConfirmar={confirmarEmissaoOp}
+        onDadosOp={() => { setOpModalOpen(false); setDadosOpItem(opAlvo) }}
+      />
+
+      {/* Dados de programação da OP (o mesmo formulário da tela Pedidos em Andamento) */}
+      <DadosOpModal
+        itemId={dadosOpItem}
+        aberto={!!dadosOpItem}
+        onClose={() => setDadosOpItem(null)}
+        onMudou={() => { void atualizarTudo() }}
       />
 
       {/* Relatório do item (pré-cálculo) */}

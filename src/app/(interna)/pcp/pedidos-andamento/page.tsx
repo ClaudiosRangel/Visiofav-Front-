@@ -16,6 +16,7 @@ import { IconExternalLink, IconRefresh, IconSearch } from '@tabler/icons-react'
 import { api } from '@/lib/api'
 import FichaMasterPedidoPanel from '@/components/comercial/FichaMasterPedidoPanel'
 import MateriaisPedidoPanel from '@/components/comercial/MateriaisPedidoPanel'
+import ItensOpPedido from '@/components/pcp/ItensOpPedido'
 
 interface Linha {
   id: string
@@ -255,6 +256,7 @@ export default function PedidosAndamentoPage() {
             <Tabs defaultValue="resumo" keepMounted={false}>
               <Tabs.List mb="md">
                 <Tabs.Tab value="resumo">Resumo</Tabs.Tab>
+                <Tabs.Tab value="op">Gerar OP</Tabs.Tab>
                 <Tabs.Tab value="ficha">Ficha Master</Tabs.Tab>
                 <Tabs.Tab value="materiais">Imagens e envios</Tabs.Tab>
                 <Tabs.Tab value="obs">Observações ({detalhe.observacoes.length})</Tabs.Tab>
@@ -275,6 +277,10 @@ export default function PedidosAndamentoPage() {
                     </div>
                   ))}
                 </SimpleGrid>
+              </Tabs.Panel>
+
+              <Tabs.Panel value="op">
+                <ItensOpPedido pedidoId={detalhe.id} onMudou={() => { void carregar(); void abrir(detalhe.id) }} />
               </Tabs.Panel>
 
               <Tabs.Panel value="ficha">

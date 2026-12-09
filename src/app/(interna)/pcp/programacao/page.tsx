@@ -1,5 +1,6 @@
 'use client'
 
+import OrigemOpBadge from '@/components/pcp/OrigemOpBadge'
 import { useEffect, useState } from 'react'
 import { Title, Stack, Table, Group, Badge, Text, Loader, Center, Collapse, UnstyledButton, Card, ScrollArea, Button, Modal, NumberInput, Select, Textarea, Progress, ActionIcon, Tabs, TextInput, SegmentedControl, Autocomplete, Box, FileButton, Image, Checkbox, Menu, Divider, Alert } from '@mantine/core'
 import { DatePickerInput } from '@mantine/dates'
@@ -3040,6 +3041,7 @@ export default function ProgramacaoPage() {
                               <Table.Td colSpan={99}>
                                 <Group gap={8} wrap="nowrap">
                                   <Text size="sm" fw={700}>{etapa.opNumero} — {etapa.produtoNome || '—'}</Text>
+                                  <OrigemOpBadge origem={etapa.origem} />
                                   <Text size="xs" c="dimmed">Qtd {etapa.totalQtd?.toLocaleString('pt-BR')}</Text>
                                   <Badge color="gray" size="xs" variant="light">{etapa.nFilhos} planos</Badge>
                                 </Group>
@@ -3079,6 +3081,7 @@ export default function ProgramacaoPage() {
                                   {etapa.opNumero} — {etapa.produtoNome || '—'}
                                 </Text>
                                 {etapa.isAvulsa && <Badge color="pink" size="xs">AVULSA</Badge>}
+                                <OrigemOpBadge origem={etapa.origem} />
                                 {etapa.plano && <Badge color={etapa.plano.tipo === 'FACE' ? 'violet' : 'cyan'} size="xs" title={`Plano: ${rotuloPlano(etapa.plano.nome)}`}>{rotuloPlano(etapa.plano.nome)}</Badge>}
                                 {etapa.planosNomes?.map((pn: string) => <Badge key={pn} color="cyan" size="xs" variant="light" title={`Plano: ${rotuloPlano(pn)}`}>{rotuloPlano(pn)}</Badge>)}
                                 {/* R9 — parte desmembrada: mostra % desta parte sobre o total da OP */}
@@ -3313,6 +3316,7 @@ export default function ProgramacaoPage() {
                               <Table.Td colSpan={99}>
                                 <Group gap={8} wrap="nowrap">
                                   <Text size="sm" fw={700}>{etapa.opNumero} — {etapa.produtoNome || '—'}</Text>
+                                  <OrigemOpBadge origem={etapa.origem} />
                                   <Text size="xs" c="dimmed">Qtd {etapa.totalQtd?.toLocaleString('pt-BR')}</Text>
                                   <Badge color="gray" size="xs" variant="light">{etapa.nFilhos} planos</Badge>
                                 </Group>
@@ -3375,6 +3379,7 @@ export default function ProgramacaoPage() {
                                   {etapa.opNumero} — {etapa.produtoNome || etapa.observacoes?.match(/\[Produto\]\s*(.+)/)?.[1] || '—'}
                                 </Text>
                                 {etapa.isAvulsa && <Badge color="pink" size="xs">AVULSA</Badge>}
+                                <OrigemOpBadge origem={etapa.origem} />
                                 {etapa.plano && <Badge color={etapa.plano.tipo === 'FACE' ? 'violet' : 'cyan'} size="xs" title={`Plano: ${rotuloPlano(etapa.plano.nome)}`}>{rotuloPlano(etapa.plano.nome)}</Badge>}
                                 {etapa.planosNomes?.map((pn: string) => <Badge key={pn} color="cyan" size="xs" variant="light" title={`Plano: ${rotuloPlano(pn)}`}>{rotuloPlano(pn)}</Badge>)}
                                 {/* R9 — parte desmembrada: mostra % desta parte sobre o total da OP */}

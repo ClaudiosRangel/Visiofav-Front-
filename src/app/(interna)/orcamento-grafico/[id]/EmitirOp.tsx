@@ -95,6 +95,7 @@ export function OpModalOpcoes({
   descricao,
   loading,
   onConfirmar,
+  onDadosOp,
 }: {
   opened: boolean
   onClose: () => void
@@ -102,6 +103,8 @@ export function OpModalOpcoes({
   descricao?: string
   loading: boolean
   onConfirmar: (opcoes: OpcoesEmissaoOp, emails: string[]) => void
+  /** Abre o formulário "Dados da OP" (entrega, prioridade, faca, cartão) do item. */
+  onDadosOp?: () => void
 }) {
   const [opcoes, setOpcoes] = useState<OpcoesEmissaoOp>(OPCOES_PADRAO)
   const [emails, setEmails] = useState<string[]>([])
@@ -120,6 +123,12 @@ export function OpModalOpcoes({
     <Modal opened={opened} onClose={fechar} title={titulo} centered>
       <Stack gap="md">
         {descricao && <Text size="sm" c="dimmed">{descricao}</Text>}
+
+        {onDadosOp && (
+          <Button variant="light" onClick={onDadosOp}>
+            Dados da OP (entrega, prioridade, faca, cartão)
+          </Button>
+        )}
 
         <Stack gap="xs">
           <Checkbox
@@ -188,7 +197,7 @@ export function useEmissaoOp(orcamentoId: string) {
 
   /** Emite a OP de UM item. Retorna true em sucesso. */
   const emitirItem = useCallback(
-    async (itemId: string, opcoes: OpcoesEmissaoOp, emails: string[]): Promise<boolean> => {
+    async (itemId: string, opcoes: OpcoesEmissaoOp, emails: string[], aoFaltarDados?: () => void): Promise<boolean> => {
       setEmitindo(true)
       try {
         const { data } = await api.post(
@@ -212,6 +221,12 @@ export function useEmissaoOp(orcamentoId: string) {
         }
         return true
       } catch (err: any) {
+        // Faltam entrega/dados da OP: abre o formulário em vez de só mostrar o erro.
+        if (err?.response?.data?.code === 'DADOS_OP_INCOMPLETOS' && aoFaltarDados) {
+          notifications.show({ title: 'Faltam dados da OP', message: err.response.data.message, color: 'yellow' })
+          aoFaltarDados()
+          return false
+        }
         notifications.show({
           title: 'Erro ao emitir OP',
           message: err?.response?.data?.message || 'Falha ao emitir a Ordem de Produção.',

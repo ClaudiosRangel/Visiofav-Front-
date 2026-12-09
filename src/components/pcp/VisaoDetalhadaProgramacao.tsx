@@ -1,5 +1,6 @@
 'use client'
 
+import OrigemOpBadge from './OrigemOpBadge'
 import { useEffect, useMemo, useState } from 'react'
 import {
   Box, Card, Stack, Group, Text, Badge, ActionIcon, Tooltip, ScrollArea, Divider,
@@ -471,6 +472,7 @@ export default function VisaoDetalhadaProgramacao({
                                             <Group gap={4} wrap="nowrap">
                                               <Text size="sm" fw={600} truncate>{etapa.opNumero} — {etapa.clienteNome || '—'}</Text>
                                               {etapa.isAvulsa && <Badge color="pink" size="xs">AVULSA</Badge>}
+                                              <OrigemOpBadge origem={etapa.origem} />
                                             </Group>
                                             <Text size="xs" c="dimmed" truncate>{etapa.produtoNome || etapa.descricao}</Text>
                                           </Box>
@@ -542,6 +544,7 @@ export default function VisaoDetalhadaProgramacao({
                 <Group gap={6} wrap="nowrap">
                   <Text fw={700} size="lg" truncate>OP {baseOp.opNumero} — {baseOp.clienteNome || '—'}</Text>
                   {baseOp.isAvulsa && <Badge color="pink" size="sm">AVULSA</Badge>}
+                  <OrigemOpBadge origem={baseOp.origem} size="sm" />
                   <Badge size="sm" color={PRIORIDADE_COLORS[baseOp.prioridade]} variant="light">{baseOp.prioridade}</Badge>
                 </Group>
                 <Text size="sm" c="dimmed" truncate>{baseOp.produtoNome || baseOp.descricao}</Text>
