@@ -16,8 +16,7 @@ import {
 import PedidoPropostaForm from '../PedidoPropostaForm'
 import AprovacaoEtapaPanel from '@/components/comercial/AprovacaoEtapaPanel'
 import ConclusaoEtapasPreImpressao from '@/components/comercial/ConclusaoEtapasPreImpressao'
-import ChatRepresentante from '@/components/comercial/ChatRepresentante'
-import { IconMessage } from '@tabler/icons-react'
+import PainelChatRepresentante from '@/components/comercial/PainelChatRepresentante'
 import FluxoPedidoBanner from '@/components/comercial/FluxoPedidoBanner'
 import FichaMasterPedidoPanel from '@/components/comercial/FichaMasterPedidoPanel'
 import MateriaisPedidoPanel from '@/components/comercial/MateriaisPedidoPanel'
@@ -113,8 +112,6 @@ export default function DetalhePedidoStatusPage() {
   const [transicoes, setTransicoes] = useState<TransicoesResp | null>(null)
   const [eventos, setEventos] = useState<Evento[]>([])
   const [pedido, setPedido] = useState<any>(null)
-  const listarChatRep = useCallback(async () => (await api.get(`/orcamento-grafico/pedidos-proposta/${id}/mensagens-rep`)).data, [id])
-  const enviarChatRep = useCallback(async (texto: string) => { await api.post(`/orcamento-grafico/pedidos-proposta/${id}/mensagens-rep`, { texto }) }, [id])
   const [loading, setLoading] = useState(true)
   const [acao, setAcao] = useState(false)
 
@@ -355,10 +352,7 @@ export default function DetalhePedidoStatusPage() {
       <ConclusaoEtapasPreImpressao pedidoId={id} onChanged={carregar} />
 
       {pedido?.origem === 'REPRESENTANTE' && (
-        <Paper p="md" withBorder>
-          <Group gap="xs" mb="xs"><IconMessage size={18} /><Text fw={600}>Conversa com o representante</Text></Group>
-          <ChatRepresentante meuTipo="COMERCIAL" listar={listarChatRep} enviar={enviarChatRep} />
-        </Paper>
+        <PainelChatRepresentante origem={{ tipo: 'pedido', id }} abertoInicial />
       )}
 
       <Paper p="md" withBorder>

@@ -52,6 +52,7 @@ import AcoesOrcamento, { ExigeAmostraOrcamento } from './_orcamento/AcoesOrcamen
 import DetalheLegadoOrcamento from './_orcamento/DetalheLegadoOrcamento'
 import FluxoPedidoBanner from '@/components/comercial/FluxoPedidoBanner'
 import PedidoOrigemDrawer from '@/components/comercial/PedidoOrigemDrawer'
+import { BotaoChatDocumento } from '@/components/comercial/PainelChatRepresentante'
 import { formatarMoeda } from './_orcamento/formatadores'
 
 // ============================================================================
@@ -434,6 +435,7 @@ function OrcamentoDetalheConteudo() {
           <>
             <PreviewFichaMaster orcamentoId={id} />
             <PedidoOrigemDrawer orcamentoId={id} />
+            <BotaoChatDocumento origem={{ tipo: 'orcamento', id }} />
             {podeEditarItens && (
               <Button variant="light" leftSection={<IconSearch size={16} />} onClick={() => setBuscaCalcOpen(true)}>
                 Localizar Cálculo

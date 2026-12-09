@@ -13,6 +13,7 @@ import { detectModule } from '@/components/layout/ModuleSidebar'
 import { useMobileMenuStore } from '@/lib/moduleSidebarStore'
 import { useNotificacoes, type Notificacao } from '@/data/hooks/useNotificacoes'
 import { NotificacaoModal } from '@/components/notificacoes/NotificacaoModal'
+import ConversasComercial from '@/components/comercial/ConversasComercial'
 
 function getIconeTipo(tipo: string) {
   switch (tipo) {
@@ -121,6 +122,7 @@ export default function Header() {
         </Group>
 
         <Group gap="sm">
+          {detectModule(pathname) === 'orcamento-grafico' && <ConversasComercial />}
           <Badge color="primary" variant="filled" size="sm">ONLINE</Badge>
           {empresa && podeTrocarEmpresa && (
             <ActionIcon variant="subtle" color="gray" size="lg" title="Trocar empresa" onClick={trocarEmpresa}>

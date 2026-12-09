@@ -7,11 +7,13 @@
  */
 import { useCallback, useMemo, useState } from 'react'
 import Link from 'next/link'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Anchor, Badge, Button, Card, Collapse, Group, Loader, Paper, SimpleGrid, Stack, Text, Title } from '@mantine/core'
 import { DatePickerInput } from '@mantine/dates'
 import { IconCheck, IconCircle, IconCircleDot, IconMessage, IconX } from '@tabler/icons-react'
 import ChatRepresentante from '@/components/comercial/ChatRepresentante'
+import type { ResumoChat } from '@/components/comercial/chat-api'
+import { apiConversaRep } from '@/components/portal-rep/ConversasPortalRep'
 import { portalRepApi } from '@/data/hooks/portal-rep-app/portal-rep-api'
 import { formatarData, formatarMoeda } from '@/components/portal-rep/formatters'
 
@@ -59,14 +61,22 @@ function Passo({ e }: { e: Estagio }) {
   )
 }
 
-function ChatDoItem({ solicitacaoId }: { solicitacaoId: string }) {
-  const listar = useCallback(async () => (await portalRepApi.get(`/acompanhamento/${solicitacaoId}/mensagens`)).data, [solicitacaoId])
-  const enviar = useCallback(async (texto: string) => { await portalRepApi.post(`/acompanhamento/${solicitacaoId}/mensagens`, { texto }) }, [solicitacaoId])
-  return <ChatRepresentante meuTipo="REPRESENTANTE" listar={listar} enviar={enviar} />
+function ChatDoItem({ solicitacaoId, onAtualizou }: { solicitacaoId: string; onAtualizou: () => void }) {
+  const api = useMemo(() => apiConversaRep(solicitacaoId), [solicitacaoId])
+  return <ChatRepresentante meuTipo="REPRESENTANTE" api={api} onAtualizou={onAtualizou} />
 }
 
 export default function AcompanhamentoPage() {
   const [chatAberto, setChatAberto] = useState<string | null>(null)
+  const qc = useQueryClient()
+  // Mesma chave do botão de conversas: o contador fica em sincronia nos dois lugares.
+  const resumoChat = useQuery({
+    queryKey: ['chat-rep-resumo', 'REPRESENTANTE'],
+    queryFn: async () => (await portalRepApi.get<ResumoChat>('/acompanhamento/mensagens/resumo')).data,
+    refetchInterval: 30_000,
+  })
+  const naoLidasDe = (id: string) => resumoChat.data?.conversas.find((c) => c.solicitacaoId === id)?.naoLidas ?? 0
+  const atualizarResumo = useCallback(() => { void qc.invalidateQueries({ queryKey: ['chat-rep-resumo', 'REPRESENTANTE'] }) }, [qc])
   const [periodo, setPeriodo] = useState<[Date | null, Date | null]>([null, null])
   const params = useMemo(() => ({
     ...(periodo[0] ? { de: periodo[0].toISOString() } : {}),
@@ -137,10 +147,14 @@ export default function AcompanhamentoPage() {
                 {i.fluxo.motivo && <Text size="sm" c="red" mt={4}>Motivo: {i.fluxo.motivo}</Text>}
                 <Group gap="md" mt="xs">
                   {i.pedidoVendaId && <Anchor component={Link} href={`/portal-rep/pipeline/${i.pedidoVendaId}`} size="sm">Ver linha do tempo da produção</Anchor>}
-                  <Button size="compact-xs" variant="light" leftSection={<IconMessage size={14} />}
-                    onClick={() => setChatAberto(chatAberto === i.id ? null : i.id)}>Conversar com o Comercial</Button>
+                  <Button size="compact-xs" variant={naoLidasDe(i.id) > 0 ? 'filled' : 'light'} color={naoLidasDe(i.id) > 0 ? 'red' : undefined}
+                    leftSection={<IconMessage size={14} />}
+                    rightSection={naoLidasDe(i.id) > 0 ? <Badge size="xs" color="white" c="red" variant="filled" circle>{naoLidasDe(i.id)}</Badge> : undefined}
+                    onClick={() => setChatAberto(chatAberto === i.id ? null : i.id)}>
+                    {naoLidasDe(i.id) > 0 ? 'Nova mensagem do Comercial' : 'Conversar com o Comercial'}
+                  </Button>
                 </Group>
-                <Collapse in={chatAberto === i.id} mt="xs">{chatAberto === i.id && <ChatDoItem solicitacaoId={i.id} />}</Collapse>
+                <Collapse in={chatAberto === i.id} mt="xs">{chatAberto === i.id && <ChatDoItem solicitacaoId={i.id} onAtualizou={atualizarResumo} />}</Collapse>
               </Paper>
             )
           })}

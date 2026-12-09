@@ -23,6 +23,7 @@ import { formatarData, formatarMoeda } from '@/components/portal-rep/formatters'
 import { SkeletonCard } from '@/components/portal-rep/SkeletonCard'
 import AmostrasRepSection from '@/components/portal-rep/AmostrasRepSection'
 import LinkAprovacaoRepSection from '@/components/portal-rep/LinkAprovacaoRepSection'
+import { CartaoChatComercial } from '@/components/portal-rep/ConversasPortalRep'
 import type { StatusSolicitacao } from '@/data/hooks/portal-rep-app/types'
 
 const STATUS_COLORS: Record<StatusSolicitacao, string> = {
@@ -203,6 +204,9 @@ export default function OrcamentoDetalhePage() {
           </Stack>
         </Card>
       )}
+
+      {/* Conversa com o Comercial (com mensagens não lidas) */}
+      <CartaoChatComercial solicitacaoId={id} />
 
       {/* Aprovação de amostra/modelo (quando houver amostras vinculadas) */}
       <AmostrasRepSection solicitacaoId={id} />

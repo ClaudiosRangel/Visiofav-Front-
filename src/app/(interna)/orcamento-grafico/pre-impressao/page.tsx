@@ -19,7 +19,7 @@ import { api } from '@/lib/api'
 import { notifications } from '@mantine/notifications'
 import AprovacaoEtapaPanel from '@/components/comercial/AprovacaoEtapaPanel'
 import FluxoPedidoBanner from '@/components/comercial/FluxoPedidoBanner'
-import MateriaisPedidoPanel from '@/components/comercial/MateriaisPedidoPanel'
+import MateriaisPedidoPanel, { VisualizadorImagens } from '@/components/comercial/MateriaisPedidoPanel'
 import SiglaAcabadoField from '@/components/comercial/SiglaAcabadoField'
 import ResumoTecnicoCompacto from '@/components/comercial/ResumoTecnicoCompacto'
 
@@ -468,7 +468,7 @@ export default function PreImpressaoPage() {
               <Stack gap="md">
                 <Paper p="md" radius="md" withBorder>
                   <Text fw={700} mb="sm">Imagens e envios do pedido</Text>
-                  <MateriaisPedidoPanel pedidoId={aberto.pedidoId} atualizarEm={materiaisTick} />
+                  <MateriaisPedidoPanel pedidoId={aberto.pedidoId} atualizarEm={materiaisTick} destaque />
                 </Paper>
                 <Paper p="md" radius="md" withBorder>
                   <SiglaAcabadoField pedidoId={aberto.pedidoId} setor="PRE_IMPRESSAO" valor={siglaPedido} onChanged={setSiglaPedido} />
@@ -532,16 +532,21 @@ export default function PreImpressaoPage() {
                     onChange={(e) => setFm({ ...fm, acabamentos: e.currentTarget.value })} />
     
                   <Text size="sm" fw={500} mt="sm" mb={4}>Faca / matriz</Text>
-                  <Group align="flex-end" gap="md" wrap="nowrap">
-                    {fm.imagemFaca ? (
-                      <Image src={fm.imagemFaca} alt="Faca" h={90} w={90} fit="contain" radius="sm"
-                        style={{ cursor: 'zoom-in', border: '1px solid var(--mantine-color-default-border)' }}
+                  {fm.imagemFaca ? (
+                    <Tooltip label="Clique para ampliar" withArrow>
+                      <Image src={fm.imagemFaca} alt="Faca" h={240} w="100%" fit="contain" radius="md" p={6}
+                        style={{ cursor: 'zoom-in', border: '1px solid var(--mantine-color-default-border)', background: 'var(--mantine-color-default)' }}
                         onClick={() => setImgAmpliada(true)} />
-                    ) : (
-                      <Center h={90} w={90} style={{ border: '1px dashed var(--mantine-color-default-border)', borderRadius: 8 }}>
-                        <IconPhotoOff size={24} opacity={0.5} />
-                      </Center>
-                    )}
+                    </Tooltip>
+                  ) : (
+                    <Center h={140} style={{ border: '1px dashed var(--mantine-color-default-border)', borderRadius: 8 }}>
+                      <Stack gap={4} align="center">
+                        <IconPhotoOff size={28} opacity={0.5} />
+                        <Text size="xs" c="dimmed">Sem imagem da faca</Text>
+                      </Stack>
+                    </Center>
+                  )}
+                  <Group align="flex-end" gap="md" wrap="nowrap" mt="xs">
                     <Group gap={6}>
                       <FileButton accept="image/*" onChange={escolherImagem}>
                         {(props) => (
@@ -607,9 +612,12 @@ export default function PreImpressaoPage() {
         )}
       </Modal>
 
-      <Modal opened={imgAmpliada} onClose={() => setImgAmpliada(false)} size="xl">
-        {fm.imagemFaca && <Image src={fm.imagemFaca} alt="Faca" fit="contain" />}
-      </Modal>
+      <VisualizadorImagens
+        imagens={fm.imagemFaca ? [{ src: fm.imagemFaca, nome: fm.numeroMatriz ? `Faca ${fm.numeroMatriz}` : 'Faca / matriz', grupo: 'Faca' }] : []}
+        indice={imgAmpliada && fm.imagemFaca ? 0 : null}
+        onFechar={() => setImgAmpliada(false)}
+        onTrocar={() => {}}
+      />
     </Stack>
   )
 }

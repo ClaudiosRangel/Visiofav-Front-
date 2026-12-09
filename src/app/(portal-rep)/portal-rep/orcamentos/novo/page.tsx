@@ -6,9 +6,12 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   Card, Textarea, NumberInput, Select, Checkbox, Button, Stack, Group, Title,
   Collapse, TextInput, Divider, SegmentedControl, Switch, SimpleGrid, Text, Autocomplete, Modal, ActionIcon,
-  Alert, Badge, Loader,
+  Alert, Badge, Loader, Paper, Progress, ThemeIcon, Box, FileButton, UnstyledButton, Tooltip, CloseButton,
 } from '@mantine/core'
-import { IconPlus } from '@tabler/icons-react'
+import {
+  IconPlus, IconUser, IconPackage, IconTruckDelivery, IconPaperclip, IconCircleCheckFilled, IconSparkles,
+  IconRepeat, IconFileUpload, IconSend, IconClipboardList, IconFileTypePdf, IconPhoto, IconAlertTriangle,
+} from '@tabler/icons-react'
 import { notifications } from '@mantine/notifications'
 import { usePortalRepClientes, useConsultarCnpj, useCriarCliente } from '@/data/hooks/portal-rep-app/usePortalRepClientes'
 import { useCriarSolicitacao } from '@/data/hooks/portal-rep-app/usePortalRepOrcamentos'
@@ -102,6 +105,76 @@ const COMPOSICOES: Array<{ value: Composicao; label: string; camadas: string[] }
   { value: 'CARTAO_MICRO', label: 'Cartão + Microondulado', camadas: ['Cartão', 'Microondulado'] },
   { value: 'CARTAO_CARTAO', label: 'Cartão + Cartão', camadas: ['Cartão', 'Cartão (2ª camada)'] },
 ]
+
+// ─── Visual da tela (só apresentação) ───────────────────────────────────────
+function Secao({
+  numero, icone, titulo, descricao, completo, opcional, children,
+}: {
+  numero: number
+  icone: React.ReactNode
+  titulo: string
+  descricao?: string
+  completo: boolean
+  opcional?: boolean
+  children: React.ReactNode
+}) {
+  return (
+    <Paper
+      withBorder radius="lg" p={{ base: 'md', sm: 'lg' }} shadow="xs"
+      style={{
+        borderLeft: `4px solid var(--mantine-color-${completo ? 'teal' : 'blue'}-6)`,
+        transition: 'border-color 200ms, box-shadow 200ms',
+      }}
+    >
+      <Group justify="space-between" align="flex-start" wrap="nowrap" mb="md">
+        <Group gap="sm" wrap="nowrap" align="flex-start">
+          <ThemeIcon size={40} radius="md" variant="light" color={completo ? 'teal' : 'blue'}>{icone}</ThemeIcon>
+          <div>
+            <Group gap={6}>
+              <Text size="xs" c="dimmed" fw={700} tt="uppercase">Etapa {numero}</Text>
+              {opcional && <Badge size="xs" variant="outline" color="gray">opcional</Badge>}
+            </Group>
+            <Text fw={700} size="lg" lh={1.2}>{titulo}</Text>
+            {descricao && <Text size="xs" c="dimmed" mt={2}>{descricao}</Text>}
+          </div>
+        </Group>
+        {completo ? (
+          <Tooltip label="Etapa preenchida" withArrow>
+            <IconCircleCheckFilled size={26} color="var(--mantine-color-teal-6)" />
+          </Tooltip>
+        ) : (
+          <Box w={26} h={26} style={{ borderRadius: '50%', border: '2px dashed var(--mantine-color-default-border)' }} />
+        )}
+      </Group>
+      {children}
+    </Paper>
+  )
+}
+
+function OpcaoTipo({
+  ativo, icone, titulo, descricao, onClick,
+}: { ativo: boolean; icone: React.ReactNode; titulo: string; descricao: string; onClick: () => void }) {
+  return (
+    <UnstyledButton
+      onClick={onClick}
+      style={{
+        display: 'block', width: '100%', padding: 14, borderRadius: 12,
+        border: `2px solid ${ativo ? 'var(--mantine-color-green-6)' : 'var(--mantine-color-default-border)'}`,
+        background: ativo ? 'var(--mantine-color-green-light)' : 'var(--mantine-color-body)',
+        transition: 'all 150ms',
+      }}
+    >
+      <Group gap="sm" wrap="nowrap">
+        <ThemeIcon size={36} radius="xl" variant={ativo ? 'filled' : 'light'} color={ativo ? 'green' : 'gray'}>{icone}</ThemeIcon>
+        <div style={{ flex: 1 }}>
+          <Text fw={700}>{titulo}</Text>
+          <Text size="xs" c="dimmed">{descricao}</Text>
+        </div>
+        {ativo && <IconCircleCheckFilled size={22} color="var(--mantine-color-green-6)" />}
+      </Group>
+    </UnstyledButton>
+  )
+}
 
 export default function NovaSolicitacaoPage() {
   const router = useRouter()
@@ -367,6 +440,15 @@ export default function NovaSolicitacaoPage() {
   if (w.tipoEntrega === 'FRACIONADA' && !w.entregaFracionadaDias.trim()) pendencias.push('A cada quantos dias (entrega fracionada)')
   if (!entregaMesmoEndereco && !w.entregaEndereco.trim()) pendencias.push('Endereço de entrega')
   if (!w.quemEnviaProposta) pendencias.push('Quem enviará o orçamento ao cliente')
+  // Situação de cada etapa (só para o indicador visual; a validação é a de cima).
+  const secaoCliente = !!clienteId
+  const secaoProduto = !!tipoEmbalagem && tiragensValidas.length > 0 &&
+    (camadasPreenchidas || (repeticao && origemSemDados)) && (!repeticao || (!!produtoId && !!pedidoOrigemChave))
+  const secaoEntrega = !!w.mercado.trim() && cidadeInformada && !!w.quemEnviaProposta &&
+    (entregaMesmoEndereco || !!w.entregaEndereco.trim()) && (w.tipoEntrega !== 'FRACIONADA' || !!w.entregaFracionadaDias.trim())
+  const secaoAnexos = pdfs.length > 0 || !!w.anexo1Url.trim() || !!w.anexo2Url.trim() || !!w.discriminacao.trim()
+  const etapasObrigatorias = [true, secaoCliente, secaoProduto, secaoEntrega]
+  const progresso = Math.round((etapasObrigatorias.filter(Boolean).length / etapasObrigatorias.length) * 100)
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -465,23 +547,43 @@ export default function NovaSolicitacaoPage() {
   }
 
   return (
-    <Stack gap="md" p="md">
-      <Title order={3}>Nova Solicitação de Orçamento</Title>
+    <Stack gap="md" p={{ base: 'sm', sm: 'md' }} maw={1040} mx="auto" w="100%" pb={110}>
+      <Paper radius="lg" p={{ base: 'md', sm: 'xl' }} shadow="sm"
+        style={{ background: 'linear-gradient(135deg, var(--mantine-color-green-7) 0%, var(--mantine-color-teal-6) 55%, var(--mantine-color-cyan-6) 100%)', color: 'white' }}>
+        <Group justify="space-between" align="flex-start" wrap="wrap" gap="md">
+          <Group gap="md" wrap="nowrap">
+            <ThemeIcon size={52} radius="md" variant="white" color="teal"><IconClipboardList size={28} /></ThemeIcon>
+            <div>
+              <Title order={2} c="white" lh={1.15}>Nova solicitação de orçamento</Title>
+              <Text size="sm" c="rgba(255,255,255,0.85)">Preencha as etapas abaixo. O Comercial recebe na hora e responde pela conversa do orçamento.</Text>
+            </div>
+          </Group>
+          <Box miw={180}>
+            <Group justify="space-between" mb={4}>
+              <Text size="xs" fw={700} c="white">Progresso</Text>
+              <Text size="xs" fw={700} c="white">{progresso}%</Text>
+            </Group>
+            <Progress value={progresso} color="white" size="md" radius="xl" styles={{ root: { background: 'rgba(255,255,255,0.25)' } }} />
+          </Box>
+        </Group>
+      </Paper>
 
       <form onSubmit={handleSubmit}>
         <Stack gap="md">
           {/* 1. Tipo de pedido */}
-          <Card>
-            <Text size="sm" fw={600} mb={6}>Tipo de pedido</Text>
-            <SegmentedControl
-              fullWidth
-              value={tipoPedido}
-              onChange={(v) => {
-                setTipoPedido(v as typeof tipoPedido)
-                if (v !== 'REPETICAO') { setProdutoId(null); setAlteraImpressao(false); setPedidoOrigemChave(null); setAcabamentosRep([]) }
-              }}
-              data={[{ label: 'Novo', value: 'NOVO' }, { label: 'Repetição', value: 'REPETICAO' }]}
-            />
+          <Secao numero={1} icone={<IconSparkles size={22} />} titulo="Tipo de pedido" descricao="Produto novo ou repetição de um pedido já fabricado." completo>
+            <SimpleGrid cols={{ base: 1, sm: 2 }}>
+              {[
+                { value: 'NOVO' as const, titulo: 'Novo', descricao: 'Produto que ainda não foi fabricado', icone: <IconSparkles size={20} /> },
+                { value: 'REPETICAO' as const, titulo: 'Repetição', descricao: 'Repetir um pedido já concluído', icone: <IconRepeat size={20} /> },
+              ].map((o) => (
+                <OpcaoTipo key={o.value} ativo={tipoPedido === o.value} icone={o.icone} titulo={o.titulo} descricao={o.descricao}
+                  onClick={() => {
+                    setTipoPedido(o.value as typeof tipoPedido)
+                    if (o.value !== 'REPETICAO') { setProdutoId(null); setAlteraImpressao(false); setPedidoOrigemChave(null); setAcabamentosRep([]) }
+                  }} />
+              ))}
+            </SimpleGrid>
             <Switch
               mt="sm"
               label="Solicitar mostruário (amostra para teste de embalagem)"
@@ -501,10 +603,10 @@ export default function NovaSolicitacaoPage() {
                 Com mostruário e alteração marcados, vale o fluxo de mostruário.
               </Text>
             )}
-          </Card>
+          </Secao>
 
           {/* 2. Cliente */}
-          <Card>
+          <Secao numero={2} icone={<IconUser size={22} />} titulo="Cliente" descricao="Escolha um cliente da sua carteira ou cadastre um novo." completo={secaoCliente}>
             <Select
               label="Cliente"
               placeholder="Selecione o cliente"
@@ -562,11 +664,10 @@ export default function NovaSolicitacaoPage() {
                 </Button>
               </Stack>
             </Collapse>
-          </Card>
+          </Secao>
 
           {/* 3. Produto e especificação */}
-          <Card>
-            <Text size="sm" fw={600} mb="xs">Produto</Text>
+          <Secao numero={3} icone={<IconPackage size={22} />} titulo="Produto e especificação" descricao="Embalagem, tiragens, medidas, material e acabamentos." completo={secaoProduto}>
             <Stack gap="sm">
               {semProdutosParaRepetir && (
                 <Alert color="orange" variant="light" title="Nada para repetir ainda">
@@ -795,11 +896,10 @@ export default function NovaSolicitacaoPage() {
               <Textarea label="Observações" placeholder="Informações adicionais sobre a solicitação"
                 value={observacoes} onChange={(e) => setObservacoes(e.currentTarget.value)} minRows={3} autosize />
             </Stack>
-          </Card>
+          </Secao>
 
           {/* 4. Entrega e pagamento */}
-          <Card>
-            <Text size="sm" fw={600} mb="xs">Entrega e pagamento</Text>
+          <Secao numero={4} icone={<IconTruckDelivery size={22} />} titulo="Entrega e pagamento" descricao="Mercado, prazo, quem envia a proposta e onde entregar." completo={secaoEntrega}>
             <Stack gap="sm">
               <SimpleGrid cols={{ base: 1, sm: 2 }}>
                 <Autocomplete label="Mercado atuante" withAsterisk placeholder="Ex.: Alimentício, Cosméticos"
@@ -850,11 +950,10 @@ export default function NovaSolicitacaoPage() {
                   value={w.entregaEndereco} onChange={(e) => setW('entregaEndereco', e.currentTarget.value)} />
               )}
             </Stack>
-          </Card>
+          </Secao>
 
           {/* 5. Anexos e discriminação */}
-          <Card>
-            <Text size="sm" fw={600} mb="xs">Anexos e discriminação</Text>
+          <Secao numero={5} icone={<IconPaperclip size={22} />} titulo="Anexos e discriminação" descricao="Arte, referências e itens do pedido." completo={secaoAnexos} opcional>
             <Stack gap="sm">
               <SimpleGrid cols={{ base: 1, sm: 2 }}>
                 <TextInput label="Anexo 1 (link)" placeholder="Drive / WhatsApp" value={w.anexo1Url}
@@ -863,36 +962,71 @@ export default function NovaSolicitacaoPage() {
                   onChange={(e) => setW('anexo2Url', e.currentTarget.value)} />
               </SimpleGrid>
               <div>
-                <Text size="sm" fw={500} mb={4}>Anexos: PDF e imagens (até {MAX_ANEXOS} arquivos, 10 MB cada)</Text>
-                <input
-                  type="file" accept={ACCEPT_ANEXOS} multiple
-                  onChange={(e) => {
-                    const lista = Array.from(e.currentTarget.files ?? [])
-                    const validos = lista.filter((f) => ehAnexoPermitido(f) && f.size <= 10 * 1024 * 1024).slice(0, MAX_ANEXOS)
-                    if (validos.length < lista.length) {
+                <Text size="sm" fw={500} mb={6}>Arquivos (PDF ou imagem, até {MAX_ANEXOS} arquivos de 10 MB)</Text>
+                <FileButton
+                  multiple accept={ACCEPT_ANEXOS}
+                  onChange={(lista) => {
+                    const todos = [...pdfs, ...(lista ?? [])]
+                    const validos = todos.filter((f) => ehAnexoPermitido(f) && f.size <= 10 * 1024 * 1024).slice(0, MAX_ANEXOS)
+                    if (validos.length < todos.length) {
                       notifications.show({ message: `Use PDF ou imagem de até 10 MB, no máximo ${MAX_ANEXOS} arquivos.`, color: 'orange' })
                     }
                     setPdfs(validos)
                   }}
-                />
+                >
+                  {(props) => (
+                    <UnstyledButton {...props}
+                      style={{
+                        display: 'block', width: '100%', padding: '18px 12px', borderRadius: 12, textAlign: 'center',
+                        border: '2px dashed var(--mantine-color-default-border)', background: 'var(--mantine-color-default)',
+                      }}>
+                      <IconFileUpload size={28} color="var(--mantine-color-teal-6)" />
+                      <Text fw={600} size="sm">Clique para escolher os arquivos</Text>
+                      <Text size="xs" c="dimmed">{pdfs.length}/{MAX_ANEXOS} selecionado(s)</Text>
+                    </UnstyledButton>
+                  )}
+                </FileButton>
                 {pdfs.length > 0 && (
-                  <Text size="xs" c="dimmed" mt={4}>{pdfs.map((f) => f.name).join(', ')}</Text>
+                  <Group gap={6} mt="xs">
+                    {pdfs.map((f, i) => (
+                      <Badge key={f.name + i} size="lg" variant="light" radius="sm"
+                        leftSection={f.type === 'application/pdf' ? <IconFileTypePdf size={14} /> : <IconPhoto size={14} />}
+                        rightSection={<CloseButton size="xs" aria-label="Remover" onClick={() => setPdfs((l) => l.filter((_, j) => j !== i))} />}
+                        style={{ textTransform: 'none', maxWidth: 260 }}>
+                        <Text size="xs" truncate="end" maw={180}>{f.name}</Text>
+                      </Badge>
+                    ))}
+                  </Group>
                 )}
               </div>
               <Textarea label="Discriminação (itens do pedido)" placeholder="Produto / descrição / quantidade por item"
                 value={w.discriminacao} onChange={(e) => setW('discriminacao', e.currentTarget.value)} autosize minRows={2} />
             </Stack>
-          </Card>
+          </Secao>
 
+          <style>{`.portal-barra-envio { bottom: 78px } @media (min-width: 62em) { .portal-barra-envio { bottom: 16px } }`}</style>
           {pendencias.length > 0 && (
-            <Alert color="orange" variant="light" title="Para enviar, preencha:">
+            <Alert color="orange" variant="light" radius="md" icon={<IconAlertTriangle size={18} />} title="Para enviar, preencha:">
               {pendencias.join(', ')}.
             </Alert>
           )}
-          <Button type="submit" fullWidth loading={criarSolicitacao.isPending}
-            disabled={!formValido || criarSolicitacao.isPending}>
-            Enviar Solicitação
-          </Button>
+
+          <Paper
+            shadow="lg" radius="lg" p="sm" withBorder
+            className="portal-barra-envio" style={{ position: 'sticky', zIndex: 20, backdropFilter: 'blur(8px)', background: 'color-mix(in srgb, var(--mantine-color-body) 88%, transparent)' }}
+          >
+            <Group justify="space-between" wrap="nowrap" gap="sm">
+              <Box style={{ flex: 1, minWidth: 0 }}>
+                <Text size="sm" fw={700}>{formValido ? 'Tudo pronto para enviar' : `Faltam ${pendencias.length} item(ns)`}</Text>
+                <Progress value={progresso} color={formValido ? 'teal' : 'blue'} size="sm" radius="xl" mt={4} />
+              </Box>
+              <Button type="submit" size="md" radius="xl" leftSection={<IconSend size={18} />}
+                loading={criarSolicitacao.isPending} disabled={!formValido || criarSolicitacao.isPending}
+                variant="gradient" gradient={{ from: 'green', to: 'teal', deg: 90 }}>
+                Enviar solicitação
+              </Button>
+            </Group>
+          </Paper>
         </Stack>
       </form>
 

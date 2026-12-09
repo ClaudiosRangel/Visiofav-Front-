@@ -10,6 +10,7 @@ import { portalRepTheme } from '@/lib/portal-rep-theme'
 import BackendAtualizandoAviso from '@/components/BackendAtualizandoAviso'
 import { BottomNav } from '@/components/portal-rep/BottomNav'
 import SidebarDesktop from '@/components/portal-rep/SidebarDesktop'
+import ConversasPortalRep from '@/components/portal-rep/ConversasPortalRep'
 import '@/components/portal-rep/portal-rep-touch.css'
 
 const STORAGE_KEY_TOKEN = 'portal-rep-token'
@@ -242,6 +243,8 @@ function PortalRepLayoutInner({ children }: { children: React.ReactNode }) {
 
       {/* Bottom nav mobile — visível apenas em < md (via className interno) */}
       <BottomNav notificationCount={notificationCount} />
+      {/* Conversas com o Comercial (botao animado com nao lidas) */}
+      <ConversasPortalRep />
     </>
   )
 }
