@@ -1,0 +1,50 @@
+/* Visual comum a todas as telas do Portal do Representante. */
+.portal-shell {
+  min-height: 100vh;
+  background: #f3f6f4;
+}
+
+.portal-shell-conteudo {
+  min-height: 100vh;
+  padding-bottom: 70px; /* barra inferior do celular */
+}
+
+@media (min-width: 48em) {
+  .portal-shell-conteudo {
+    margin-left: var(--portal-sidebar, 232px);
+    padding-bottom: 0;
+  }
+}
+
+.portal-shell-main {
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 8px 4px 24px;
+}
+
+@media (min-width: 48em) {
+  .portal-shell-main {
+    padding: 16px 20px 32px;
+  }
+}
+
+/* Cartões e painéis: brancos, borda suave, cantos arredondados. */
+.portal-shell .mantine-Card-root,
+.portal-shell .mantine-Paper-root[data-with-border] {
+  border-color: #e6ebe8;
+}
+
+.portal-nav-item:not(.ativo):hover {
+  background: rgba(255, 255, 255, 0.07) !important;
+  color: #ffffff !important;
+}
+
+.portal-busca-item {
+  display: block;
+  width: 100%;
+  border-radius: 8px;
+}
+
+.portal-busca-item:hover {
+  background: var(--mantine-color-gray-0);
+}

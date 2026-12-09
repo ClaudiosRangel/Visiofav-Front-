@@ -9,8 +9,7 @@ import {
   Stack,
   Text,
   TextInput,
-  Title,
-} from '@mantine/core'
+  } from '@mantine/core'
 import { IconSearch } from '@tabler/icons-react'
 import { DatePickerInput } from '@mantine/dates'
 import { usePortalRepPipeline } from '@/data/hooks/portal-rep-app/usePortalRepPipeline'
@@ -55,7 +54,6 @@ export default function PipelinePage() {
   return (
     <PullToRefresh onRefresh={handleRefresh}>
       <Stack gap="md" p="md">
-        <Title order={3}>Pipeline</Title>
 
         {/* Filtros */}
         <Stack gap="sm">

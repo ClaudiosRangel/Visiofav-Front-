@@ -12,8 +12,7 @@ import {
   Table,
   Text,
   TextInput,
-  Title,
-} from '@mantine/core'
+  } from '@mantine/core'
 import { IconPlus, IconSearch, IconUsers } from '@tabler/icons-react'
 import { usePortalRepClientes } from '@/data/hooks/portal-rep-app/usePortalRepClientes'
 import { formatarDocumento, formatarTelefone } from '@/components/portal-rep/formatters'
@@ -55,7 +54,7 @@ export default function ClientesPage() {
       <Stack gap="md" p="md">
         {/* Header */}
         <Group justify="space-between" align="center">
-          <Title order={3}>Clientes</Title>
+          <span />
           {/* Botão de novo cliente visível apenas em desktop (≥ md) */}
           <Button
             leftSection={<IconPlus size={18} />}

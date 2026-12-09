@@ -19,7 +19,6 @@ export default function ConversasPortalRep() {
   return (
     <BotaoConversas
       meuTipo="REPRESENTANTE"
-      flutuante
       buscarResumo={buscarResumo}
       apiDaConversa={apiConversaRep}
       linkDaConversa={(c) => ({ href: `/portal-rep/orcamentos/${c.solicitacaoId}`, rotulo: 'Abrir orçamento' })}

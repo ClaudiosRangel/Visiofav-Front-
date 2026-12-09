@@ -8,9 +8,7 @@ import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/reac
 import { IconWifiOff, IconDownload } from '@tabler/icons-react'
 import { portalRepTheme } from '@/lib/portal-rep-theme'
 import BackendAtualizandoAviso from '@/components/BackendAtualizandoAviso'
-import { BottomNav } from '@/components/portal-rep/BottomNav'
-import SidebarDesktop from '@/components/portal-rep/SidebarDesktop'
-import ConversasPortalRep from '@/components/portal-rep/ConversasPortalRep'
+import ShellPortal from '@/components/portal-rep/ShellPortal'
 import '@/components/portal-rep/portal-rep-touch.css'
 
 const STORAGE_KEY_TOKEN = 'portal-rep-token'
@@ -229,22 +227,10 @@ function PortalRepLayoutInner({ children }: { children: React.ReactNode }) {
         </Alert>
       )}
 
-      {/* Sidebar desktop — visível apenas em md+ (via className interno) */}
-      <SidebarDesktop
-        notificationCount={notificationCount}
-        onLogout={handleLogout}
-        representanteNome={representanteNome}
-      />
-
-      {/* Conteúdo principal */}
-      <main className="md:ml-[220px] pb-[70px] md:pb-0 min-h-screen">
+      {/* Moldura do portal: barra lateral, barra superior, conteúdo e barra inferior no celular */}
+      <ShellPortal representanteNome={representanteNome} onLogout={handleLogout}>
         {children}
-      </main>
-
-      {/* Bottom nav mobile — visível apenas em < md (via className interno) */}
-      <BottomNav notificationCount={notificationCount} />
-      {/* Conversas com o Comercial (botao animado com nao lidas) */}
-      <ConversasPortalRep />
+      </ShellPortal>
     </>
   )
 }

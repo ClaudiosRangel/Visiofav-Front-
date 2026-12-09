@@ -4,7 +4,6 @@ import { useState, useCallback, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import {
   Stack,
-  Title,
   Card,
   Text,
   Group,
@@ -194,7 +193,7 @@ export default function OrcamentosListagemPage() {
     <PullToRefresh onRefresh={handleRefresh}>
       <Stack gap="md" p="md">
         <Group justify="space-between" align="center">
-          <Title order={3}>Orçamentos</Title>
+          <span />
         </Group>
 
         <Select

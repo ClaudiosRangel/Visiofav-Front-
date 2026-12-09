@@ -8,7 +8,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Anchor, Badge, Button, Card, Collapse, Group, Loader, Paper, SimpleGrid, Stack, Text, Title } from '@mantine/core'
+import { Anchor, Badge, Button, Card, Collapse, Group, Loader, Paper, SimpleGrid, Stack, Text } from '@mantine/core'
 import { DatePickerInput } from '@mantine/dates'
 import { IconCheck, IconCircle, IconCircleDot, IconMessage, IconX } from '@tabler/icons-react'
 import ChatRepresentante from '@/components/comercial/ChatRepresentante'
@@ -95,7 +95,6 @@ export default function AcompanhamentoPage() {
 
   return (
     <Stack gap="md">
-      <Title order={3}>Acompanhamento</Title>
       <DatePickerInput type="range" label="Período" placeholder="Todos" clearable valueFormat="DD/MM/YYYY"
         value={periodo} onChange={(v) => setPeriodo(v as [Date | null, Date | null])} maw={320} />
 

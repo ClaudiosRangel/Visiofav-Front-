@@ -10,8 +10,7 @@ import {
   Table,
   Text,
   TextInput,
-  Title,
-} from '@mantine/core'
+  } from '@mantine/core'
 import { IconChevronLeft, IconChevronRight, IconSearch } from '@tabler/icons-react'
 import {
   usePortalRepComissoes,
@@ -79,7 +78,6 @@ export default function ComissoesPage() {
   return (
     <PullToRefresh onRefresh={handleRefresh}>
       <Stack gap="md" p="md">
-        <Title order={3}>Comissões</Title>
 
         {/* Card de Resumo Mensal */}
         {resumoQuery.isLoading ? (

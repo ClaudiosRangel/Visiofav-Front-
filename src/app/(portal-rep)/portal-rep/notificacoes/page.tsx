@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useState } from 'react'
-import { Button, Card, Group, Stack, Text, Title } from '@mantine/core'
+import { Button, Card, Group, Stack, Text } from '@mantine/core'
 import { IconBell, IconChecks } from '@tabler/icons-react'
 import {
   usePortalRepNotificacoes,
@@ -64,7 +64,7 @@ export default function NotificacoesPage() {
     <PullToRefresh onRefresh={handleRefresh}>
       <Stack gap="md" p="md">
         <Group justify="space-between" align="center">
-          <Title order={3}>Notificações</Title>
+          <span />
           <Button
             variant="subtle"
             color="green"

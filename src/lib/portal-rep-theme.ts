@@ -18,8 +18,13 @@ export const portalRepTheme = createTheme({
       '#066424',
     ],
   },
+  headings: { fontWeight: '800' },
   components: {
-    Card: { defaultProps: { shadow: 'xs', withBorder: true } },
+    Card: { defaultProps: { shadow: 'xs', withBorder: true, radius: 'lg', padding: 'lg' } },
+    Paper: { defaultProps: { radius: 'lg' } },
     Button: { defaultProps: { radius: 'md' } },
+    TextInput: { defaultProps: { radius: 'md' } },
+    Select: { defaultProps: { radius: 'md' } },
+    Badge: { defaultProps: { radius: 'sm' } },
   },
 })
