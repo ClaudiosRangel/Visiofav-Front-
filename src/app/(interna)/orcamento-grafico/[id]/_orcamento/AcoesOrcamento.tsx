@@ -12,7 +12,7 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import {
-  Badge, Button, Center, Checkbox, Group, Loader, Menu, Modal, NumberInput, Select, SimpleGrid, Stack, Text,
+  Alert, Badge, Button, Center, Checkbox, Group, Loader, Menu, Modal, NumberInput, Radio, Select, SimpleGrid, Stack, Text,
   Textarea, TextInput,
 } from '@mantine/core'
 import {
@@ -25,6 +25,14 @@ import { api } from '@/lib/api'
 import { getAuthToken } from '@/lib/authStorage'
 
 import AmostrasModal from '../AmostrasModal'
+
+type QuemEnvia = 'REPRESENTANTE' | 'EMPRESA'
+interface EnvioProposta {
+  quemEnvia: QuemEnvia | null
+  origem: 'SOLICITACAO' | 'PEDIDO_PROPOSTA' | null
+  representante: { nome: string; email: string | null } | null
+  clienteEmail: string | null
+}
 
 interface PendenciaTiragem {
   itemId: string
@@ -78,6 +86,9 @@ export default function AcoesOrcamento({ orcamento, onRecarregar }: AcoesOrcamen
   const [emailDestino, setEmailDestino] = useState('')
   const [emailMensagem, setEmailMensagem] = useState('')
   const [enviandoEmail, setEnviandoEmail] = useState(false)
+  // Quem envia a proposta ao cliente (pergunta no envio; padrão = o que o representante definiu).
+  const [envio, setEnvio] = useState<EnvioProposta | null>(null)
+  const [envioPor, setEnvioPor] = useState<QuemEnvia | null>(null)
 
   // Modal de reaproveitar cálculo (repetição)
   const [reaproveitarOpen, setReaproveitarOpen] = useState(false)
@@ -184,8 +195,35 @@ export default function AcoesOrcamento({ orcamento, onRecarregar }: AcoesOrcamen
     }
   }
 
+  // Abre o envio por e-mail perguntando quem envia ao cliente (pré-seleciona o que veio do representante).
+  const abrirEnvioEmail = async () => {
+    setEmailModalOpen(true)
+    try {
+      const { data } = await api.get<EnvioProposta>(`/orcamento-grafico/${id}/proposta-envio`)
+      setEnvio(data)
+      const quem: QuemEnvia | null = data.quemEnvia ?? (data.representante ? null : 'EMPRESA')
+      setEnvioPor(quem)
+      if (quem) setEmailDestino(destinoPadrao(data, quem))
+    } catch {
+      setEnvio(null)
+      setEnvioPor('EMPRESA')
+    }
+  }
+
+  const destinoPadrao = (e: EnvioProposta | null, quem: QuemEnvia) =>
+    (quem === 'REPRESENTANTE' ? e?.representante?.email : e?.clienteEmail) ?? ''
+
+  const escolherQuemEnvia = (quem: QuemEnvia) => {
+    setEnvioPor(quem)
+    setEmailDestino(destinoPadrao(envio, quem))
+  }
+
   // Envia a proposta por e-mail (template escolhido).
   const handleEnviarEmailProposta = async () => {
+    if (!envioPor) {
+      notifications.show({ message: 'Informe quem envia a proposta ao cliente.', color: 'red' })
+      return
+    }
     if (!emailDestino.trim()) {
       notifications.show({ message: 'Informe o e-mail de destino.', color: 'red' })
       return
@@ -196,8 +234,15 @@ export default function AcoesOrcamento({ orcamento, onRecarregar }: AcoesOrcamen
         destinatario: emailDestino.trim(),
         mensagem: emailMensagem.trim() || undefined,
         templateId: templateId || undefined,
+        envioPor,
       })
-      notifications.show({ title: 'Proposta', message: data?.message || 'Proposta enviada.', color: 'green' })
+      notifications.show({
+        title: 'Proposta',
+        message: envioPor === 'REPRESENTANTE'
+          ? `${data?.message || 'Proposta enviada.'} O representante foi avisado pela conversa para encaminhar ao cliente.`
+          : data?.message || 'Proposta enviada.',
+        color: 'green',
+      })
       setEmailModalOpen(false)
       setEmailMensagem('')
     } catch (err: any) {
@@ -371,7 +416,7 @@ export default function AcoesOrcamento({ orcamento, onRecarregar }: AcoesOrcamen
           <Menu.Item leftSection={<IconFileTypePdf size={16} />} onClick={handleBaixarProposta}>
             Baixar PDF
           </Menu.Item>
-          <Menu.Item leftSection={<IconMail size={16} />} onClick={() => setEmailModalOpen(true)}>
+          <Menu.Item leftSection={<IconMail size={16} />} onClick={() => void abrirEnvioEmail()}>
             Enviar por e-mail
           </Menu.Item>
         </Menu.Dropdown>
@@ -477,9 +522,32 @@ export default function AcoesOrcamento({ orcamento, onRecarregar }: AcoesOrcamen
               allowDeselect={false}
             />
           )}
+          <Radio.Group
+            label="Quem envia a proposta ao cliente?"
+            withAsterisk
+            value={envioPor ?? ''}
+            onChange={(v) => escolherQuemEnvia(v as QuemEnvia)}
+            description={
+              envio?.origem
+                ? `Definido ${envio.origem === 'SOLICITACAO' ? 'pelo representante na solicitação' : 'no Pedido/Proposta'}: ${envio.quemEnvia === 'REPRESENTANTE' ? 'o representante envia' : 'envio direto ao cliente'}.`
+                : 'Não foi definido na solicitação. Escolha antes de enviar.'
+            }
+          >
+            <Stack gap={6} mt={6}>
+              <Radio value="REPRESENTANTE" disabled={!envio?.representante}
+                label={`Pelo representante${envio?.representante ? ` (${envio.representante.nome})` : ' (orçamento sem representante)'}`}
+                description="A proposta vai para o e-mail do representante, que encaminha ao cliente." />
+              <Radio value="EMPRESA" label="Direto ao cliente" description="A proposta vai para o e-mail do cliente." />
+            </Stack>
+          </Radio.Group>
+          {envio?.quemEnvia && envioPor && envioPor !== envio.quemEnvia && (
+            <Alert color="orange" variant="light">
+              Diferente do que foi definido ({envio.quemEnvia === 'REPRESENTANTE' ? 'o representante envia' : 'direto ao cliente'}). Ao enviar, a escolha é atualizada.
+            </Alert>
+          )}
           <TextInput
-            label="E-mail de destino"
-            placeholder="cliente@empresa.com"
+            label={envioPor === 'REPRESENTANTE' ? 'E-mail do representante' : 'E-mail do cliente'}
+            placeholder={envioPor === 'REPRESENTANTE' ? 'representante@empresa.com' : 'cliente@empresa.com'}
             type="email"
             value={emailDestino}
             onChange={(e) => setEmailDestino(e.currentTarget.value)}
