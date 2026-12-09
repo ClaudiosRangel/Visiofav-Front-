@@ -342,6 +342,24 @@ export default function ProgramacaoPage() {
   }, [])
   const [formDesmembrar, setFormDesmembrar] = useState<Array<{ centroProducaoId: string; quantidade: number; tiragem?: number }>>([{ centroProducaoId: '', quantidade: 0 }, { centroProducaoId: '', quantidade: 0 }])
   const [centrosDisponiveis, setCentrosDisponiveis] = useState<any[]>([])
+  // Quebra de etapa JÁ INICIADA: lança a produção até agora, encerra a etapa e o saldo
+  // vai para o final da fila da máquina (a mesma, por padrão).
+  const [modalQuebra, setModalQuebra] = useState<{ etapaId: string; opNumero: number; descricao: string; centroId: string; base: string; planejado: number; produzido: number } | null>(null)
+  const [formQuebra, setFormQuebra] = useState<{ quantidadeProduzida: number; quantidadePerda: number; centroProducaoId: string; observacao: string }>({ quantidadeProduzida: 0, quantidadePerda: 0, centroProducaoId: '', observacao: '' })
+  const [enviandoQuebra, setEnviandoQuebra] = useState(false)
+  function abrirQuebra(etapa: any, centroId: string) {
+    const contagem = etapa.contagem || {}
+    setModalQuebra({
+      etapaId: etapa.id,
+      opNumero: etapa.opNumero,
+      descricao: etapa.descricao || etapa.produtoNome || '',
+      centroId,
+      base: contagem.base === 'UNIDADE' ? 'un' : 'folhas',
+      planejado: Number(contagem.planejado ?? etapa.tiragem ?? etapa.quantidade ?? 0),
+      produzido: Number(contagem.apontado ?? etapa.quantidadeProduzida ?? 0),
+    })
+    setFormQuebra({ quantidadeProduzida: 0, quantidadePerda: 0, centroProducaoId: centroId, observacao: '' })
+  }
   const [editingObs, setEditingObs] = useState<{ id: string; value: string } | null>(null)
   const [editingQtd, setEditingQtd] = useState<{ opId: string; etapaId: string; value: string } | null>(null)
   const [editingProd, setEditingProd] = useState<{ etapaId: string; value: string } | null>(null)
@@ -1444,6 +1462,26 @@ export default function ProgramacaoPage() {
       // Recarrega o painel (silencioso): as partes aparecem já nas máquinas escolhidas, sem atualizar a página.
       try { const { data } = await api.get('/pcp/programacao/painel'); setPainel(data) } catch { /* próxima atualização */ }
     } catch (err: any) { notifications.show({ title: 'Erro', message: err?.response?.data?.message || 'Falha', color: 'red' }) }
+  }
+
+  async function enviarQuebra() {
+    if (!modalQuebra || enviandoQuebra) return
+    setEnviandoQuebra(true)
+    try {
+      const { data } = await api.post(`/pcp/etapas/${modalQuebra.etapaId}/quebrar-em-producao`, {
+        quantidadeProduzida: formQuebra.quantidadeProduzida || 0,
+        quantidadePerda: formQuebra.quantidadePerda || 0,
+        centroProducaoId: formQuebra.centroProducaoId || undefined,
+        observacao: formQuebra.observacao || undefined,
+      })
+      notifications.show({ title: 'Etapa quebrada', message: data?.message || 'Saldo enviado para o final da fila', color: 'green' })
+      setModalQuebra(null)
+      try { const { data: painelNovo } = await api.get('/pcp/programacao/painel'); setPainel(painelNovo) } catch { /* próxima atualização */ }
+    } catch (err: any) {
+      notifications.show({ title: 'Erro', message: err?.response?.data?.message || 'Falha ao quebrar a etapa', color: 'red' })
+    } finally {
+      setEnviandoQuebra(false)
+    }
   }
 
   async function salvarObservacao(etapaId: string, valor: string) {
@@ -3201,6 +3239,11 @@ export default function ProgramacaoPage() {
                                     )}
                                   </>
                                 )}
+                                {(etapa.status === 'EM_ANDAMENTO' || etapa.status === 'PAUSADA') && podeExecutar('podeDesmembrar', centro.centro.tipoProcessoId) && (
+                                  <ActionIcon color="violet" variant="light" size="sm" onClick={() => abrirQuebra(etapa, centro.centro.id)} title="Quebrar produção (saldo vai para o final da fila)">
+                                    <IconCut size={14} />
+                                  </ActionIcon>
+                                )}
                                 {(etapa.isDesmembramento || etapa.isManual) && etapa.status === 'PENDENTE' && (
                                   <ActionIcon color="red" variant="light" size="sm" onClick={() => excluirEtapa(etapa.id, etapa.isDesmembramento)} title={etapa.isDesmembramento ? 'Reverter desmembramento' : 'Excluir lançamento manual'}>
                                     <IconX size={14} />
@@ -3530,6 +3573,11 @@ export default function ProgramacaoPage() {
                                     )}
                                   </>
                                 )}
+                                {(etapa.status === 'EM_ANDAMENTO' || etapa.status === 'PAUSADA') && podeExecutar('podeDesmembrar', centro.centro.tipoProcessoId) && (
+                                  <ActionIcon color="violet" variant="light" size="sm" onClick={() => abrirQuebra(etapa, centro.centro.id)} title="Quebrar produção (saldo vai para o final da fila)">
+                                    <IconCut size={14} />
+                                  </ActionIcon>
+                                )}
                                 {(etapa.isDesmembramento || etapa.isManual) && etapa.status === 'PENDENTE' && (
                                   <ActionIcon color="red" variant="light" size="sm" onClick={() => excluirEtapa(etapa.id, etapa.isDesmembramento)} title={etapa.isDesmembramento ? 'Reverter desmembramento' : 'Excluir lançamento manual'}>
                                     <IconX size={14} />
@@ -3679,6 +3727,64 @@ export default function ProgramacaoPage() {
           <Textarea label="Observação" placeholder="Descreva o motivo" value={formPausar.observacao} onChange={(e) => setFormPausar({ ...formPausar, observacao: e.currentTarget.value })} />
           <Button color="orange" onClick={enviarPausa} fullWidth leftSection={<IconAlertTriangle size={16} />}>Registrar Parada</Button>
         </Stack>
+      </Modal>
+
+      {/* Modal: Quebrar produção (etapa já iniciada) */}
+      <Modal opened={!!modalQuebra} onClose={() => setModalQuebra(null)} title={`Quebrar produção — OP #${modalQuebra?.opNumero ?? ''}`} centered size="md">
+        {modalQuebra && (() => {
+          const produzidoTotal = modalQuebra.produzido + (formQuebra.quantidadeProduzida || 0)
+          const saldo = Math.max(0, modalQuebra.planejado - produzidoTotal)
+          const fmt = (n: number) => n.toLocaleString('pt-BR')
+          return (
+            <Stack gap="sm">
+              <Text size="sm" c="dimmed">{modalQuebra.descricao}</Text>
+              <Text size="sm">Previsto: <strong>{fmt(modalQuebra.planejado)} {modalQuebra.base}</strong> · Já apontado: <strong>{fmt(modalQuebra.produzido)} {modalQuebra.base}</strong></Text>
+              <NumberInput
+                label={`Produção até agora, ainda não apontada (${modalQuebra.base})`}
+                description="Lançada nesta etapa antes de quebrar. Deixe 0 se já está tudo apontado."
+                value={formQuebra.quantidadeProduzida}
+                onChange={(v) => setFormQuebra({ ...formQuebra, quantidadeProduzida: typeof v === 'number' ? v : 0 })}
+                min={0}
+                thousandSeparator="."
+                decimalSeparator=","
+              />
+              <NumberInput
+                label="Perda até agora (opcional)"
+                value={formQuebra.quantidadePerda}
+                onChange={(v) => setFormQuebra({ ...formQuebra, quantidadePerda: typeof v === 'number' ? v : 0 })}
+                min={0}
+                thousandSeparator="."
+                decimalSeparator=","
+              />
+              <Select
+                label="Máquina do saldo"
+                description="Por padrão a mesma máquina. O saldo entra no final da fila."
+                data={centrosDisponiveis}
+                value={formQuebra.centroProducaoId}
+                onChange={(v) => setFormQuebra({ ...formQuebra, centroProducaoId: v || modalQuebra.centroId })}
+                searchable
+              />
+              <Textarea
+                label="Observação (opcional)"
+                value={formQuebra.observacao}
+                onChange={(e) => setFormQuebra({ ...formQuebra, observacao: e.currentTarget.value })}
+              />
+              {saldo > 0 ? (
+                <Alert color="violet" variant="light">
+                  Esta etapa será encerrada com <strong>{fmt(produzidoTotal)} {modalQuebra.base}</strong>. O saldo de <strong>{fmt(saldo)} {modalQuebra.base}</strong> vira um novo split no final da fila.
+                </Alert>
+              ) : (
+                <Alert color="orange" variant="light">Não sobra saldo: a produção já atinge o previsto. Use Concluir.</Alert>
+              )}
+              <Group grow>
+                <Button variant="default" onClick={() => setModalQuebra(null)}>Voltar</Button>
+                <Button color="violet" leftSection={<IconCut size={16} />} onClick={enviarQuebra} loading={enviandoQuebra} disabled={saldo <= 0}>
+                  Quebrar
+                </Button>
+              </Group>
+            </Stack>
+          )
+        })()}
       </Modal>
 
       {/* Modal: Desmembrar Etapa */}
@@ -4572,6 +4678,19 @@ export default function ProgramacaoPage() {
                 }}
               >
                 Desmembrar
+              </UnstyledButton>
+            )}
+            {(contextMenu.etapa.status === 'EM_ANDAMENTO' || contextMenu.etapa.status === 'PAUSADA') && contextMenu.centro?.centro?.id && podeExecutar('podeDesmembrar', contextMenu.centro.centro.tipoProcessoId) && (
+              <UnstyledButton
+                px="sm" py={6}
+                style={{ borderRadius: 4, fontSize: 13 }}
+                className="mantine-Menu-item"
+                onClick={() => {
+                  abrirQuebra(contextMenu.etapa, contextMenu.centro.centro.id)
+                  setContextMenu(null)
+                }}
+              >
+                Quebrar produção
               </UnstyledButton>
             )}
           </Stack>

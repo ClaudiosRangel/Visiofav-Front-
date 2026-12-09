@@ -22,7 +22,7 @@ export default function CentrosProducaoPage() {
   const [mostrarInativos, setMostrarInativos] = useState(false)
   const [modalAberto, setModalAberto] = useState(false)
   const [editando, setEditando] = useState<any>(null)
-  const [form, setForm] = useState({ codigo: '', descricao: '', tipo: 'MAQUINA', tipoProcessoId: null as string | null, turnoProducaoId: null as string | null, capacidadeHora: 0, custoHora: 0, velocidade: 0, unidadeVelocidade: null as string | null, formatoFolhaLargura: 0, formatoFolhaAltura: 0, pincaMm: 0, acertoPorCorMin: 0, tempoSetupMin: 0, disponivelProgramacao: true, disponivelQuadroProducao: true, permiteProducaoSimultanea: false, modoContagem: 'QUANTIDADE', contadorZeraDiariamente: false })
+  const [form, setForm] = useState({ codigo: '', descricao: '', tipo: 'MAQUINA', tipoProcessoId: null as string | null, turnoProducaoId: null as string | null, capacidadeHora: 0, custoHora: 0, velocidade: 0, unidadeVelocidade: null as string | null, formatoFolhaLargura: 0, formatoFolhaAltura: 0, formatoMinLarguraMm: 0, formatoMinAlturaMm: 0, formatoMaxLarguraMm: 0, formatoMaxAlturaMm: 0, pincaMm: 0, acertoPorCorMin: 0, tempoSetupMin: 0, disponivelProgramacao: true, disponivelQuadroProducao: true, permiteProducaoSimultanea: false, modoContagem: 'QUANTIDADE', contadorZeraDiariamente: false })
 
   async function carregar() {
     setLoading(true)
@@ -42,8 +42,8 @@ export default function CentrosProducaoPage() {
 
   useEffect(() => { carregar() }, [mostrarInativos])
 
-  function abrirNovo() { setEditando(null); setForm({ codigo: '', descricao: '', tipo: 'MAQUINA', tipoProcessoId: null, turnoProducaoId: null, capacidadeHora: 0, custoHora: 0, velocidade: 0, unidadeVelocidade: null, formatoFolhaLargura: 0, formatoFolhaAltura: 0, pincaMm: 0, acertoPorCorMin: 0, tempoSetupMin: 0, disponivelProgramacao: true, disponivelQuadroProducao: true, permiteProducaoSimultanea: false, modoContagem: 'QUANTIDADE', contadorZeraDiariamente: false }); setModalAberto(true) }
-  function abrirEdicao(item: any) { setEditando(item); setForm({ codigo: item.codigo, descricao: item.descricao, tipo: item.tipo, tipoProcessoId: item.tipoProcessoId || null, turnoProducaoId: item.turnoProducaoId || null, capacidadeHora: Number(item.capacidadeHora) || 0, custoHora: Number(item.custoHora) || 0, velocidade: Number(item.velocidade) || 0, unidadeVelocidade: item.unidadeVelocidade || null, formatoFolhaLargura: Number(item.formatoFolhaLargura) || 0, formatoFolhaAltura: Number(item.formatoFolhaAltura) || 0, pincaMm: Number(item.pincaMm) || 0, acertoPorCorMin: Number(item.acertoPorCorMin) || 0, tempoSetupMin: Number(item.tempoSetupMin) || 0, disponivelProgramacao: item.disponivelProgramacao ?? true, disponivelQuadroProducao: item.disponivelQuadroProducao ?? true, permiteProducaoSimultanea: item.permiteProducaoSimultanea ?? false, modoContagem: item.modoContagem || 'QUANTIDADE', contadorZeraDiariamente: item.contadorZeraDiariamente ?? false }); setModalAberto(true) }
+  function abrirNovo() { setEditando(null); setForm({ codigo: '', descricao: '', tipo: 'MAQUINA', tipoProcessoId: null, turnoProducaoId: null, capacidadeHora: 0, custoHora: 0, velocidade: 0, unidadeVelocidade: null, formatoFolhaLargura: 0, formatoFolhaAltura: 0, formatoMinLarguraMm: 0, formatoMinAlturaMm: 0, formatoMaxLarguraMm: 0, formatoMaxAlturaMm: 0, pincaMm: 0, acertoPorCorMin: 0, tempoSetupMin: 0, disponivelProgramacao: true, disponivelQuadroProducao: true, permiteProducaoSimultanea: false, modoContagem: 'QUANTIDADE', contadorZeraDiariamente: false }); setModalAberto(true) }
+  function abrirEdicao(item: any) { setEditando(item); setForm({ codigo: item.codigo, descricao: item.descricao, tipo: item.tipo, tipoProcessoId: item.tipoProcessoId || null, turnoProducaoId: item.turnoProducaoId || null, capacidadeHora: Number(item.capacidadeHora) || 0, custoHora: Number(item.custoHora) || 0, velocidade: Number(item.velocidade) || 0, unidadeVelocidade: item.unidadeVelocidade || null, formatoFolhaLargura: Number(item.formatoFolhaLargura) || 0, formatoFolhaAltura: Number(item.formatoFolhaAltura) || 0, formatoMinLarguraMm: Number(item.formatoMinLarguraMm) || 0, formatoMinAlturaMm: Number(item.formatoMinAlturaMm) || 0, formatoMaxLarguraMm: Number(item.formatoMaxLarguraMm) || 0, formatoMaxAlturaMm: Number(item.formatoMaxAlturaMm) || 0, pincaMm: Number(item.pincaMm) || 0, acertoPorCorMin: Number(item.acertoPorCorMin) || 0, tempoSetupMin: Number(item.tempoSetupMin) || 0, disponivelProgramacao: item.disponivelProgramacao ?? true, disponivelQuadroProducao: item.disponivelQuadroProducao ?? true, permiteProducaoSimultanea: item.permiteProducaoSimultanea ?? false, modoContagem: item.modoContagem || 'QUANTIDADE', contadorZeraDiariamente: item.contadorZeraDiariamente ?? false }); setModalAberto(true) }
 
   async function salvar() {
     if (!form.tipoProcessoId) {
@@ -243,6 +243,22 @@ export default function CentrosProducaoPage() {
             <NumberInput label="Formato Folha — Altura (mm)" value={form.formatoFolhaAltura} onChange={(v) => setForm({ ...form, formatoFolhaAltura: typeof v === 'number' ? v : 0 })} min={0} />
             <NumberInput label="Pinça (mm)" value={form.pincaMm} onChange={(v) => setForm({ ...form, pincaMm: typeof v === 'number' ? v : 0 })} min={0} decimalScale={2} />
           </SimpleGrid>
+
+          {/* Faixa de folha aceita pela máquina: orçamento e OP com folha fora daqui são bloqueados. */}
+          <Text size="sm" fw={500} mt="xs">Formato da folha aceito (mm)</Text>
+          <Text size="xs" c="dimmed" mt={-6}>
+            Orçamento e OP com folha fora desta faixa são bloqueados (vale a folha em qualquer orientação). Deixe 0 para não limitar.
+          </Text>
+          <SimpleGrid cols={4}>
+            <NumberInput label="Mínimo — Largura" value={form.formatoMinLarguraMm} onChange={(v) => setForm({ ...form, formatoMinLarguraMm: typeof v === 'number' ? v : 0 })} min={0} allowDecimal={false} />
+            <NumberInput label="Mínimo — Altura" value={form.formatoMinAlturaMm} onChange={(v) => setForm({ ...form, formatoMinAlturaMm: typeof v === 'number' ? v : 0 })} min={0} allowDecimal={false} />
+            <NumberInput label="Máximo — Largura" value={form.formatoMaxLarguraMm} onChange={(v) => setForm({ ...form, formatoMaxLarguraMm: typeof v === 'number' ? v : 0 })} min={0} allowDecimal={false} />
+            <NumberInput label="Máximo — Altura" value={form.formatoMaxAlturaMm} onChange={(v) => setForm({ ...form, formatoMaxAlturaMm: typeof v === 'number' ? v : 0 })} min={0} allowDecimal={false} />
+          </SimpleGrid>
+          {((form.formatoMinLarguraMm > 0 && form.formatoMaxLarguraMm > 0 && form.formatoMinLarguraMm > form.formatoMaxLarguraMm) ||
+            (form.formatoMinAlturaMm > 0 && form.formatoMaxAlturaMm > 0 && form.formatoMinAlturaMm > form.formatoMaxAlturaMm)) && (
+            <Text size="xs" c="red">O mínimo não pode ser maior que o máximo.</Text>
+          )}
 
           {/* Orçamento Gráfico — Custo de Transformação (impressão offset).
               Acerto por cor + setup fixo. Deixe em 0 para usar o cálculo legado. */}
