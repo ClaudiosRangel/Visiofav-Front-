@@ -53,6 +53,8 @@ interface EtapaTimeline {
   tipoProcessoPosicao: number
   /** Ordem da máquina dentro do tipo (cadastro de Centros; igual à Programação). */
   centroProducaoPosicao?: number
+  /** Terceirização: 'NO_TERCEIRO' (enviada) | 'AGUARDANDO_TERCEIRO' (previsão pausada) | null. */
+  terceiro?: 'NO_TERCEIRO' | 'AGUARDANDO_TERCEIRO' | null
   status: string
   tempoSetupMinutos: number
   tempoOperacaoMinutos: number
@@ -1057,6 +1059,9 @@ export default function GanttProducaoPage() {
       for (const etapa of op.etapas) {
         if (!etapa.centroProducao || !etapa.tipoProcesso) continue
         if (!etapa.inicioPrevistoAt || !etapa.fimPrevistoAt) continue
+        // Terceirizada (no terceiro) ou com previsão pausada: não ocupa a máquina e não tem
+        // data prevista confiável, então não é desenhada (ver Visão Geral para o estado).
+        if (etapa.terceiro) continue
 
         // Filtro por máquina/processo (spec Req 5.1): a raia (etapa) só entra se
         // (filtroCentros vazio OU centro ∈ filtro) E (filtroTipos vazio OU tipo ∈ filtro).
