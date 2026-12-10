@@ -12,14 +12,16 @@
  */
 import { useCallback, useEffect, useState } from 'react'
 import {
-  Stack, Group, Text, Badge, Button, FileButton, Image, Modal, Select, Textarea, TextInput, ActionIcon, Loader,
+  Stack, Group, Text, Badge, Button, FileButton, Image, Modal, Select, Textarea, TextInput, ActionIcon, Loader, Tooltip,
 } from '@mantine/core'
 import { notifications } from '@mantine/notifications'
 import {
-  IconLink, IconCopy, IconUpload, IconTrash, IconFileTypePdf, IconClipboardCheck, IconRefresh,
+  IconLink, IconCopy, IconUpload, IconTrash, IconFileTypePdf, IconClipboardCheck, IconRefresh, IconPhoto,
 } from '@tabler/icons-react'
 import { api } from '@/lib/api'
 import { getAuthToken } from '@/lib/authStorage'
+import { contarPaginasPdf, ehPdf, pdfParaImagens } from '@/lib/pdf-para-imagem'
+import PdfComoImagem from './PdfComoImagem'
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3333/api'
 
@@ -157,6 +159,34 @@ export default function AprovacaoEtapaPanel({
     } finally { setBusy(false) }
   }
 
+  // Converte o PDF em PNG (uma imagem por página, até o limite de arquivos) e anexa no mesmo estágio.
+  const [convertendo, setConvertendo] = useState<string | null>(null)
+  async function converterPdf(a: { id: string; nome: string }) {
+    const vagas = LIMITE_ARQUIVOS - arquivos.length
+    if (vagas <= 0) { notifications.show({ message: `Limite de ${LIMITE_ARQUIVOS} arquivos atingido.`, color: 'orange' }); return }
+    setConvertendo(a.id)
+    try {
+      const dados = (await api.get(`${base}/anexos/${a.id}`, { responseType: 'arraybuffer' })).data as ArrayBuffer
+      const total = await contarPaginasPdf(dados)
+      const paginas = Array.from({ length: Math.min(total, vagas) }, (_, i) => i + 1)
+      const imgs = await pdfParaImagens(dados, { paginas, escala: 2.5 })
+      const base0 = a.nome.replace(/\.pdf$/i, '')
+      for (const img of imgs) {
+        const fd = new FormData()
+        fd.append('file', new File([img.blob], `${base0}${imgs.length > 1 ? `-p${img.pagina}` : ''}.png`, { type: 'image/png' }))
+        await api.post(`${base}/anexos`, fd, { params: { categoria: etapa } })
+      }
+      notifications.show({
+        title: nomeEtapa,
+        message: `${imgs.length} imagem(ns) gerada(s) do PDF${total > imgs.length ? ` (o PDF tem ${total} páginas; limite de arquivos atingido)` : ''}.`,
+        color: 'green',
+      })
+      await carregar()
+    } catch (err: any) {
+      notifications.show({ title: nomeEtapa, message: err?.response?.data?.message || 'Não foi possível converter o PDF.', color: 'red' })
+    } finally { setConvertendo(null) }
+  }
+
   async function removerArquivo(id: string) {
     try {
       await api.delete(`${base}/anexos/${id}`)
@@ -261,13 +291,17 @@ export default function AprovacaoEtapaPanel({
         <Group gap={6}>
           {arquivos.map((a) => (
             <div key={a.id} style={{ position: 'relative' }}>
-              {a.tipo === 'application/pdf' ? (
-                <a href={urlAnexo(a.id)} target="_blank" rel="noreferrer"
-                  style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-                    width: 56, height: 56, border: '1px solid var(--mantine-color-default-border)', borderRadius: 4, textDecoration: 'none' }}>
-                  <IconFileTypePdf size={22} color="var(--mantine-color-red-6)" />
-                  <Text size="10px" lineClamp={1} maw={50}>{a.nome}</Text>
-                </a>
+              {ehPdf(a.tipo, a.nome) ? (
+                <Tooltip label={`${a.nome} — abrir o PDF`} withArrow>
+                  <a href={urlAnexo(a.id)} target="_blank" rel="noreferrer"
+                    style={{ display: 'block', position: 'relative', width: 56, height: 56, overflow: 'hidden', background: '#fff',
+                      border: '1px solid var(--mantine-color-default-border)', borderRadius: 4 }}>
+                    <PdfComoImagem chave={`anexo-${pedidoId}-${a.id}`} nome={a.nome} larguraMax={160} altura={56}
+                      carregar={async () => (await api.get(`${base}/anexos/${a.id}`, { responseType: 'arraybuffer' })).data as ArrayBuffer}
+                      style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                    <Text size="9px" fw={700} c="white" bg="red" px={3} style={{ position: 'absolute', left: 0, bottom: 0, borderTopRightRadius: 3 }}>PDF</Text>
+                  </a>
+                </Tooltip>
               ) : (
                 <Image src={urlAnexo(a.id)} alt={a.nome} h={56} w={56} fit="cover" radius="sm"
                   style={{ cursor: 'zoom-in', border: '1px solid var(--mantine-color-default-border)' }}
@@ -277,6 +311,14 @@ export default function AprovacaoEtapaPanel({
                 onClick={() => removerArquivo(a.id)} aria-label="Remover arquivo">
                 <IconTrash size={10} />
               </ActionIcon>
+              {ehPdf(a.tipo, a.nome) && arquivos.length < LIMITE_ARQUIVOS && (
+                <Tooltip label="Converter o PDF em imagem (PNG) e anexar" withArrow>
+                  <ActionIcon size="xs" color="teal" variant="filled" style={{ position: 'absolute', bottom: -4, right: -4 }}
+                    loading={convertendo === a.id} onClick={() => void converterPdf(a)} aria-label="Converter em imagem">
+                    <IconPhoto size={10} />
+                  </ActionIcon>
+                </Tooltip>
+              )}
             </div>
           ))}
         </Group>

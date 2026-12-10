@@ -11,10 +11,12 @@
 import { useCallback, useEffect, useState } from 'react'
 import { ActionIcon, Alert, Badge, Box, Group, Loader, Modal, Paper, SimpleGrid, Stack, Text, Tooltip } from '@mantine/core'
 import {
-  IconChevronLeft, IconChevronRight, IconDownload, IconFileTypePdf, IconPhotoOff, IconRotateClockwise, IconZoomIn, IconZoomOut, IconZoomReset,
+  IconChevronLeft, IconChevronRight, IconDownload, IconFileTypePdf, IconPhoto, IconPhotoOff, IconRotateClockwise, IconZoomIn, IconZoomOut, IconZoomReset,
 } from '@tabler/icons-react'
 import { api } from '@/lib/api'
 import { getAuthToken } from '@/lib/authStorage'
+import { ehPdf, pdfParaImagens } from '@/lib/pdf-para-imagem'
+import PdfComoImagem, { bytesPdf } from './PdfComoImagem'
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3333/api'
 
@@ -28,7 +30,18 @@ interface Envio {
   criadoEm: string
   anexos: Array<{ id: string; nome: string; tipo: string }>
 }
-interface ImagemVisivel { src: string; nome: string; grupo: string }
+interface ImagemVisivel {
+  src: string
+  nome: string
+  grupo: string
+  /** PDF: mostrado como imagem (pdf.js). */
+  pdf?: { chave: string; carregar: () => Promise<ArrayBuffer> }
+}
+
+/** Bytes de um anexo pelo cliente autenticado (sem token na URL). */
+function carregadorAnexo(pedidoId: string, anexoId: string) {
+  return async () => (await api.get(`/orcamento-grafico/pedidos-proposta/${pedidoId}/anexos/${anexoId}`, { responseType: 'arraybuffer' })).data as ArrayBuffer
+}
 
 const COR_TIPO: Record<string, string> = {
   OBSERVACAO: 'gray',
@@ -53,10 +66,31 @@ function urlAnexo(pedidoId: string, anexoId: string): string {
 const ehImagem = (tipo: string) => (tipo || '').startsWith('image/')
 
 function Miniatura({
-  src, nome, tipo, altura, destaque, onAbrir,
-}: { src: string; nome: string; tipo: string; altura: number; destaque: boolean; onAbrir: () => void }) {
+  src, nome, tipo, altura, destaque, onAbrir, pdf,
+}: {
+  src: string; nome: string; tipo: string; altura: number; destaque: boolean; onAbrir: () => void
+  pdf?: { chave: string; carregar: () => Promise<ArrayBuffer> }
+}) {
   // Formatos que o navegador não desenha (ex.: HEIC, TIFF) caem no cartão de arquivo, com link para baixar.
   const [naoRenderiza, setNaoRenderiza] = useState(false)
+  if (pdf) {
+    return (
+      <Box
+        component="button" type="button" onClick={onAbrir} title={`${nome} (clique para ampliar)`}
+        style={{
+          ...FUNDO_XADREZ, position: 'relative', width: '100%', height: altura, padding: 4, cursor: 'zoom-in',
+          borderRadius: 8, border: '1px solid var(--mantine-color-default-border)', overflow: 'hidden',
+        }}
+      >
+        <PdfComoImagem chave={pdf.chave} carregar={pdf.carregar} nome={nome} larguraMax={destaque ? 700 : 360} altura="100%"
+          style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+        <Badge size="xs" color="red" variant="filled" style={{ position: 'absolute', left: 6, top: 6 }}>PDF</Badge>
+        <Box style={{ position: 'absolute', right: 6, bottom: 6, background: 'rgba(0,0,0,.55)', color: '#fff', borderRadius: 999, padding: 4, display: 'flex' }}>
+          <IconZoomIn size={14} />
+        </Box>
+      </Box>
+    )
+  }
   if (ehImagem(tipo) && !naoRenderiza) {
     return (
       <Box
@@ -108,8 +142,26 @@ export function VisualizadorImagens({
 }: { imagens: ImagemVisivel[]; indice: number | null; onFechar: () => void; onTrocar: (i: number) => void }) {
   const [zoom, setZoom] = useState(1)
   const [giro, setGiro] = useState(0)
+  const [pagina, setPagina] = useState(1)
+  const [totalPaginas, setTotalPaginas] = useState(1)
+  const [baixandoPng, setBaixandoPng] = useState(false)
   const atual = indice != null ? imagens[indice] : null
-  useEffect(() => { setZoom(1); setGiro(0) }, [indice])
+  useEffect(() => { setZoom(1); setGiro(0); setPagina(1); setTotalPaginas(1) }, [indice])
+
+  // PDF: baixa a página atual como PNG.
+  const baixarPng = async () => {
+    if (!atual?.pdf) return
+    setBaixandoPng(true)
+    try {
+      const dados = await bytesPdf(atual.pdf.chave, atual.pdf.carregar)
+      const [img] = await pdfParaImagens(dados, { paginas: [pagina], escala: 3 })
+      const a = document.createElement('a')
+      a.href = URL.createObjectURL(img.blob)
+      a.download = `${atual.nome.replace(/\.pdf$/i, '')}${totalPaginas > 1 ? `-p${pagina}` : ''}.png`
+      a.click()
+      setTimeout(() => URL.revokeObjectURL(a.href), 30000)
+    } finally { setBaixandoPng(false) }
+  }
   useEffect(() => {
     if (indice == null) return
     const tecla = (e: KeyboardEvent) => {
@@ -137,9 +189,23 @@ export function VisualizadorImagens({
             <Tooltip label="Ampliar"><ActionIcon variant="light" onClick={() => setZoom((z) => Math.min(5, z + 0.25))}><IconZoomIn size={18} /></ActionIcon></Tooltip>
             <Tooltip label="Tamanho original"><ActionIcon variant="light" onClick={() => { setZoom(1); setGiro(0) }}><IconZoomReset size={18} /></ActionIcon></Tooltip>
             <Tooltip label="Girar"><ActionIcon variant="light" onClick={() => setGiro((g) => (g + 90) % 360)}><IconRotateClockwise size={18} /></ActionIcon></Tooltip>
-            <Tooltip label="Baixar / abrir em nova aba">
+            <Tooltip label={atual.pdf ? 'Abrir o PDF original' : 'Baixar / abrir em nova aba'}>
               <ActionIcon variant="light" component="a" href={atual.src} target="_blank" rel="noreferrer"><IconDownload size={18} /></ActionIcon>
             </Tooltip>
+            {atual.pdf && (
+              <>
+                <Tooltip label="Baixar esta página como imagem (PNG)">
+                  <ActionIcon variant="filled" color="teal" loading={baixandoPng} onClick={() => void baixarPng()}><IconPhoto size={18} /></ActionIcon>
+                </Tooltip>
+                {totalPaginas > 1 && (
+                  <Group gap={4}>
+                    <ActionIcon variant="subtle" disabled={pagina <= 1} onClick={() => setPagina((p) => p - 1)}><IconChevronLeft size={16} /></ActionIcon>
+                    <Text size="sm">Página {pagina} de {totalPaginas}</Text>
+                    <ActionIcon variant="subtle" disabled={pagina >= totalPaginas} onClick={() => setPagina((p) => p + 1)}><IconChevronRight size={16} /></ActionIcon>
+                  </Group>
+                )}
+              </>
+            )}
           </Group>
           <Group wrap="nowrap" gap="xs" align="center">
             <ActionIcon size="xl" variant="subtle" radius="xl" disabled={!indice} onClick={() => onTrocar((indice ?? 0) - 1)} aria-label="Anterior">
@@ -148,12 +214,21 @@ export function VisualizadorImagens({
             <Box
               onWheel={(e) => { setZoom((z) => Math.min(5, Math.max(0.25, z + (e.deltaY < 0 ? 0.15 : -0.15)))) }}
               style={{ ...FUNDO_XADREZ, flex: 1, height: '72vh', overflow: 'auto', borderRadius: 8, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={atual.src} alt={atual.nome}
-                style={{
-                  maxWidth: zoom <= 1 ? '100%' : 'none', maxHeight: zoom <= 1 ? '100%' : 'none',
-                  transform: `scale(${zoom}) rotate(${giro}deg)`, transformOrigin: 'center', transition: 'transform 120ms',
-                }} />
+              {atual.pdf ? (
+                <PdfComoImagem key={`${atual.pdf.chave}-${pagina}`} chave={atual.pdf.chave} carregar={atual.pdf.carregar} nome={atual.nome}
+                  pagina={pagina} escala={2.5} altura="100%" onPaginas={setTotalPaginas}
+                  style={{
+                    maxWidth: zoom <= 1 ? '100%' : 'none', maxHeight: zoom <= 1 ? '100%' : 'none',
+                    transform: `scale(${zoom}) rotate(${giro}deg)`, transformOrigin: 'center', transition: 'transform 120ms',
+                  }} />
+              ) : (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={atual.src} alt={atual.nome}
+                  style={{
+                    maxWidth: zoom <= 1 ? '100%' : 'none', maxHeight: zoom <= 1 ? '100%' : 'none',
+                    transform: `scale(${zoom}) rotate(${giro}deg)`, transformOrigin: 'center', transition: 'transform 120ms',
+                  }} />
+              )}
             </Box>
             <ActionIcon size="xl" variant="subtle" radius="xl" disabled={(indice ?? 0) >= imagens.length - 1}
               onClick={() => onTrocar((indice ?? 0) + 1)} aria-label="Próxima">
@@ -208,12 +283,18 @@ export default function MateriaisPedidoPanel({
   // Lista única para o visualizador navegar entre todas as imagens do pedido.
   const imagens: ImagemVisivel[] = []
   const indiceDe = new Map<string, number>()
-  const registrar = (chave: string, src: string, nome: string, grupo: string) => { indiceDe.set(chave, imagens.length); imagens.push({ src, nome, grupo }) }
-  artes.filter((a) => ehImagem(a.tipo)).forEach((a) => registrar(a.id, urlAnexo(pedidoId, a.id), a.nome, 'Arte'))
-  if (faca) registrar('faca', faca, 'Faca / matriz', 'Faca')
-  mockups.filter((a) => ehImagem(a.tipo)).forEach((a) => registrar(a.id, urlAnexo(pedidoId, a.id), a.nome, 'Mockup'))
-  doRepresentante.filter((a) => ehImagem(a.tipo)).forEach((a) => registrar(a.id, urlAnexo(pedidoId, a.id), a.nome, 'Representante'))
-  envios.forEach((e) => e.anexos.filter((a) => ehImagem(a.tipo)).forEach((a) => registrar(a.id, urlAnexo(pedidoId, a.id), a.nome, e.rotuloTipo)))
+  const pdfDe = (a: { id: string; nome: string; tipo: string }) =>
+    ehPdf(a.tipo, a.nome) ? { chave: `anexo-${pedidoId}-${a.id}`, carregar: carregadorAnexo(pedidoId, a.id) } : undefined
+  const visivel = (a: { tipo: string; nome: string }) => ehImagem(a.tipo) || ehPdf(a.tipo, a.nome)
+  const registrar = (a: { id: string; nome: string; tipo: string }, grupo: string) => {
+    indiceDe.set(a.id, imagens.length)
+    imagens.push({ src: urlAnexo(pedidoId, a.id), nome: a.nome, grupo, pdf: pdfDe(a) })
+  }
+  artes.filter(visivel).forEach((a) => registrar(a, 'Arte'))
+  if (faca) { indiceDe.set('faca', imagens.length); imagens.push({ src: faca, nome: 'Faca / matriz', grupo: 'Faca' }) }
+  mockups.filter(visivel).forEach((a) => registrar(a, 'Mockup'))
+  doRepresentante.filter(visivel).forEach((a) => registrar(a, 'Representante'))
+  envios.forEach((e) => e.anexos.filter(visivel).forEach((a) => registrar(a, e.rotuloTipo)))
 
   const alturaPequena = destaque ? 150 : 110
   const alturaGrande = destaque ? 260 : 110
@@ -222,7 +303,7 @@ export default function MateriaisPedidoPanel({
 
   const mini = (a: { id: string; nome: string; tipo: string }, altura: number) => (
     <Miniatura key={a.id} src={urlAnexo(pedidoId, a.id)} nome={a.nome} tipo={a.tipo} altura={altura} destaque={destaque}
-      onAbrir={() => setAberta(indiceDe.get(a.id) ?? null)} />
+      pdf={pdfDe(a)} onAbrir={() => setAberta(indiceDe.get(a.id) ?? null)} />
   )
 
   return (
