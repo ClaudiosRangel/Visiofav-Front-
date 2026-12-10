@@ -3,7 +3,7 @@
 import { useEffect, useState, useCallback } from 'react'
 import {
   Title, Stack, Group, Select, NumberInput, Button, Tabs, Card, SimpleGrid,
-  Text, Table, Loader, Center, Badge, Progress,
+  Text, Table, Loader, Center, Badge, Progress, Alert,
 } from '@mantine/core'
 import { IconChartBar, IconCalendar, IconUsers, IconAlertTriangle, IconPrinter, IconClipboardList, IconTable, IconCurrencyReal } from '@tabler/icons-react'
 import {
@@ -69,6 +69,15 @@ export default function RelatorioProducaoMensalPage() {
         <Title order={3}>Relatório Mensal de Produção</Title>
         <Button leftSection={<IconPrinter size={16} />} onClick={abrirPdf}>Imprimir (PDF)</Button>
       </Group>
+
+      <Alert variant="light" color="blue" title="Para que serve este relatório">
+        <Text size="sm">
+          Mostra o que a fábrica produziu no mês, a partir dos apontamentos do chão de fábrica: resumo por processo (produzido, valor
+          pelo custo-hora e % da meta), produção diária, produtividade por operador e máquina, OPs emitidas por mês e as
+          principais causas de parada (Pareto). Use para acompanhar metas e comparar meses. As metas e os códigos de parada
+          são cadastrados no menu Gerencial.
+        </Text>
+      </Alert>
 
       <Group>
         <Select label="Mês" w={160} value={String(mes)} onChange={(v) => setMes(Number(v))}

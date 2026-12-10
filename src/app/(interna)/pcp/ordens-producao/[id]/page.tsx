@@ -756,7 +756,18 @@ export default function DetalheOpPage() {
                     <Table.Td>{new Date(p.dataEntrega).toLocaleDateString('pt-BR')}</Table.Td>
                     <Table.Td fw={600}>{Number(p.quantidade)}</Table.Td>
                     <Table.Td>{p.codigoPedido || '—'}</Table.Td>
-                    <Table.Td><Badge color={p.status === 'EXPEDIDO' ? 'green' : p.status === 'PRODUZIDO' ? 'blue' : 'gray'}>{p.status}</Badge></Table.Td>
+                    <Table.Td>
+                      {(() => {
+                        const sc = p.statusCalculado || p.status
+                        const cor = sc === 'EXPEDIDO' ? 'green' : sc === 'PRODUZIDA' || sc === 'PRODUZIDO' ? 'blue' : sc === 'PARCIAL' ? 'orange' : 'gray'
+                        const rotulo = sc === 'PRODUZIDA' ? 'PRODUZIDA' : sc
+                        return (
+                          <Tooltip label={sc === 'PARCIAL' ? `Atendido ${Number(p.atendido).toLocaleString('pt-BR')} de ${Number(p.quantidade).toLocaleString('pt-BR')}` : 'Calculado pela produção da última etapa'}>
+                            <Badge color={cor}>{rotulo}</Badge>
+                          </Tooltip>
+                        )
+                      })()}
+                    </Table.Td>
                     <Table.Td ta="center">
                       <Tooltip label="Alterar data / quantidade">
                         <ActionIcon variant="subtle" onClick={() => abrirEditEntrega(p)} aria-label="Editar entrega">

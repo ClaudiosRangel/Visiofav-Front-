@@ -4685,6 +4685,75 @@ export default function ProgramacaoPage() {
                 Desmembrar
               </UnstyledButton>
             )}
+            {contextMenu.etapa.status !== 'CONCLUIDA' && !contextMenu.etapa.terceirizada && (
+              <UnstyledButton
+                px="sm" py={6}
+                style={{ borderRadius: 4, fontSize: 13 }}
+                className="mantine-Menu-item"
+                onClick={async () => {
+                  const etapaId = contextMenu.etapa.id
+                  setContextMenu(null)
+                  const nome = window.prompt('Enviar esta etapa ao terceiro.\nNome do terceiro (opcional):', '')
+                  if (nome === null) return
+                  try {
+                    await api.patch(`/pcp/etapas/${etapaId}/terceirizar`, { terceirizada: true, nome: nome.trim() || null })
+                    notifications.show({ title: 'Terceirização', message: 'Etapa enviada ao terceiro. A previsão das etapas seguintes fica pausada até o retorno.', color: 'blue' })
+                    carregar()
+                  } catch (err: any) {
+                    notifications.show({ title: 'Erro', message: err?.response?.data?.message || 'Falha ao terceirizar a etapa', color: 'red' })
+                  }
+                }}
+              >
+                Enviar ao terceiro
+              </UnstyledButton>
+            )}
+            {contextMenu.etapa.terceirizada && !contextMenu.etapa.terceiroRetornoEm && contextMenu.etapa.status !== 'CONCLUIDA' && (
+              <>
+                <UnstyledButton
+                  px="sm" py={6}
+                  style={{ borderRadius: 4, fontSize: 13, color: 'var(--mantine-color-green-7)' }}
+                  className="mantine-Menu-item"
+                  onClick={async () => {
+                    const etapaId = contextMenu.etapa.id
+                    setContextMenu(null)
+                    const qtd = window.prompt('Retorno do terceiro. Quantidade recebida (deixe vazio para não lançar):', '')
+                    if (qtd === null) return
+                    const n = qtd.trim() === '' ? undefined : Number(qtd.replace(/\./g, '').replace(',', '.'))
+                    if (n !== undefined && (!Number.isFinite(n) || n < 0)) {
+                      notifications.show({ title: 'Quantidade inválida', message: 'Informe um número válido.', color: 'red' })
+                      return
+                    }
+                    try {
+                      await api.patch(`/pcp/etapas/${etapaId}/terceiro-retorno`, { quantidadeProduzida: n })
+                      notifications.show({ title: 'Terceirização', message: 'Retorno informado. Etapa concluída e previsão retomada.', color: 'green' })
+                      carregar()
+                    } catch (err: any) {
+                      notifications.show({ title: 'Erro', message: err?.response?.data?.message || 'Falha ao informar o retorno', color: 'red' })
+                    }
+                  }}
+                >
+                  Informar retorno do terceiro
+                </UnstyledButton>
+                <UnstyledButton
+                  px="sm" py={6}
+                  style={{ borderRadius: 4, fontSize: 13 }}
+                  className="mantine-Menu-item"
+                  onClick={async () => {
+                    const etapaId = contextMenu.etapa.id
+                    setContextMenu(null)
+                    if (!window.confirm('Desfazer a terceirização e voltar a produzir internamente?')) return
+                    try {
+                      await api.patch(`/pcp/etapas/${etapaId}/terceirizar`, { terceirizada: false })
+                      carregar()
+                    } catch (err: any) {
+                      notifications.show({ title: 'Erro', message: err?.response?.data?.message || 'Falha ao desfazer', color: 'red' })
+                    }
+                  }}
+                >
+                  Desfazer terceirização
+                </UnstyledButton>
+              </>
+            )}
             {(contextMenu.etapa.status === 'EM_ANDAMENTO' || contextMenu.etapa.status === 'PAUSADA') && contextMenu.centro?.centro?.id && podeExecutar('podeDesmembrar', contextMenu.centro.centro.tipoProcessoId) && (
               <UnstyledButton
                 px="sm" py={6}

@@ -8,7 +8,7 @@
  */
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
 import {
-  Badge, Box, Button, Card, Group, Loader, Paper, Progress, ScrollArea, Select, SimpleGrid, Stack, Table, Tabs, Text, TextInput, Title, Tooltip,
+  Badge, Box, Button, Card, Group, HoverCard, Loader, Paper, Progress, ScrollArea, Select, SimpleGrid, Stack, Table, Tabs, Text, TextInput, Title, Tooltip,
 } from '@mantine/core'
 import { Alert, Modal, SegmentedControl, Switch, Textarea } from '@mantine/core'
 import { notifications } from '@mantine/notifications'
@@ -31,6 +31,12 @@ interface FilaVG {
   velocidadeOs: number | null; velocidadeUsada: number | null; origemTempo: 'OS' | 'MAQUINA' | 'PDF'
   aguardando?: string | null; ultrapassada?: boolean
   segmentos: Array<{ dia: string; horas: number }>; etapaAnterior: AnteriorVG[]
+  terceiro?: 'NO_TERCEIRO' | 'AGUARDANDO_TERCEIRO' | null
+  cascata?: CascataVG[]
+}
+interface CascataVG {
+  etapaId: string; descricao: string; maquina: string | null; status: string; atual: boolean
+  terceiro: 'NO_TERCEIRO' | 'AGUARDANDO_TERCEIRO' | null; inicio: string | null; fim: string | null
 }
 interface MaquinaVG {
   id: string; codigo: string; nome: string; grupo: string; grupoCodigo: string | null; grupoPosicao: number; posicao: number
@@ -674,7 +680,31 @@ function FilaMaquina({ m, abrirOp, edicao }: { m: MaquinaVG; abrirOp: (os: strin
                 <Table.Tr key={x.etapaId}>
                   <Table.Td>{i + 1}</Table.Td>
                   <Table.Td>
-                    <Text span fw={600} c="blue" style={{ cursor: 'pointer' }} onClick={() => abrirOp(x.os)}>{x.os}</Text>
+                    <HoverCard width={420} shadow="md" withArrow openDelay={250} position="right-start" disabled={!x.cascata?.length}>
+                      <HoverCard.Target>
+                        <Text span fw={600} c="blue" style={{ cursor: 'pointer' }} onClick={() => abrirOp(x.os)}>{x.os}</Text>
+                      </HoverCard.Target>
+                      <HoverCard.Dropdown>
+                        <Text size="xs" fw={700} mb={6}>Cascata da OS {x.os}</Text>
+                        <Stack gap={4}>
+                          {(x.cascata ?? []).map((c, k) => (
+                            <Box key={c.etapaId} pl={Math.min(k, 6) * 10}
+                              style={{ borderLeft: `3px solid ${c.atual ? 'var(--mantine-color-blue-6)' : c.status === 'CONCLUIDA' ? 'var(--mantine-color-green-6)' : 'var(--mantine-color-gray-4)'}` }}>
+                              <Group gap={6} wrap="nowrap">
+                                <Text size="xs" fw={c.atual ? 700 : 500} lineClamp={1} style={{ flex: 1 }}>{c.descricao}</Text>
+                                {c.terceiro === 'NO_TERCEIRO' && <Badge size="xs" color="violet" variant="light">no terceiro</Badge>}
+                                {c.terceiro === 'AGUARDANDO_TERCEIRO' && <Badge size="xs" color="gray" variant="light">previsão pausada</Badge>}
+                                {!c.terceiro && c.status === 'CONCLUIDA' && <Badge size="xs" color="green" variant="light">concluída</Badge>}
+                                {!c.terceiro && c.status === 'EM_ANDAMENTO' && <Badge size="xs" color="orange" variant="light">produzindo</Badge>}
+                              </Group>
+                              <Text size="xs" c="dimmed">
+                                {c.maquina ?? 'sem máquina'}{c.inicio ? ` · ${fmtDataHora(c.inicio)}` : ''}{c.fim ? ` → ${fmtDataHora(c.fim)}` : c.terceiro ? ' · sem previsão' : ''}
+                              </Text>
+                            </Box>
+                          ))}
+                        </Stack>
+                      </HoverCard.Dropdown>
+                    </HoverCard>
                     {x.status === 'EM_ANDAMENTO' && <Badge size="xs" color="orange" ml={4}>produzindo</Badge>}
                     {x.status === 'PAUSADA' && <Badge size="xs" color="yellow" ml={4}>pausada</Badge>}
                   </Table.Td>
@@ -687,11 +717,11 @@ function FilaMaquina({ m, abrirOp, edicao }: { m: MaquinaVG; abrirOp: (os: strin
                   </Table.Td>
                   <Table.Td ta="right">
                     {editavel && x.status !== 'CONCLUIDA'
-                      ? <CampoNumero valor={x.velocidadeOs} largura={80} placeholder={x.velocidadeUsada != null ? nf(x.velocidadeUsada) : m.velocidade != null ? nf(m.velocidade) : 'PDF'}
+                      ? <CampoNumero valor={x.velocidadeOs} largura={80} placeholder={x.velocidadeUsada != null ? nf(x.velocidadeUsada) : m.velocidade != null ? nf(m.velocidade) : 'sem veloc.'}
                           onConfirmar={(v) => edicao.alterarEtapa(x.etapaId, { velocidade: v })} />
                       : x.velocidadeUsada != null
                         ? <Tooltip label={x.origemTempo === 'OS' ? 'Velocidade desta OS' : 'Velocidade padrão da máquina'}><Text span size="sm" fw={x.origemTempo === 'OS' ? 700 : undefined}>{nf(x.velocidadeUsada)}</Text></Tooltip>
-                        : <Tooltip label="Sem velocidade: tempo que veio do PDF da OP"><Text span size="xs" c="dimmed">PDF</Text></Tooltip>}
+                        : <Tooltip multiline w={260} label="Sem velocidade cadastrada para esta máquina/OS: o tempo previsto é o que veio no PDF da OP. Informe a velocidade para calcular pela tiragem."><Text span size="xs" c="dimmed">sem veloc.</Text></Tooltip>}
                   </Table.Td>
                   <Table.Td ta="right">
                     {editavel && x.status !== 'CONCLUIDA'
@@ -747,7 +777,7 @@ function FilaMaquina({ m, abrirOp, edicao }: { m: MaquinaVG; abrirOp: (os: strin
 interface ConsultaVG {
   op: { id: string; os: string; status: string; cliente: string | null; produto: string | null; quantidade: number; tiragem: number; entrega: string | null; produzido: number; aguardandoCartao: boolean }
   etapas: Array<{ id: string; sequencia: number; descricao: string; status: string; grupo: string | null; maquina: string | null; posicaoFila: string | null
-    base: 'UNIDADE' | 'TIRAGEM'; planejado: number; produzido: number; perda: number; progresso: number; parcial?: boolean; inicio: string | null; fim: string | null; inicioReal: boolean; fimReal: boolean }>
+    base: 'UNIDADE' | 'TIRAGEM'; planejado: number; produzido: number; perda: number; progresso: number; parcial?: boolean; terceiro?: 'NO_TERCEIRO' | 'AGUARDANDO_TERCEIRO' | null; inicio: string | null; fim: string | null; inicioReal: boolean; fimReal: boolean }>
   historico: Array<{ data: string; texto: string; usuario: string | null }>
 }
 const ROTULO_STATUS_OP: Record<string, string> = {
@@ -823,7 +853,9 @@ function ConsultaOp({ dados, os, setOs }: { dados: DadosVG; os: string | null; s
                       </Table.Td>
                       <Table.Td style={{ whiteSpace: 'nowrap' }}>{fmtDataHora(e.inicio)}{e.inicio && !e.inicioReal && <Text size="xs" c="dimmed">previsto</Text>}</Table.Td>
                       <Table.Td style={{ whiteSpace: 'nowrap' }}>{fmtDataHora(e.fim)}{e.fim && !e.fimReal && <Text size="xs" c="dimmed">previsto</Text>}</Table.Td>
-                      <Table.Td><Badge size="xs" variant="light" color={e.parcial ? 'orange' : e.status === 'CONCLUIDA' ? 'green' : e.status === 'EM_ANDAMENTO' ? 'orange' : e.status === 'PAUSADA' ? 'yellow' : 'gray'}>{e.parcial ? 'parcial' : (ROTULO_STATUS_ETAPA[e.status] ?? e.status)}</Badge></Table.Td>
+                      <Table.Td><Badge size="xs" variant="light" color={e.parcial ? 'orange' : e.status === 'CONCLUIDA' ? 'green' : e.status === 'EM_ANDAMENTO' ? 'orange' : e.status === 'PAUSADA' ? 'yellow' : 'gray'}>{e.parcial ? 'parcial' : (ROTULO_STATUS_ETAPA[e.status] ?? e.status)}</Badge>
+                        {e.terceiro === 'NO_TERCEIRO' && <Badge size="xs" variant="light" color="violet" ml={4}>no terceiro</Badge>}
+                        {e.terceiro === 'AGUARDANDO_TERCEIRO' && <Badge size="xs" variant="light" color="gray" ml={4}>previsão pausada</Badge>}</Table.Td>
                       <Table.Td>{e.produzido > 0 ? `${nf(e.produzido)} ${u} → ${prox}` : ''}</Table.Td>
                     </Table.Tr>
                   )
