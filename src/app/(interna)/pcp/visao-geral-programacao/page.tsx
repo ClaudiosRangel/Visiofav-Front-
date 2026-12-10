@@ -685,24 +685,7 @@ function FilaMaquina({ m, abrirOp, edicao }: { m: MaquinaVG; abrirOp: (os: strin
                         <Text span fw={600} c="blue" style={{ cursor: 'pointer' }} onClick={() => abrirOp(x.os)}>{x.os}</Text>
                       </HoverCard.Target>
                       <HoverCard.Dropdown>
-                        <Text size="xs" fw={700} mb={6}>Cascata da OS {x.os}</Text>
-                        <Stack gap={4}>
-                          {(x.cascata ?? []).map((c, k) => (
-                            <Box key={c.etapaId} pl={Math.min(k, 6) * 10}
-                              style={{ borderLeft: `3px solid ${c.atual ? 'var(--mantine-color-blue-6)' : c.status === 'CONCLUIDA' ? 'var(--mantine-color-green-6)' : 'var(--mantine-color-gray-4)'}` }}>
-                              <Group gap={6} wrap="nowrap">
-                                <Text size="xs" fw={c.atual ? 700 : 500} lineClamp={1} style={{ flex: 1 }}>{c.descricao}</Text>
-                                {c.terceiro === 'NO_TERCEIRO' && <Badge size="xs" color="violet" variant="light">no terceiro</Badge>}
-                                {c.terceiro === 'AGUARDANDO_TERCEIRO' && <Badge size="xs" color="gray" variant="light">previsão pausada</Badge>}
-                                {!c.terceiro && c.status === 'CONCLUIDA' && <Badge size="xs" color="green" variant="light">concluída</Badge>}
-                                {!c.terceiro && c.status === 'EM_ANDAMENTO' && <Badge size="xs" color="orange" variant="light">produzindo</Badge>}
-                              </Group>
-                              <Text size="xs" c="dimmed">
-                                {c.maquina ?? 'sem máquina'}{c.inicio ? ` · ${fmtDataHora(c.inicio)}` : ''}{c.fim ? ` → ${fmtDataHora(c.fim)}` : c.terceiro ? ' · sem previsão' : ''}
-                              </Text>
-                            </Box>
-                          ))}
-                        </Stack>
+                        <ListaCascata os={x.os} cascata={x.cascata ?? []} />
                       </HoverCard.Dropdown>
                     </HoverCard>
                     {x.status === 'EM_ANDAMENTO' && <Badge size="xs" color="orange" ml={4}>produzindo</Badge>}
@@ -886,13 +869,50 @@ function ConsultaOp({ dados, os, setOs }: { dados: DadosVG; os: string | null; s
 // ═══ 4. CARGA DAS MÁQUINAS ════════════════════════════════════════════════
 const CORES_OP = ['var(--mantine-color-blue-light)', 'var(--mantine-color-grape-light)', 'var(--mantine-color-teal-light)', 'var(--mantine-color-orange-light)']
 
+/** Etapas da OS na ordem do processo (máquina, início → fim e situação). */
+function ListaCascata({ os, cascata }: { os: string; cascata: CascataVG[] }) {
+  return (
+    <>
+      <Text size="xs" fw={700} mb={6}>Cascata da OS {os}</Text>
+      {!cascata.length && <Text size="xs" c="dimmed">Sem etapas para mostrar.</Text>}
+      <Stack gap={4}>
+        {cascata.map((c, k) => (
+          <Box key={c.etapaId} pl={Math.min(k, 6) * 10}
+            style={{ borderLeft: `3px solid ${c.atual ? 'var(--mantine-color-blue-6)' : c.status === 'CONCLUIDA' ? 'var(--mantine-color-green-6)' : 'var(--mantine-color-gray-4)'}` }}>
+            <Group gap={6} wrap="nowrap">
+              <Text size="xs" fw={c.atual ? 700 : 500} lineClamp={1} style={{ flex: 1 }}>{c.descricao}</Text>
+              {c.terceiro === 'NO_TERCEIRO' && <Badge size="xs" color="violet" variant="light">no terceiro</Badge>}
+              {c.terceiro === 'AGUARDANDO_TERCEIRO' && <Badge size="xs" color="gray" variant="light">previsão pausada</Badge>}
+              {!c.terceiro && c.status === 'CONCLUIDA' && <Badge size="xs" color="green" variant="light">concluída</Badge>}
+              {!c.terceiro && c.status === 'EM_ANDAMENTO' && <Badge size="xs" color="orange" variant="light">produzindo</Badge>}
+            </Group>
+            <Text size="xs" c="dimmed">
+              {c.maquina ?? 'sem máquina'}{c.inicio ? ` · ${fmtDataHora(c.inicio)}` : ''}{c.fim ? ` → ${fmtDataHora(c.fim)}` : c.terceiro ? ' · sem previsão' : ''}
+            </Text>
+          </Box>
+        ))}
+      </Stack>
+    </>
+  )
+}
+
 function CargaMaquinas({ dados }: { dados: DadosVG }) {
+  // Modo cascata: clicar numa OS destaca todas as etapas dela na grade e apaga as demais.
+  const [osFoco, setOsFoco] = useState<string | null>(null)
+  const cascataPorOs = useMemo(() => {
+    const mapa = new Map<string, CascataVG[]>()
+    for (const m of dados.maquinas) for (const x of m.fila) {
+      if (x.cascata?.length && (mapa.get(x.os)?.length ?? 0) < x.cascata.length) mapa.set(x.os, x.cascata)
+    }
+    return mapa
+  }, [dados.maquinas])
   const dias = dados.dias
   const ultimoDia = dias[dias.length - 1]
   const grupos = gruposOrdenados(dados.maquinas)
   const maquinas = grupos.flatMap((g) => dados.maquinas.filter((m) => m.grupo === g && m.fila.length > 0).sort((a, b) => a.posicao - b.posicao))
   const opPorOs = useMemo(() => new Map(dados.ops.map((o) => [o.os, o])), [dados.ops])
   const rotuloDia = (k: string) => { const [a, m, d] = k.split('-').map(Number); return new Date(a, m - 1, d) }
+  const opFoco = osFoco ? opPorOs.get(osFoco) : undefined
 
   return (
     <Stack gap="sm">
@@ -904,6 +924,19 @@ function CargaMaquinas({ dados }: { dados: DadosVG }) {
         </Text>
         <Button size="xs" variant="default" leftSection={<IconPrinter size={14} />} onClick={() => window.print()}>Imprimir carga das máquinas</Button>
       </Group>
+      {osFoco ? (
+        <Paper withBorder p="sm" className="no-print" style={{ borderColor: 'var(--mantine-color-blue-6)' }}>
+          <Group justify="space-between" align="flex-start" wrap="nowrap">
+            <Box style={{ flex: 1 }}>
+              {opFoco && <Text size="xs" c="dimmed" mb={4}>{opFoco.cliente ?? ''}{opFoco.produto ? ` — ${opFoco.produto}` : ''}</Text>}
+              <ListaCascata os={osFoco} cascata={cascataPorOs.get(osFoco) ?? []} />
+            </Box>
+            <Button size="xs" variant="default" onClick={() => setOsFoco(null)}>Limpar cascata</Button>
+          </Group>
+        </Paper>
+      ) : (
+        <Text size="xs" c="dimmed" className="no-print">Modo cascata: clique numa OS da grade para destacar todas as etapas dela nas máquinas e ver a sequência do processo.</Text>
+      )}
       <Text fw={600} size="sm">Carga das máquinas — próximas duas semanas <Text span size="xs" c="dimmed">({fmtDm(diaLocal(rotuloDia(dias[0]).toISOString())!)} a {fmtDm(diaLocal(rotuloDia(ultimoDia).toISOString())!)} · dados de {new Date(dados.geradoEm).toLocaleString('pt-BR')})</Text></Text>
       <ScrollArea>
         <Table withTableBorder withColumnBorders fz="xs" miw={1600} style={{ tableLayout: 'fixed' }}>
@@ -962,9 +995,15 @@ function CargaMaquinas({ dados }: { dados: DadosVG }) {
                           <Badge size="xs" color={r >= 0.99 ? 'red' : r >= 0.7 ? 'yellow' : 'green'} variant="light" mb={2}>{f1(c.horas)}h</Badge>
                           {c.ops.map((o, j) => {
                             const op = opPorOs.get(o.os)
+                            const focada = osFoco === o.os
                             return (
-                              <Tooltip key={j} label={`OP ${o.os}${op ? ` · ${op.cliente ?? ''} — ${op.produto ?? ''}` : ''}`} withinPortal>
-                                <Box px={3} mb={1} style={{ background: CORES_OP[o.cor], borderRadius: 3, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                              <Tooltip key={j} label={`OP ${o.os}${op ? ` · ${op.cliente ?? ''} — ${op.produto ?? ''}` : ''} · clique para ver a cascata`} withinPortal>
+                                <Box px={3} mb={1} onClick={() => setOsFoco(focada ? null : o.os)}
+                                  style={{
+                                    background: CORES_OP[o.cor], borderRadius: 3, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', cursor: 'pointer',
+                                    opacity: osFoco && !focada ? 0.25 : 1,
+                                    outline: focada ? '2px solid var(--mantine-color-blue-6)' : undefined,
+                                  }}>
                                   {o.inicio ? '▶ ' : ''}<b>{o.os}</b> {o.horas < 0.05 ? '<0,1' : f1(o.horas)}h{o.fim ? ' ■' : ''}
                                 </Box>
                               </Tooltip>
