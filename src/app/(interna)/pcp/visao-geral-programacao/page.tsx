@@ -6,7 +6,7 @@
  * alimentadas pelos dados reais do Vizor: OPs importadas, filas da Programação e apontamentos.
  * Não tem nenhuma ação (concluir, mover, puxar, importar planilha): atualiza sozinha a cada minuto.
  */
-import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   Badge, Box, Button, Card, Group, HoverCard, Loader, Paper, Progress, ScrollArea, Select, SimpleGrid, Stack, Table, Tabs, Text, TextInput, Title, Tooltip,
 } from '@mantine/core'
@@ -914,6 +914,39 @@ function CargaMaquinas({ dados }: { dados: DadosVG }) {
   const rotuloDia = (k: string) => { const [a, m, d] = k.split('-').map(Number); return new Date(a, m - 1, d) }
   const opFoco = osFoco ? opPorOs.get(osFoco) : undefined
 
+  // Setas da cascata: liga o FIM de cada etapa da OS ao INÍCIO da próxima, na ordem do processo.
+  const gradeRef = useRef<HTMLDivElement>(null)
+  const [setas, setSetas] = useState<{ w: number; h: number; caminhos: string[] }>({ w: 0, h: 0, caminhos: [] })
+  useLayoutEffect(() => {
+    const grade = gradeRef.current
+    if (!grade || !osFoco) { setSetas({ w: 0, h: 0, caminhos: [] }); return }
+    const medir = () => {
+      const base = grade.getBoundingClientRect()
+      const els = Array.from(grade.querySelectorAll<HTMLElement>('[data-cascata-etapa]'))
+      const porEtapa = new Map<string, HTMLElement[]>()
+      for (const el of els) {
+        const id = el.dataset.cascataEtapa!
+        porEtapa.set(id, [...(porEtapa.get(id) ?? []), el])
+      }
+      const ordem = (cascataPorOs.get(osFoco) ?? []).map((c) => c.etapaId).filter((id) => porEtapa.has(id))
+      const caminhos: string[] = []
+      for (let i = 0; i + 1 < ordem.length; i++) {
+        const deEls = porEtapa.get(ordem[i])!
+        const paraEls = porEtapa.get(ordem[i + 1])!
+        const de = (deEls.find((e) => e.dataset.cascataFim === '1') ?? deEls[deEls.length - 1]).getBoundingClientRect()
+        const para = (paraEls.find((e) => e.dataset.cascataInicio === '1') ?? paraEls[0]).getBoundingClientRect()
+        const x1 = de.right - base.left, y1 = de.top + de.height / 2 - base.top
+        const x2 = para.left - base.left - 2, y2 = para.top + para.height / 2 - base.top
+        const dx = Math.max(40, Math.abs(x2 - x1) / 2)
+        caminhos.push(`M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`)
+      }
+      setSetas({ w: grade.scrollWidth, h: grade.scrollHeight, caminhos })
+    }
+    medir()
+    window.addEventListener('resize', medir)
+    return () => window.removeEventListener('resize', medir)
+  }, [osFoco, dados, cascataPorOs])
+
   return (
     <Stack gap="sm">
       <Group justify="space-between" className="no-print">
@@ -925,20 +958,17 @@ function CargaMaquinas({ dados }: { dados: DadosVG }) {
         <Button size="xs" variant="default" leftSection={<IconPrinter size={14} />} onClick={() => window.print()}>Imprimir carga das máquinas</Button>
       </Group>
       {osFoco ? (
-        <Paper withBorder p="sm" className="no-print" style={{ borderColor: 'var(--mantine-color-blue-6)' }}>
-          <Group justify="space-between" align="flex-start" wrap="nowrap">
-            <Box style={{ flex: 1 }}>
-              {opFoco && <Text size="xs" c="dimmed" mb={4}>{opFoco.cliente ?? ''}{opFoco.produto ? ` — ${opFoco.produto}` : ''}</Text>}
-              <ListaCascata os={osFoco} cascata={cascataPorOs.get(osFoco) ?? []} />
-            </Box>
-            <Button size="xs" variant="default" onClick={() => setOsFoco(null)}>Limpar cascata</Button>
-          </Group>
-        </Paper>
+        <Group gap="xs" className="no-print" wrap="nowrap">
+          <Badge color="blue" variant="filled">Cascata da OS {osFoco}</Badge>
+          {opFoco && <Text size="xs" c="dimmed" lineClamp={1}>{opFoco.cliente ?? ''}{opFoco.produto ? ` — ${opFoco.produto}` : ''}</Text>}
+          <Button size="compact-xs" variant="default" onClick={() => setOsFoco(null)}>Limpar cascata</Button>
+        </Group>
       ) : (
-        <Text size="xs" c="dimmed" className="no-print">Modo cascata: clique numa OS da grade para destacar todas as etapas dela nas máquinas e ver a sequência do processo.</Text>
+        <Text size="xs" c="dimmed" className="no-print">Modo cascata: clique numa OS da grade para ligar as etapas dela com setas, na ordem do processo.</Text>
       )}
       <Text fw={600} size="sm">Carga das máquinas — próximas duas semanas <Text span size="xs" c="dimmed">({fmtDm(diaLocal(rotuloDia(dias[0]).toISOString())!)} a {fmtDm(diaLocal(rotuloDia(ultimoDia).toISOString())!)} · dados de {new Date(dados.geradoEm).toLocaleString('pt-BR')})</Text></Text>
       <ScrollArea>
+        <Box ref={gradeRef} style={{ position: 'relative', minWidth: 1600 }}>
         <Table withTableBorder withColumnBorders fz="xs" miw={1600} style={{ tableLayout: 'fixed' }}>
           <Table.Thead>
             <Table.Tr>
@@ -958,7 +988,7 @@ function CargaMaquinas({ dados }: { dados: DadosVG }) {
           </Table.Thead>
           <Table.Tbody>
             {maquinas.map((m, idx) => {
-              const porDia = new Map<string, { horas: number; ops: Array<{ os: string; horas: number; cor: number; inicio: boolean; fim: boolean }> }>()
+              const porDia = new Map<string, { horas: number; ops: Array<{ os: string; etapaId: string; horas: number; cor: number; inicio: boolean; fim: boolean }> }>()
               let depois = 0
               m.fila.forEach((x, ix) => {
                 if (!x.segmentos.length) return
@@ -968,7 +998,7 @@ function CargaMaquinas({ dados }: { dados: DadosVG }) {
                   if (s.dia > ultimoDia) { depois += s.horas; continue }
                   const c = porDia.get(s.dia) ?? { horas: 0, ops: [] }
                   c.horas += s.horas
-                  c.ops.push({ os: x.os, horas: s.horas, cor: ix % 4, inicio: s.dia === primeiro, fim: s.dia === ultimo })
+                  c.ops.push({ os: x.os, etapaId: x.etapaId, horas: s.horas, cor: ix % 4, inicio: s.dia === primeiro, fim: s.dia === ultimo })
                   porDia.set(s.dia, c)
                 }
               })
@@ -999,6 +1029,9 @@ function CargaMaquinas({ dados }: { dados: DadosVG }) {
                             return (
                               <Tooltip key={j} label={`OP ${o.os}${op ? ` · ${op.cliente ?? ''} — ${op.produto ?? ''}` : ''} · clique para ver a cascata`} withinPortal>
                                 <Box px={3} mb={1} onClick={() => setOsFoco(focada ? null : o.os)}
+                                  data-cascata-etapa={focada ? o.etapaId : undefined}
+                                  data-cascata-inicio={focada && o.inicio ? '1' : undefined}
+                                  data-cascata-fim={focada && o.fim ? '1' : undefined}
                                   style={{
                                     background: CORES_OP[o.cor], borderRadius: 3, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', cursor: 'pointer',
                                     opacity: osFoco && !focada ? 0.25 : 1,
@@ -1021,6 +1054,19 @@ function CargaMaquinas({ dados }: { dados: DadosVG }) {
             {!maquinas.length && <Table.Tr><Table.Td colSpan={dias.length + 4}><Text size="sm" c="dimmed">Nenhuma máquina com OS na fila.</Text></Table.Td></Table.Tr>}
           </Table.Tbody>
         </Table>
+        {osFoco && setas.caminhos.length > 0 && (
+          <svg width={setas.w} height={setas.h} style={{ position: 'absolute', left: 0, top: 0, pointerEvents: 'none', overflow: 'visible' }}>
+            <defs>
+              <marker id="seta-cascata" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M 0 0 L 10 5 L 0 10 z" fill="var(--mantine-color-gray-5)" />
+              </marker>
+            </defs>
+            {setas.caminhos.map((d, i) => (
+              <path key={i} d={d} fill="none" stroke="var(--mantine-color-gray-5)" strokeWidth={1.6} markerEnd="url(#seta-cascata)" />
+            ))}
+          </svg>
+        )}
+        </Box>
       </ScrollArea>
       <style>{`@media print { .no-print, nav, aside, header { display: none !important; } }`}</style>
     </Stack>
