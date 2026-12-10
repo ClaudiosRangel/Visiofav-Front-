@@ -26,6 +26,9 @@ export interface PreviewFichaMasterProps {
   rotuloBotao?: string
   /** Tamanho do botão (padrão do Mantine). */
   tamanhoBotao?: 'xs' | 'sm' | 'md'
+  /** Controle externo (ex.: item de menu). Com `aberto` definido, o botão próprio não aparece. */
+  aberto?: boolean
+  onFechar?: () => void
 }
 
 const ROTULO_ORIGEM: Record<OrigemFichaMaster, string> = {
@@ -58,8 +61,13 @@ export default function PreviewFichaMaster({
   abertoInicialmente = false,
   rotuloBotao = 'Preview',
   tamanhoBotao,
+  aberto: abertoExterno,
+  onFechar,
 }: PreviewFichaMasterProps) {
-  const [aberto, setAberto] = useState(abertoInicialmente)
+  const [abertoInterno, setAbertoInterno] = useState(abertoInicialmente)
+  const controlado = abertoExterno !== undefined
+  const aberto = controlado ? abertoExterno : abertoInterno
+  const setAberto = (v: boolean) => { if (controlado) { if (!v) onFechar?.() } else setAbertoInterno(v) }
   const { dados, carregando, erro, recarregar } = useFichaMaster(orcamentoId, aberto)
 
   let corpo
@@ -115,9 +123,11 @@ export default function PreviewFichaMaster({
 
   return (
     <>
-      <Button variant="default" size={tamanhoBotao} leftSection={<IconPhoto size={16} />} onClick={() => setAberto(true)}>
-        {rotuloBotao}
-      </Button>
+      {!controlado && (
+        <Button variant="default" size={tamanhoBotao} leftSection={<IconPhoto size={16} />} onClick={() => setAberto(true)}>
+          {rotuloBotao}
+        </Button>
+      )}
       <Drawer
         opened={aberto}
         onClose={() => setAberto(false)}

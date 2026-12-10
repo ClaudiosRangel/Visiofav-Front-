@@ -4,7 +4,7 @@
  * (somente leitura), imagens e envios do cliente, e a Ficha Master (rascunho) com a Sigla Acabado.
  * É daqui que o Orçamento começa a alimentar a Ficha Master. Sem pedido vinculado, não renderiza.
  */
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Badge, Button, Center, Drawer, Group, Loader, SimpleGrid, Stack, Tabs, Text } from '@mantine/core'
 import { notifications } from '@mantine/notifications'
 import { IconClipboardText } from '@tabler/icons-react'
@@ -65,8 +65,18 @@ function Dados({ p }: { p: Proposta }) {
   )
 }
 
-export default function PedidoOrigemDrawer({ orcamentoId }: { orcamentoId: string }) {
-  const [aberto, setAberto] = useState(false)
+export default function PedidoOrigemDrawer({
+  orcamentoId, aberto: abertoExterno, onFechar,
+}: {
+  orcamentoId: string
+  /** Controle externo (ex.: item de menu). Com `aberto` definido, o botão próprio não aparece. */
+  aberto?: boolean
+  onFechar?: () => void
+}) {
+  const controlado = abertoExterno !== undefined
+  const [abertoInterno, setAbertoInterno] = useState(false)
+  const aberto = controlado ? abertoExterno : abertoInterno
+  const setAberto = (v: boolean) => { if (controlado) { if (!v) onFechar?.() } else setAbertoInterno(v) }
   const [carregando, setCarregando] = useState(false)
   const [proposta, setProposta] = useState<Proposta | null>(null)
   const [buscado, setBuscado] = useState(false)
@@ -88,11 +98,19 @@ export default function PedidoOrigemDrawer({ orcamentoId }: { orcamentoId: strin
     }
   }, [orcamentoId, recarregar])
 
+  // Aberto por fora (item de menu): carrega ao abrir.
+  useEffect(() => {
+    if (controlado && abertoExterno) void abrir()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [controlado, abertoExterno])
+
   return (
     <>
-      <Button variant="outline" leftSection={<IconClipboardText size={16} />} onClick={abrir}>
-        Solicitação e Ficha Master
-      </Button>
+      {!controlado && (
+        <Button variant="outline" leftSection={<IconClipboardText size={16} />} onClick={abrir}>
+          Solicitação e Ficha Master
+        </Button>
+      )}
       <Drawer opened={aberto} onClose={() => setAberto(false)} position="right" size="xl" title="Solicitação, materiais e Ficha Master">
         {carregando ? (
           <Center py="xl"><Loader /></Center>

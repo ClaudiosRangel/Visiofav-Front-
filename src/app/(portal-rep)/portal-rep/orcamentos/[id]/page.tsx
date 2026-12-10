@@ -24,6 +24,7 @@ import { SkeletonCard } from '@/components/portal-rep/SkeletonCard'
 import AmostrasRepSection from '@/components/portal-rep/AmostrasRepSection'
 import LinkAprovacaoRepSection from '@/components/portal-rep/LinkAprovacaoRepSection'
 import { CartaoChatComercial } from '@/components/portal-rep/ConversasPortalRep'
+import PropostaRepSection from '@/components/portal-rep/PropostaRepSection'
 import type { StatusSolicitacao } from '@/data/hooks/portal-rep-app/types'
 
 const STATUS_COLORS: Record<StatusSolicitacao, string> = {
@@ -204,6 +205,9 @@ export default function OrcamentoDetalhePage() {
           </Stack>
         </Card>
       )}
+
+      {/* Proposta liberada pelo Comercial: ver PDF e encaminhar ao cliente */}
+      <PropostaRepSection solicitacaoId={id} />
 
       {/* Conversa com o Comercial (com mensagens não lidas) */}
       <CartaoChatComercial solicitacaoId={id} />

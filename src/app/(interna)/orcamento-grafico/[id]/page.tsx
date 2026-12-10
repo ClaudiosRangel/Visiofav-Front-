@@ -18,7 +18,7 @@ import { useParams, useRouter, useSearchParams } from 'next/navigation'
 import {
   Alert, Badge, Center, Grid, Group, Loader, Modal, Paper, Stack, Tabs, Text, Button,
 } from '@mantine/core'
-import { IconAlertCircle, IconAlertTriangle, IconSearch, IconX } from '@tabler/icons-react'
+import { IconAlertCircle, IconAlertTriangle, IconX } from '@tabler/icons-react'
 import { notifications } from '@mantine/notifications'
 
 import { api } from '@/lib/api'
@@ -48,11 +48,9 @@ import PainelDadosItem from './_orcamento/PainelDadosItem'
 import AbaFechamento from './_orcamento/AbaFechamento'
 import TiragensItemEditaveis from './_orcamento/TiragensItemEditaveis'
 import AbaComissoes from './_orcamento/AbaComissoes'
-import PreviewFichaMaster from './_orcamento/PreviewFichaMaster'
 import AcoesOrcamento, { ExigeAmostraOrcamento } from './_orcamento/AcoesOrcamento'
 import DetalheLegadoOrcamento from './_orcamento/DetalheLegadoOrcamento'
 import FluxoPedidoBanner from '@/components/comercial/FluxoPedidoBanner'
-import PedidoOrigemDrawer from '@/components/comercial/PedidoOrigemDrawer'
 import { BotaoChatDocumento } from '@/components/comercial/PainelChatRepresentante'
 import { formatarMoeda } from './_orcamento/formatadores'
 
@@ -439,15 +437,12 @@ function OrcamentoDetalheConteudo() {
         }
         acoes={
           <>
-            <PreviewFichaMaster orcamentoId={id} />
-            <PedidoOrigemDrawer orcamentoId={id} />
             <BotaoChatDocumento origem={{ tipo: 'orcamento', id }} />
-            {podeEditarItens && (
-              <Button variant="light" leftSection={<IconSearch size={16} />} onClick={() => setBuscaCalcOpen(true)}>
-                Localizar Cálculo
-              </Button>
-            )}
-            <AcoesOrcamento orcamento={orcamento} onRecarregar={atualizarTudo} />
+            <AcoesOrcamento
+              orcamento={orcamento}
+              onRecarregar={atualizarTudo}
+              onLocalizarCalculo={podeEditarItens ? () => setBuscaCalcOpen(true) : undefined}
+            />
           </>
         }
       />

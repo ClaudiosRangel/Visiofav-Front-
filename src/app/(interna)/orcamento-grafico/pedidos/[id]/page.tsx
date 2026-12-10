@@ -18,6 +18,7 @@ import AprovacaoEtapaPanel from '@/components/comercial/AprovacaoEtapaPanel'
 import ConclusaoEtapasPreImpressao from '@/components/comercial/ConclusaoEtapasPreImpressao'
 import PainelChatRepresentante from '@/components/comercial/PainelChatRepresentante'
 import FluxoPedidoBanner from '@/components/comercial/FluxoPedidoBanner'
+import MenuPropostaComercial from '@/components/comercial/MenuPropostaComercial'
 import FichaMasterPedidoPanel from '@/components/comercial/FichaMasterPedidoPanel'
 import MateriaisPedidoPanel from '@/components/comercial/MateriaisPedidoPanel'
 import { usePedidoFluxo } from '@/components/comercial/usePedidoFluxo'
@@ -190,9 +191,12 @@ export default function DetalhePedidoStatusPage() {
           <Title order={3}>Pedido / Proposta nº {pedido?.numero ?? '—'}</Title>
         </Group>
         {pedido?.orcamentoGraficoId && (
-          <Button variant="light" leftSection={<IconEdit size={16} />} onClick={() => router.push(`/orcamento-grafico/${pedido.orcamentoGraficoId}`)}>
-            Abrir orçamento vinculado
-          </Button>
+          <Group gap="xs">
+            <MenuPropostaComercial orcamentoId={pedido.orcamentoGraficoId} rotulo="Proposta" />
+            <Button variant="light" leftSection={<IconEdit size={16} />} onClick={() => router.push(`/orcamento-grafico/${pedido.orcamentoGraficoId}`)}>
+              Abrir orçamento vinculado
+            </Button>
+          </Group>
         )}
       </Group>
 

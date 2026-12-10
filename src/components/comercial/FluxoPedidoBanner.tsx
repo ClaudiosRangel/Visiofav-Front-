@@ -8,7 +8,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Alert, Badge, Button, Card, Group, Text } from '@mantine/core'
 import { notifications } from '@mantine/notifications'
-import { IconCheck, IconLock } from '@tabler/icons-react'
+import Link from 'next/link'
+import { IconCheck, IconExternalLink, IconLock } from '@tabler/icons-react'
 import { api } from '@/lib/api'
 
 type Etapa = 'COMERCIAL' | 'ORCAMENTO' | 'PRE_IMPRESSAO' | 'OP_PCP' | 'FATURAMENTO'
@@ -111,11 +112,17 @@ export default function FluxoPedidoBanner({ pedidoId, orcamentoId, onChanged }: 
           })}
           {ctx.concluido && <Badge color="green">Fluxo concluído</Badge>}
         </Group>
-        {atual && (
+        {atual && (atual === 'COMERCIAL' && !pedidoId ? (
+          // A etapa Comercial é concluída no Pedido/Proposta, não no orçamento.
+          <Button size="xs" variant="light" component={Link} href={`/orcamento-grafico/pedidos/${ctx.pedidoId}`}
+            leftSection={<IconExternalLink size={14} />}>
+            Concluir Comercial no Pedido/Proposta
+          </Button>
+        ) : (
           <Button size="xs" onClick={concluir} loading={concluindo}>
             {rotuloBotao}
           </Button>
-        )}
+        ))}
       </Group>
       {ctx.bloqueados.length > 0 && atual && (
         <Alert mt="xs" color="orange" variant="light" icon={<IconLock size={16} />} p="xs">
