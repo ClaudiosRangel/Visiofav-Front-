@@ -747,7 +747,7 @@ function FilaMaquina({ m, abrirOp, edicao }: { m: MaquinaVG; abrirOp: (os: strin
 interface ConsultaVG {
   op: { id: string; os: string; status: string; cliente: string | null; produto: string | null; quantidade: number; tiragem: number; entrega: string | null; produzido: number; aguardandoCartao: boolean }
   etapas: Array<{ id: string; sequencia: number; descricao: string; status: string; grupo: string | null; maquina: string | null; posicaoFila: string | null
-    base: 'UNIDADE' | 'TIRAGEM'; planejado: number; produzido: number; perda: number; progresso: number; inicio: string | null; fim: string | null; inicioReal: boolean; fimReal: boolean }>
+    base: 'UNIDADE' | 'TIRAGEM'; planejado: number; produzido: number; perda: number; progresso: number; parcial?: boolean; inicio: string | null; fim: string | null; inicioReal: boolean; fimReal: boolean }>
   historico: Array<{ data: string; texto: string; usuario: string | null }>
 }
 const ROTULO_STATUS_OP: Record<string, string> = {
@@ -819,11 +819,11 @@ function ConsultaOp({ dados, os, setOs }: { dados: DadosVG; os: string | null; s
                       <Table.Td miw={170}>
                         {nf(e.produzido)} / {nf(e.planejado)} {u} <b>({Math.round(e.progresso)}%)</b>
                         {e.perda > 0 && <Text span size="xs" c="red"> · perda {nf(e.perda)}</Text>}
-                        <Progress value={e.progresso} size={4} mt={2} color={e.status === 'CONCLUIDA' ? 'green' : 'blue'} />
+                        <Progress value={e.progresso} size={4} mt={2} color={e.parcial ? 'orange' : e.status === 'CONCLUIDA' ? 'green' : 'blue'} />
                       </Table.Td>
                       <Table.Td style={{ whiteSpace: 'nowrap' }}>{fmtDataHora(e.inicio)}{e.inicio && !e.inicioReal && <Text size="xs" c="dimmed">previsto</Text>}</Table.Td>
                       <Table.Td style={{ whiteSpace: 'nowrap' }}>{fmtDataHora(e.fim)}{e.fim && !e.fimReal && <Text size="xs" c="dimmed">previsto</Text>}</Table.Td>
-                      <Table.Td><Badge size="xs" variant="light" color={e.status === 'CONCLUIDA' ? 'green' : e.status === 'EM_ANDAMENTO' ? 'orange' : e.status === 'PAUSADA' ? 'yellow' : 'gray'}>{ROTULO_STATUS_ETAPA[e.status] ?? e.status}</Badge></Table.Td>
+                      <Table.Td><Badge size="xs" variant="light" color={e.parcial ? 'orange' : e.status === 'CONCLUIDA' ? 'green' : e.status === 'EM_ANDAMENTO' ? 'orange' : e.status === 'PAUSADA' ? 'yellow' : 'gray'}>{e.parcial ? 'parcial' : (ROTULO_STATUS_ETAPA[e.status] ?? e.status)}</Badge></Table.Td>
                       <Table.Td>{e.produzido > 0 ? `${nf(e.produzido)} ${u} → ${prox}` : ''}</Table.Td>
                     </Table.Tr>
                   )
