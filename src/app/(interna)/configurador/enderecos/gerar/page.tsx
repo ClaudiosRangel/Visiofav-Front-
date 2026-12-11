@@ -10,6 +10,7 @@ import { useGerarEnderecos } from '@/data/hooks/useEndereco'
 import { useDepositos } from '@/data/hooks/useDeposito'
 import { useCentrosDistribuicao } from '@/data/hooks/useCentroDistribuicao'
 import { zonasCrud, estruturasCrud, classificacoesProdutoCrud, ambientesArmazenagemCrud } from '@/data/hooks/useCrudGenerico'
+import { SITUACOES_ENDERECO, ESTRATEGIAS_ENDERECO, TIPOS_ENDERECO } from '@/lib/enderecoDominios'
 
 const schema = z.object({
   centroDistribuicaoId: z.string().min(1, 'CD é obrigatório'),
@@ -22,6 +23,8 @@ const schema = z.object({
   ambienteArmazenagemId: z.string().optional(),
   areaArmazenagem: z.enum(['PULMAO', 'PICKING'], { required_error: 'Área é obrigatória' }),
   situacao: z.string().min(1, 'Situação é obrigatória'),
+  estrategia: z.enum(['FIXO', 'DINAMICO']),
+  tipoEndereco: z.string().min(1, 'Tipo de endereço é obrigatório'),
   lado: z.enum(['PAR', 'IMPAR', 'AMBOS'], { required_error: 'Lado é obrigatório' }),
   ruaInicio: z.number().min(1, 'Mínimo 1'),
   ruaFim: z.number().min(1, 'Mínimo 1'),
@@ -63,6 +66,8 @@ export default function GerarEnderecosPage() {
       codigoZona: '001',
       areaArmazenagem: 'PULMAO',
       situacao: 'ARMAZENAGEM',
+      estrategia: 'DINAMICO',
+      tipoEndereco: 'INTEIRO',
       lado: 'AMBOS',
       ruaInicio: 1, ruaFim: 1,
       predioInicio: 1, predioFim: 1,
@@ -144,11 +149,8 @@ export default function GerarEnderecosPage() {
                 </Radio.Group>
               )} />
               <Controller name="situacao" control={control} render={({ field }) => (
-                <Select label={<>Situação <span style={{ color: 'red' }}>*</span></>} data={[
-                  { value: 'ARMAZENAGEM', label: 'Armazenagem' },
-                  { value: 'PICKING', label: 'Picking' },
-                  { value: 'DOCA', label: 'Doca' },
-                ]} error={errors.situacao?.message} className="w-4/12" {...field} />
+                <Select label={<>Situação <span style={{ color: 'red' }}>*</span></>} data={SITUACOES_ENDERECO}
+                  error={errors.situacao?.message} className="w-4/12" {...field} />
               )} />
               <Controller name="lado" control={control} render={({ field }) => (
                 <Radio.Group label={<>Lado <span style={{ color: 'red' }}>*</span></>} error={errors.lado?.message} {...field} className="w-4/12">
@@ -161,6 +163,19 @@ export default function GerarEnderecosPage() {
               )} />
             </div>
 
+            <div className="flex gap-4 w-full items-end">
+              <Controller name="estrategia" control={control} render={({ field }) => (
+                <Radio.Group label="Estratégia do Endereço" {...field} className="w-4/12">
+                  <Group mt="xs">
+                    {ESTRATEGIAS_ENDERECO.map((o) => <Radio key={o.value} value={o.value} label={o.label} />)}
+                  </Group>
+                </Radio.Group>
+              )} />
+              <Controller name="tipoEndereco" control={control} render={({ field }) => (
+                <Select label="Tipo de Endereço" data={TIPOS_ENDERECO} error={errors.tipoEndereco?.message}
+                  className="w-4/12" allowDeselect={false} {...field} />
+              )} />
+            </div>
             <Text size="sm" fw={600} mt="sm">Faixas de Endereço</Text>
             <div className="flex gap-4 w-full">
               <Controller name="ruaInicio" control={control} render={({ field }) => (

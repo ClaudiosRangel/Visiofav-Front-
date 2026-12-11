@@ -244,6 +244,7 @@ const MODULE_MENUS: Record<string, ModuleConfig> = {
         label: 'Estoque', icon: IconBuildingWarehouse, items: [
           { icon: IconBuildingWarehouse, label: 'Consulta de Saldos', href: '/estoque' },
           { icon: IconBuildingWarehouse, label: 'Mapa do Armazém', href: '/wms/mapa' },
+          { icon: IconBuildingWarehouse, label: 'Mapa 3D', href: '/wms/mapa-3d' },
           { icon: IconArrowsExchange, label: 'Transferência', href: '/wms/transferencia-endereco' },
           { icon: IconPackage, label: 'Ressuprimento', href: '/wms/ressuprimento' },
           { icon: IconPackage, label: 'Manutenção de Estoque', href: '/wms/manutencao-estoque' },

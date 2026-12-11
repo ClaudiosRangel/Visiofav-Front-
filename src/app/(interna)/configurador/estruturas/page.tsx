@@ -25,6 +25,7 @@ const TIPOS = [
   { value: 'DRIVE_IN', label: 'Drive-In' }, { value: 'DRIVE_THROUGH', label: 'Drive-Through' },
   { value: 'FLOW_RACK', label: 'Flow Rack' }, { value: 'CANTILEVER', label: 'Cantilever' },
   { value: 'MEZANINO', label: 'Mezanino' }, { value: 'PRATELEIRA', label: 'Prateleira' },
+  { value: 'PUSH_BACK', label: 'Push Back' }, { value: 'PALETE_DINAMICO', label: 'Palete Dinâmico' },
 ]
 
 export default function EstruturasPage() {

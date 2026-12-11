@@ -1,6 +1,7 @@
 'use client'
 
-import { Modal, TextInput, Button, Group, Select } from '@mantine/core'
+import { Modal, TextInput, Button, Group, Select, Radio } from '@mantine/core'
+import { SITUACOES_ENDERECO, ESTRATEGIAS_ENDERECO, TIPOS_ENDERECO } from '@/lib/enderecoDominios'
 import { useForm, Controller } from 'react-hook-form'
 import { z } from 'zod'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -19,8 +20,13 @@ const schema = z.object({
   codigoNivel: z.string().min(1, 'Nível é obrigatório'),
   codigoApto: z.string().min(1, 'Apto é obrigatório'),
   tipo: z.string().min(1, 'Tipo é obrigatório'),
+  areaArmazenagem: z.enum(['PULMAO', 'PICKING']),
+  estrategia: z.enum(['FIXO', 'DINAMICO']),
+  tipoEndereco: z.string().min(1),
 })
 type FormValues = z.infer<typeof schema>
+const OPCOES_SITUACAO = [...SITUACOES_ENDERECO, { value: 'AVARIA', label: 'Avaria' }]
+const PADRAO = { areaArmazenagem: 'PULMAO' as const, estrategia: 'DINAMICO' as const, tipoEndereco: 'INTEIRO' }
 
 interface Props { opened: boolean; onClose: () => void; editData?: Record<string, any> | null }
 
@@ -46,9 +52,12 @@ export default function EnderecoModal({ opened, onClose, editData }: Props) {
         codigoNivel: editData.codigoNivel || '',
         codigoApto: editData.codigoApto || '',
         tipo: editData.tipo || 'ARMAZENAGEM',
+        areaArmazenagem: editData.areaArmazenagem === 'PICKING' ? 'PICKING' : 'PULMAO',
+        estrategia: editData.estrategia === 'FIXO' ? 'FIXO' : 'DINAMICO',
+        tipoEndereco: editData.tipoEndereco || 'INTEIRO',
       })
     } else {
-      reset({ centroDistribuicaoId: '', depositoId: '', codigoDeposito: '001', codigoZona: '001', codigoRua: '', codigoPredio: '', codigoNivel: '', codigoApto: '', tipo: 'ARMAZENAGEM' })
+      reset({ centroDistribuicaoId: '', depositoId: '', codigoDeposito: '001', codigoZona: '001', codigoRua: '', codigoPredio: '', codigoNivel: '', codigoApto: '', tipo: 'ARMAZENAGEM', ...PADRAO })
     }
   }, [editData, reset, opened])
 
@@ -87,10 +96,23 @@ export default function EnderecoModal({ opened, onClose, editData }: Props) {
             <Controller name="codigoNivel" control={control} render={({ field }) => (<TextInput label={<>Nível <span style={{ color: 'red' }}>*</span></>} error={errors.codigoNivel?.message} className="w-3/12" {...field} />)} />
             <Controller name="codigoApto" control={control} render={({ field }) => (<TextInput label={<>Apto <span style={{ color: 'red' }}>*</span></>} error={errors.codigoApto?.message} className="w-3/12" {...field} />)} />
             <Controller name="tipo" control={control} render={({ field }) => (
-              <Select label={<>Tipo <span style={{ color: 'red' }}>*</span></>} data={[
-                { value: 'ARMAZENAGEM', label: 'Armazenagem' }, { value: 'PICKING', label: 'Picking' },
-                { value: 'DOCA', label: 'Doca' }, { value: 'AVARIA', label: 'Avaria' },
-              ]} error={errors.tipo?.message} className="w-6/12" {...field} />
+              <Select label={<>Status do Endereço <span style={{ color: 'red' }}>*</span></>} data={OPCOES_SITUACAO}
+                error={errors.tipo?.message} className="w-6/12" {...field} />
+            )} />
+          </div>
+          <div className="flex gap-4 w-full items-end">
+            <Controller name="areaArmazenagem" control={control} render={({ field }) => (
+              <Radio.Group label="Tipo de Endereço" {...field} className="w-4/12">
+                <Group mt="xs"><Radio value="PULMAO" label="Pulmão" /><Radio value="PICKING" label="Picking" /></Group>
+              </Radio.Group>
+            )} />
+            <Controller name="estrategia" control={control} render={({ field }) => (
+              <Radio.Group label="Estratégia do Endereço" {...field} className="w-4/12">
+                <Group mt="xs">{ESTRATEGIAS_ENDERECO.map((o) => <Radio key={o.value} value={o.value} label={o.label} />)}</Group>
+              </Radio.Group>
+            )} />
+            <Controller name="tipoEndereco" control={control} render={({ field }) => (
+              <Select label="Fração da posição" data={TIPOS_ENDERECO} className="w-4/12" allowDeselect={false} {...field} />
             )} />
           </div>
         </div>
