@@ -28,6 +28,19 @@ export interface SaldoDTO {
   idadeDias: number
   bloqueado: boolean
   motivoBloqueio: string | null
+  /** Saldo criado pelo script de demonstração do mapa 3D. */
+  demonstracao?: boolean
+  /** Ordem de Produção de origem (ligada pelo lote). */
+  op?: {
+    id: string
+    numero: number
+    referencia: string
+    cliente: string | null
+    produtoOp: string | null
+    status: string
+    quantidade: number
+    entrega: string | null
+  } | null
   sku: { descricao: string | null; codigoBarra: string | null; unidade: string; tipoPalete: string | null } | null
   composicao: Composicao
 }

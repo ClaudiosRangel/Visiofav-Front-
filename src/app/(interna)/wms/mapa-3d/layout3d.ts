@@ -31,12 +31,17 @@ export interface SlotLayout {
 export interface Viga { x: number; y: number; z: number; len: number }
 export interface Poste { x: number; z: number; h: number }
 export interface RuaInfo { codigo: string; xCentro: number; zIni: number; zFim: number; larguraBloco: number }
+/** Placa de identificação do prédio, na face da estante voltada para o corredor. */
+export interface PredioInfo { rua: string; codigo: string; lado: 'IMPAR' | 'PAR'; xFace: number; z: number; largura: number }
 
 export interface CenaLayout {
   slots: SlotLayout[]
   vigas: Viga[]
   postes: Poste[]
   ruas: RuaInfo[]
+  predios: PredioInfo[]
+  /** Altura do topo das estantes (m), para as placas suspensas das ruas. */
+  alturaEstantes: number
   levelH: number
   bounds: { minX: number; maxX: number; minZ: number; maxZ: number; altura: number }
 }
@@ -76,6 +81,7 @@ export function montarLayout(enderecos: EnderecoDTO[], p: LayoutParams): CenaLay
   const vigas: Viga[] = []
   const postes: Poste[] = []
   const ruas: RuaInfo[] = []
+  const predios: PredioInfo[] = []
   const alturaTotal = Math.max(1, niveisOrdenados.length) * levelH
 
   let x0 = p.margemGalpaoM
@@ -95,10 +101,13 @@ export function montarLayout(enderecos: EnderecoDTO[], p: LayoutParams): CenaLay
       return { lado: lado as 'IMPAR' | 'PAR', baia, nivel: numero(e.nivel) }
     }
     const aptosPorChave = new Map<string, Set<number>>()
+    const predioPorBaia = new Map<string, string>() // lado|baia → código do prédio como cadastrado
     let nBaias = 1
     for (const e of lista) {
       const c = chaveBaia(e)
       nBaias = Math.max(nBaias, c.baia + 1)
+      const kp = `${c.lado}|${c.baia}`
+      if (!predioPorBaia.has(kp)) predioPorBaia.set(kp, e.predio ?? String(c.baia * 2 + (c.lado === 'IMPAR' ? 1 : 2)))
       const k = `${c.lado}|${c.baia}|${c.nivel}`
       const s = aptosPorChave.get(k) ?? new Set<number>()
       s.add(numero(e.apto))
@@ -151,6 +160,18 @@ export function montarLayout(enderecos: EnderecoDTO[], p: LayoutParams): CenaLay
       }
     }
 
+    for (const [kp, codigo] of predioPorBaia) {
+      const [lado, baiaStr] = kp.split('|') as ['IMPAR' | 'PAR', string]
+      predios.push({
+        rua,
+        codigo,
+        lado,
+        // Face voltada para o corredor: ímpar à esquerda do corredor, par à direita.
+        xFace: lado === 'IMPAR' ? x0 + depth + 0.02 : x0 + depth + p.larguraCorredorM - 0.02,
+        z: (Number(baiaStr) + 0.5) * baiaW,
+        largura: baiaW,
+      })
+    }
     ruas.push({ codigo: rua, xCentro: x0 + blocoW / 2, zIni: 0, zFim: nBaias * baiaW, larguraBloco: blocoW })
     maxZ = Math.max(maxZ, nBaias * baiaW)
     x0 += blocoW + p.espacoEntreRuasM
@@ -161,6 +182,8 @@ export function montarLayout(enderecos: EnderecoDTO[], p: LayoutParams): CenaLay
     vigas,
     postes,
     ruas,
+    predios,
+    alturaEstantes: alturaTotal,
     levelH,
     bounds: {
       minX: 0,

@@ -42,6 +42,16 @@ describe('montarLayout', () => {
     expect(l.slots[0].y).toBe(0)
   })
 
+  it('gera uma placa por prédio, na face do corredor de cada lado', () => {
+    const l = montarLayout([end('1', '001', '1'), end('1', '002', '1'), end('1', '003', '2')], P)
+    expect(l.predios.map((p) => p.codigo).sort()).toEqual(['001', '002', '003'])
+    const impar = l.predios.find((p) => p.codigo === '001')!
+    const par = l.predios.find((p) => p.codigo === '002')!
+    expect(impar.lado).toBe('IMPAR')
+    expect(par.xFace - impar.xFace).toBeCloseTo(3 - 0.04, 5)
+    expect(l.alturaEstantes).toBeCloseTo(2 * 1.8, 5)
+  })
+
   it('ruas diferentes ocupam faixas de x distintas', () => {
     const l = montarLayout([end('1', '1', '1'), end('2', '1', '1')], P)
     expect(l.slots[1].x).toBeGreaterThan(l.slots[0].x + 4)

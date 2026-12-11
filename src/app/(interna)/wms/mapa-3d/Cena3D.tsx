@@ -10,6 +10,7 @@ import {
 } from './layout3d'
 import { corDoSaldo, misturar } from './cores'
 import type { ModoCor, SaldoDTO } from './tipos'
+import Placas3D from './Placas3D'
 
 export interface CenaProps {
   layout: CenaLayout
@@ -135,13 +136,6 @@ function Galpao({ layout }: { layout: CenaLayout }) {
               <meshBasicMaterial color="#facc15" toneMapped={false} />
             </mesh>
           ))}
-          <Html position={[r.xCentro, 0.2, -1.6]} center distanceFactor={16} style={{ pointerEvents: 'none' }}>
-            <div style={{
-              padding: '2px 10px', borderRadius: 6, fontWeight: 700, fontSize: 18, letterSpacing: 1,
-              color: '#e0f2fe', background: 'rgba(14,116,144,.55)', border: '1px solid rgba(125,211,252,.6)',
-              whiteSpace: 'nowrap', backdropFilter: 'blur(4px)',
-            }}>RUA {r.codigo}</div>
-          </Html>
         </group>
       ))}
     </group>
@@ -353,6 +347,7 @@ export default function Cena3D(props: CenaProps) {
       />
       <Galpao layout={layout} />
       <Estantes layout={layout} />
+      <Placas3D layout={layout} />
       <Cargas layout={layout} modo={modo} faixasIdade={faixasIdade} atende={atende} temFiltro={temFiltro} />
       <Vaos layout={layout} modo={modo} onHover={setHover} onSelecionar={onSelecionar} />
       {slotSel && <DetalheEndereco slot={slotSel} modo={modo} faixasIdade={faixasIdade} saldoFocoChave={saldoFocoChave} />}
@@ -365,9 +360,20 @@ export default function Cena3D(props: CenaProps) {
             background: 'rgba(15,23,42,.88)', border: '1px solid rgba(125,211,252,.5)',
           }}>
             <b>{slotHover.end.codigo ?? `${slotHover.end.rua}-${slotHover.end.predio}-${slotHover.end.nivel}-${slotHover.end.apto}`}</b>
-            <div style={{ opacity: 0.8 }}>
-              {slotHover.end.saldos.length ? slotHover.end.saldos.map((s) => s.nome).join(' · ').slice(0, 60) : 'Vazio'}
+            <div style={{ opacity: 0.7, fontSize: 11 }}>
+              Rua {slotHover.end.rua} · Prédio {slotHover.end.predio} · Nível {slotHover.end.nivel} · Apto {slotHover.end.apto}
             </div>
+            {slotHover.end.saldos.length === 0 && <div style={{ opacity: 0.8 }}>Vazio</div>}
+            {slotHover.end.saldos.slice(0, 3).map((s, i) => (
+              <div key={i} style={{ marginTop: 3, maxWidth: 320, whiteSpace: 'normal' }}>
+                <div style={{ opacity: 0.9 }}>{s.codigo} · {s.nome.slice(0, 48)}</div>
+                {s.op && (
+                  <div style={{ color: '#fde047' }}>
+                    OP {s.op.referencia}{s.op.cliente ? ` · ${s.op.cliente.slice(0, 40)}` : ''}
+                  </div>
+                )}
+              </div>
+            ))}
           </div>
         </Html>
       )}

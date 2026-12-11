@@ -7,7 +7,7 @@ import {
 } from '@mantine/core'
 import {
   IconSearch, IconFocusCentered, IconChevronLeft, IconChevronRight, IconX, IconSettings,
-  IconAlertTriangle, IconBox, IconStack2, IconWeight, IconCalendarDue, IconClockHour4,
+  IconAlertTriangle, IconBox, IconStack2, IconWeight, IconCalendarDue, IconClockHour4, IconBuildingFactory2,
 } from '@tabler/icons-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { notifications } from '@mantine/notifications'
@@ -97,7 +97,10 @@ function Mapa3DConteudo() {
       if (ruaFiltro && (slot.end.rua ?? '0') !== ruaFiltro) return false
       if (faixaFiltro && faixaFefo(s.diasParaVencer).id !== faixaFiltro) return false
       if (!buscaNorm) return true
-      return [s.codigo, s.nome, s.lote ?? '', rotuloEndereco(slot.end)].some((t) => t.toLowerCase().includes(buscaNorm))
+      return [
+        s.codigo, s.nome, s.lote ?? '', rotuloEndereco(slot.end),
+        s.op ? `op ${s.op.referencia}` : '', s.op?.cliente ?? '',
+      ].some((t) => t.toLowerCase().includes(buscaNorm))
     },
     [ruaFiltro, faixaFiltro, buscaNorm],
   )
@@ -190,7 +193,7 @@ function Mapa3DConteudo() {
             data={[{ value: 'FEFO', label: 'FEFO (validade)' }, { value: 'FIFO', label: 'FIFO (entrada)' }, { value: 'OCUPACAO', label: 'Ocupação' }, { value: 'PRODUTO', label: 'Produto' }]}
           />
           <TextInput
-            size="xs" w={230} placeholder="Produto, lote ou endereço" leftSection={<IconSearch size={14} />}
+            size="xs" w={260} placeholder="Produto, OP, cliente, lote ou endereço" leftSection={<IconSearch size={14} />}
             value={busca} onChange={(e) => setBusca(e.currentTarget.value)}
             rightSection={busca ? <ActionIcon size="xs" variant="subtle" onClick={() => setBusca('')}><IconX size={12} /></ActionIcon> : null}
           />
@@ -400,9 +403,25 @@ function CartaoSaldo({ s, ativo, onClick }: { s: SaldoDTO; modo: ModoCor; ativo:
             </Badge>
             <Badge size="sm" color="gray" variant="light" leftSection={<IconClockHour4 size={11} />}>{s.idadeDias}d no endereço</Badge>
             {s.bloqueado && <Badge size="sm" color="red">Lote bloqueado</Badge>}
+            {s.demonstracao && <Badge size="sm" color="grape" variant="light">Demonstração</Badge>}
           </Group>
         </Stack>
       </Group>
+
+      {s.op && (
+        <div style={{ marginTop: 8, padding: '6px 8px', borderRadius: 8, background: 'rgba(253,224,71,.07)', border: '1px solid rgba(253,224,71,.25)' }}>
+          <Group gap={6} wrap="nowrap">
+            <IconBuildingFactory2 size={14} color="#fde047" />
+            <Text size="xs" fw={700} style={{ color: '#fde047' }}>OP {s.op.referencia}</Text>
+            <Badge size="xs" variant="light" color="gray">{s.op.status.replace('_', ' ')}</Badge>
+          </Group>
+          <Text size="xs" mt={2}><b>Cliente:</b> {s.op.cliente ?? 'não informado'}</Text>
+          {s.op.produtoOp && <Text size="xs" lineClamp={2}><b>Produto da OP:</b> {s.op.produtoOp}</Text>}
+          <Text size="xs" c="dimmed">
+            Qtde da OP {fmt(s.op.quantidade)}{s.op.entrega ? ` · entrega ${fmtData(s.op.entrega)}` : ''}
+          </Text>
+        </div>
+      )}
 
       <Divider my={8} color="rgba(125,211,252,.12)" />
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
