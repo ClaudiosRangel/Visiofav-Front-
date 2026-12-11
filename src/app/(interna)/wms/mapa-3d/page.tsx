@@ -341,6 +341,16 @@ function PainelEndereco({ e, modo, saldoFoco, onFoco, onFechar, onNavegar }: {
               <Text size="xs" c="dimmed">
                 L {fmt(e.estrutura.largura, 2)} × A {fmt(e.estrutura.altura, 2)} × C {fmt(e.estrutura.comprimento, 2)} m
               </Text>
+              <Text size="xs" c="dimmed">
+                {e.estrutura.paletesPorPosicao ?? 2} palete(s) por posição
+                {e.estrutura.capacidadePaleteKg ? ` · ${fmt(e.estrutura.capacidadePaleteKg)} kg por palete` : ''}
+              </Text>
+              {e.estrutura.cubagemPalete?.valor != null && (
+                <Text size="xs" c="dimmed">
+                  Cubagem por palete pulmão: {fmt(e.estrutura.cubagemPalete.valor, 3)} m³
+                  {e.estrutura.cubagemPalete.modo === 'MANUAL' ? ' (informada)' : ' (calculada)'}
+                </Text>
+              )}
             </Stack>
           )}
 

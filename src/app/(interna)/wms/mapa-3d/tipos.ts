@@ -55,6 +55,9 @@ export interface EnderecoDTO {
     altura: number | null
     comprimento: number | null
     capacidadeKg: number | null
+    paletesPorPosicao?: number
+    capacidadePaleteKg?: number | null
+    cubagemPalete?: { modo: 'CALCULADA' | 'MANUAL'; valor: number | null; calculada: number | null }
   } | null
   capacidadeNivel: { pesoMaximoKg: number | null; paletesMaximo: number | null } | null
   saldos: SaldoDTO[]

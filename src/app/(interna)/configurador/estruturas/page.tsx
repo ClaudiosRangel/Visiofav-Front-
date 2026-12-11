@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Button, Card, Group, Text, TextInput, Table, Badge, ActionIcon, Tooltip, Modal, Select, NumberInput, LoadingOverlay } from '@mantine/core'
+import { Button, Card, Group, Text, TextInput, Table, Badge, ActionIcon, Tooltip, Modal, Select, NumberInput, LoadingOverlay, SegmentedControl } from '@mantine/core'
 import { IconPlus, IconSearch, IconEdit, IconTrash, IconRefresh, IconStack2 } from '@tabler/icons-react'
 import { useForm, Controller } from 'react-hook-form'
 import { z } from 'zod'
@@ -17,6 +17,12 @@ const schema = z.object({
   largura: z.number().optional().nullable(),
   altura: z.number().optional().nullable(),
   comprimento: z.number().optional().nullable(),
+  paletesPorPosicao: z.number().int().min(1).max(20),
+  capacidadePaleteKg: z.number().optional().nullable(),
+  cubagemPaleteModo: z.enum(['CALCULADA', 'MANUAL']),
+  cubagemPaleteManual: z.number().optional().nullable(),
+}).refine((d) => d.cubagemPaleteModo !== 'MANUAL' || (d.cubagemPaleteManual != null && d.cubagemPaleteManual > 0), {
+  message: 'Informe a cubagem por palete', path: ['cubagemPaleteManual'],
 })
 type FormValues = z.infer<typeof schema>
 
@@ -44,10 +50,13 @@ export default function EstruturasPage() {
   const altura = watch('altura')
   const comprimento = watch('comprimento')
   const cubagem = (largura && altura && comprimento) ? Number((largura * altura * comprimento).toFixed(6)) : null
+  const paletesPorPosicao = watch('paletesPorPosicao') || 1
+  const cubagemPaleteModo = watch('cubagemPaleteModo')
+  const cubagemPaleteCalculada = cubagem != null ? Number((cubagem / Math.max(1, paletesPorPosicao)).toFixed(6)) : null
 
   function handleNew() {
     setEditItem(null)
-    reset({ descricao: '', tipo: '', capacidade: null, largura: null, altura: null, comprimento: null })
+    reset({ descricao: '', tipo: '', capacidade: null, largura: null, altura: null, comprimento: null, paletesPorPosicao: 2, capacidadePaleteKg: null, cubagemPaleteModo: 'CALCULADA', cubagemPaleteManual: null })
     setModalOpen(true)
   }
   function handleEdit(item: any) {
@@ -59,12 +68,18 @@ export default function EstruturasPage() {
       largura: item.largura ? Number(item.largura) : null,
       altura: item.altura ? Number(item.altura) : null,
       comprimento: item.comprimento ? Number(item.comprimento) : null,
+      paletesPorPosicao: item.paletesPorPosicao ?? 2,
+      capacidadePaleteKg: item.capacidadePaleteKg ? Number(item.capacidadePaleteKg) : null,
+      cubagemPaleteModo: item.cubagemPaleteModo === 'MANUAL' ? 'MANUAL' : 'CALCULADA',
+      cubagemPaleteManual: item.cubagemPaleteManual ? Number(item.cubagemPaleteManual) : null,
     })
     setModalOpen(true)
   }
   async function onSubmit(data: FormValues) {
     try {
       const payload: any = { ...data }
+      // No modo calculado o valor digitado não é guardado (evita valor antigo esquecido).
+      if (data.cubagemPaleteModo === 'CALCULADA') payload.cubagemPaleteManual = null
       // Include cubagem auto-calculated from dimensions
       if (data.largura && data.altura && data.comprimento) {
         payload.cubagem = data.largura * data.altura * data.comprimento
@@ -133,7 +148,36 @@ export default function EstruturasPage() {
                 <NumberInput label="Comprimento (m)" className="w-4/12" decimalScale={3} min={0} {...field} value={field.value ?? ''} onChange={(v) => field.onChange(v === '' ? null : v)} />
               )} />
             </div>
-            <NumberInput label="Cubagem (m³)" decimalScale={6} readOnly value={cubagem ?? ''} variant="filled" description="Calculado automaticamente (largura × altura × comprimento)" />
+            <NumberInput label="Cubagem total da posição (m³)" decimalScale={6} readOnly value={cubagem ?? ''} variant="filled" description="Calculado automaticamente (largura × altura × comprimento)" />
+            <Text size="sm" fw={600} mt="xs">Paletes da posição</Text>
+            <div className="flex gap-4 w-full">
+              <Controller name="paletesPorPosicao" control={control} render={({ field }) => (
+                <NumberInput label="Paletes por posição" className="w-6/12" min={1} max={20} allowDecimal={false}
+                  description="Ex.: 2 paletes PBR" error={errors.paletesPorPosicao?.message}
+                  {...field} value={field.value ?? 2} onChange={(v) => field.onChange(v === '' ? 1 : Number(v))} />
+              )} />
+              <Controller name="capacidadePaleteKg" control={control} render={({ field }) => (
+                <NumberInput label="Capacidade por palete (kg)" className="w-6/12" decimalScale={3} min={0}
+                  {...field} value={field.value ?? ''} onChange={(v) => field.onChange(v === '' ? null : v)} />
+              )} />
+            </div>
+            <Controller name="cubagemPaleteModo" control={control} render={({ field }) => (
+              <div>
+                <Text size="sm" fw={500} mb={4}>Cubagem por palete pulmão</Text>
+                <SegmentedControl fullWidth value={field.value} onChange={field.onChange}
+                  data={[{ value: 'CALCULADA', label: 'Calcular pelas dimensões' }, { value: 'MANUAL', label: 'Informar valor' }]} />
+              </div>
+            )} />
+            {cubagemPaleteModo === 'MANUAL' ? (
+              <Controller name="cubagemPaleteManual" control={control} render={({ field }) => (
+                <NumberInput label="Cubagem por palete (m³)" decimalScale={6} min={0} error={errors.cubagemPaleteManual?.message}
+                  description={cubagemPaleteCalculada != null ? `Pelas dimensões seria ${cubagemPaleteCalculada} m³` : 'Sem dimensões para comparar'}
+                  {...field} value={field.value ?? ''} onChange={(v) => field.onChange(v === '' ? null : v)} />
+              )} />
+            ) : (
+              <NumberInput label="Cubagem por palete (m³)" decimalScale={6} readOnly variant="filled" value={cubagemPaleteCalculada ?? ''}
+                description={`Cubagem total ÷ ${paletesPorPosicao} palete(s). Preencha as três dimensões.`} />
+            )}
           </div>
           <Group justify="flex-end" mt="md"><Button variant="default" onClick={() => setModalOpen(false)}>Cancelar</Button><Button type="submit" loading={criar.isPending || atualizar.isPending}>Salvar</Button></Group>
         </form>
