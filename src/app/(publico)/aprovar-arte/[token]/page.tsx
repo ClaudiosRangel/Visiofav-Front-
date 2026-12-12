@@ -2,28 +2,40 @@
 
 /**
  * Página PÚBLICA de aprovação pelo cliente (sem login) - Mockup ou Arte.
- * O cliente pode, enquanto o link estiver aberto:
+ * Visual: cabeçalho com o logo da empresa, cartão principal (arquivos + formulário de envio) e cartão
+ * "Decisão Final". O cliente pode, enquanto o link estiver aberto:
  *  - fazer quantos ENVIOS quiser (observação, alteração de arte, alteração de faca ou peça piloto),
  *    cada um com texto e até 4 imagens - todos lidos pelo Orçamento, Pedido/Proposta e Pré-impressão;
- *  - APROVAR ou REPROVAR com motivo obrigatório (decisão final, fecha o link; reprovar devolve à Pré-Impressão).
+ *  - APROVAR ou REPROVAR / SOLICITAR AJUSTE com motivo obrigatório (decisão final, fecha o link;
+ *    reprovar devolve à Pré-Impressão).
  * Consome as rotas públicas /api/aprovar-arte/:token - sem Authorization.
  */
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useParams } from 'next/navigation'
 import {
-  Container, Paper, Stack, Group, Title, Text, Button, Image, SimpleGrid,
-  Loader, Center, Alert, Textarea, TextInput, Badge, Divider, FileButton, ActionIcon, Select,
+  Alert, Avatar, Badge, Box, Button, Center, Container, Divider, Group, Image, Loader, Paper,
+  Select, SimpleGrid, Stack, Text, TextInput, Textarea, Title, ActionIcon,
 } from '@mantine/core'
 import {
-  IconCheck, IconThumbUp, IconSend, IconAlertTriangle, IconClock, IconBan, IconUpload,
-  IconTrash, IconFileTypePdf,
+  IconAlertTriangle, IconBan, IconCheck, IconClock, IconFileTypePdf, IconHeadset, IconPlus, IconSend,
+  IconThumbUp, IconTrash, IconUpload, IconUser, IconX,
 } from '@tabler/icons-react'
+import LogoEmpresa from '@/components/comercial/LogoEmpresa'
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3333/api'
 const MAX_IMAGENS_POR_ENVIO = 4
+const TAMANHO_MAX = 10 * 1024 * 1024
 
 type Decisao = 'APROVADA' | 'AJUSTE_SOLICITADO'
 type TipoEnvio = 'OBSERVACAO' | 'ALTERACAO_ARTE' | 'ALTERACAO_FACA' | 'PECA_PILOTO'
+
+interface EmpresaPublica {
+  nome: string
+  cnpj: string
+  whatsapp: string | null
+  telefone: string | null
+  email: string | null
+}
 
 interface DadosPublicos {
   estado: 'PENDENTE' | 'EXPIRADO' | 'APROVADA' | 'AJUSTE_SOLICITADO' | 'CANCELADA_CLIENTE' | 'CANCELADO'
@@ -34,6 +46,7 @@ interface DadosPublicos {
   imagens: Array<{ id: string; nome: string; tipo?: string; imagem?: boolean }>
   decididoEm: string | null
   motivoAjuste: string | null
+  empresa?: EmpresaPublica | null
 }
 
 interface Envio {
@@ -59,6 +72,31 @@ const COR_TIPO: Record<TipoEnvio, string> = {
   PECA_PILOTO: 'grape',
 }
 
+const FUNDO_PAGINA = '#f4f6f9'
+const BORDA = '#e4e8ee'
+
+function iniciais(nome?: string | null): string {
+  const p = (nome || '').trim().split(/\s+/).filter(Boolean)
+  if (p.length === 0) return ''
+  return ((p[0][0] ?? '') + (p.length > 1 ? p[p.length - 1][0] : '')).toUpperCase()
+}
+
+/** Link para falar com a empresa: WhatsApp quando há telefone válido; senão e-mail; senão nada. */
+function linkContato(emp: EmpresaPublica | null | undefined, numero: number | undefined, etapa: string): string | null {
+  if (!emp) return null
+  const assunto = `Pedido nº ${numero ?? ''} - aprovação de ${etapa === 'MOCKUP' ? 'mockup' : 'arte'}`.trim()
+  if (emp.whatsapp) return `https://wa.me/${emp.whatsapp}?text=${encodeURIComponent(`Olá! Preciso de ajuda com o ${assunto}.`)}`
+  if (emp.email) return `mailto:${emp.email}?subject=${encodeURIComponent(assunto)}`
+  return null
+}
+
+const cartao: React.CSSProperties = {
+  background: '#fff',
+  border: `1px solid ${BORDA}`,
+  borderRadius: 14,
+  boxShadow: '0 1px 3px rgba(16,24,40,0.06)',
+}
+
 type Modo = 'DECIDIR' | 'REPROVAR'
 
 export default function AprovarArtePublicaPage() {
@@ -69,6 +107,7 @@ export default function AprovarArtePublicaPage() {
   const [envios, setEnvios] = useState<Envio[]>([])
   const [loading, setLoading] = useState(true)
   const [erro, setErro] = useState<{ code?: string; message: string } | null>(null)
+  const [erroNome, setErroNome] = useState<string | null>(null)
   const [enviando, setEnviando] = useState(false)
   const [enviandoEnvio, setEnviandoEnvio] = useState(false)
   const [msgEnvio, setMsgEnvio] = useState<string | null>(null)
@@ -76,6 +115,9 @@ export default function AprovarArtePublicaPage() {
   const [nome, setNome] = useState('')
   const [motivo, setMotivo] = useState('')
   const [modo, setModo] = useState<Modo>('DECIDIR')
+  const nomeRef = useRef<HTMLInputElement>(null)
+  const inputArquivoRef = useRef<HTMLInputElement>(null)
+  const [arrastando, setArrastando] = useState(false)
 
   // Formulário de novo envio
   const [tipo, setTipo] = useState<TipoEnvio>('ALTERACAO_ARTE')
@@ -107,18 +149,37 @@ export default function AprovarArtePublicaPage() {
 
   const etapa = dados?.etapa ?? 'ARTE'
   const nomeEtapa = etapa === 'MOCKUP' ? 'mockup' : 'arte'
-  const tituloEtapa = etapa === 'MOCKUP' ? 'Aprovação de mockup' : 'Aprovação de arte'
-  useEffect(() => { document.title = tituloEtapa }, [tituloEtapa])
+  const tituloEtapa = etapa === 'MOCKUP' ? 'Aprovação de Mockup' : 'Aprovação de Arte'
+  const empresa = dados?.empresa ?? null
+  const contato = linkContato(empresa, dados?.numero, etapa)
+  useEffect(() => { document.title = empresa?.nome ? `${tituloEtapa} - ${empresa.nome}` : tituloEtapa }, [tituloEtapa, empresa?.nome])
+
+  // Miniaturas das imagens escolhidas (liberadas ao trocar a lista).
+  const previas = useMemo(() => fotos.map((f) => ({ f, url: URL.createObjectURL(f) })), [fotos])
+  useEffect(() => () => { previas.forEach((p) => URL.revokeObjectURL(p.url)) }, [previas])
 
   function adicionarFotos(lista: File[]) {
-    const validas = lista.filter((f) => f.type.startsWith('image/') && f.size <= 10 * 1024 * 1024)
+    const validas = lista.filter((f) => f.type.startsWith('image/') && f.size <= TAMANHO_MAX)
     if (validas.length < lista.length) setErro({ message: 'Use somente imagens de até 10 MB.' })
     else setErro(null)
-    setFotos((atual) => [...atual, ...validas].slice(0, MAX_IMAGENS_POR_ENVIO))
+    setFotos((atual) => {
+      if (atual.length + validas.length > MAX_IMAGENS_POR_ENVIO) {
+        setErro({ message: `Cada envio aceita até ${MAX_IMAGENS_POR_ENVIO} imagens.` })
+      }
+      return [...atual, ...validas].slice(0, MAX_IMAGENS_POR_ENVIO)
+    })
+  }
+
+  function exigirNome(): boolean {
+    if (nome.trim()) { setErroNome(null); return true }
+    setErroNome('Informe seu nome.')
+    nomeRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    nomeRef.current?.focus()
+    return false
   }
 
   async function enviarEnvio() {
-    if (!nome.trim()) { setErro({ message: 'Informe seu nome.' }); return }
+    if (!exigirNome()) return
     if (tipo !== 'PECA_PILOTO' && !texto.trim()) {
       setErro({ message: tipo === 'OBSERVACAO' ? 'Escreva a observação.' : 'Descreva o que precisa ser alterado.' })
       return
@@ -148,7 +209,7 @@ export default function AprovarArtePublicaPage() {
   }
 
   async function decidir(decisao: Decisao) {
-    if (!nome.trim()) { setErro({ message: 'Informe seu nome.' }); return }
+    if (!exigirNome()) return
     if (decisao === 'AJUSTE_SOLICITADO' && motivo.trim().length < 1) { setErro({ message: 'Informe o motivo da reprovação.' }); return }
     setEnviando(true); setErro(null)
     try {
@@ -167,7 +228,15 @@ export default function AprovarArtePublicaPage() {
     }
   }
 
-  function conteudo() {
+  const botaoContato = contato ? (
+    <Button component="a" href={contato} target="_blank" rel="noreferrer" size="xs" variant="default"
+      leftSection={<IconHeadset size={14} />} mt={8}>
+      Falar com suporte / comercial
+    </Button>
+  ) : null
+
+  /** Estados que não permitem responder (carregando, erro, já respondido, expirado...). */
+  function avisoDeEstado(): React.ReactNode | null {
     if (loading) return <Center py="xl"><Loader /></Center>
 
     if (erro && !dados) {
@@ -198,151 +267,227 @@ export default function AprovarArtePublicaPage() {
       return <Alert color={dados.estado === 'APROVADA' ? 'teal' : dados.estado === 'CANCELADA_CLIENTE' ? 'gray' : 'orange'} icon={<IconCheck size={18} />} title="Já respondido">{txt}</Alert>
     }
     if (dados.estado === 'EXPIRADO') {
-      return <Alert color="orange" icon={<IconClock size={18} />} title="Link expirado">Este link expirou. Solicite um novo ao seu contato comercial.</Alert>
+      return (
+        <Alert color="orange" icon={<IconClock size={18} />} title="Link expirado">
+          Este link expirou. Solicite um novo ao seu contato comercial.
+          {botaoContato}
+        </Alert>
+      )
     }
     if (dados.estado === 'CANCELADO') {
       return <Alert color="gray" icon={<IconAlertTriangle size={18} />} title="Link cancelado">Este link não está mais ativo.</Alert>
     }
+    return null
+  }
+
+  function corpo() {
+    const aviso = avisoDeEstado()
+    if (aviso || !dados) {
+      return (
+        <Paper p="lg" style={cartao}>
+          <Title order={3} mb="md">{tituloEtapa}</Title>
+          {aviso}
+        </Paper>
+      )
+    }
 
     // PENDENTE - pode enviar e decidir
     return (
-      <Stack gap="md">
-        <Group gap="xs">
-          <Badge color="blue" size="lg">Pedido nº {dados.numero}</Badge>
-          <Badge color={etapa === 'MOCKUP' ? 'grape' : 'cyan'} variant="light" size="lg">{etapa === 'MOCKUP' ? 'Mockup' : 'Arte'}</Badge>
-          {dados.cliente && <Text c="dimmed">{dados.cliente}</Text>}
-        </Group>
-        {dados.produto && <Text fw={600}>{dados.produto}</Text>}
-
-        {dados.imagens.length === 0 ? (
-          <Alert color="gray" icon={<IconAlertTriangle size={18} />}>
-            Ainda não há arquivos de {nomeEtapa} anexados. Fale com seu contato comercial.
-          </Alert>
-        ) : (
-          <SimpleGrid cols={{ base: 1, sm: 2 }}>
-            {dados.imagens.map((img) => {
-              const src = `${API_BASE}/aprovar-arte/${token}/imagem/${img.id}`
-              const ehImagem = img.imagem ?? !(img.tipo === 'application/pdf')
-              return ehImagem ? (
-                <Image key={img.id} radius="md" alt={img.nome} src={src} fit="contain" h={300}
-                  style={{ border: '1px solid var(--mantine-color-default-border)' }} />
-              ) : (
-                <a key={img.id} href={src} target="_blank" rel="noreferrer"
-                  style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: 140,
-                    border: '1px solid var(--mantine-color-default-border)', borderRadius: 8, textDecoration: 'none', padding: 8 }}>
-                  <IconFileTypePdf size={40} color="var(--mantine-color-red-6)" />
-                  <Text size="sm" ta="center" mt={6} lineClamp={2}>{img.nome}</Text>
-                  <Text size="xs" c="dimmed">Abrir PDF</Text>
-                </a>
-              )
-            })}
-          </SimpleGrid>
-        )}
-
-        <TextInput label="Seu nome" placeholder="Nome de quem está respondendo" withAsterisk
-          value={nome} onChange={(e) => setNome(e.currentTarget.value)} />
-
-        <Divider label="Enviar observação, alteração ou peça piloto" labelPosition="center" />
-
-        <Text size="sm" c="dimmed">
-          Você pode fazer quantos envios precisar, cada um com até {MAX_IMAGENS_POR_ENVIO} imagens. Sua equipe recebe todos.
-        </Text>
-        <Select label="Tipo de envio" allowDeselect={false} data={TIPOS} value={tipo} onChange={(v) => v && setTipo(v as TipoEnvio)} />
-        <Textarea
-          label={tipo === 'OBSERVACAO' ? 'Observação' : tipo === 'PECA_PILOTO' ? 'Observação da peça piloto (opcional se enviar imagem)' : 'O que precisa ser alterado?'}
-          withAsterisk={tipo !== 'PECA_PILOTO'} minRows={3} maxLength={2000}
-          value={texto} onChange={(e) => setTexto(e.currentTarget.value)} />
-        <div>
-          <Text size="sm" fw={500} mb={4}>Imagens (opcional, até {MAX_IMAGENS_POR_ENVIO} por envio)</Text>
-          <Group gap="xs">
-            {fotos.map((f, i) => (
-              <Group key={`${f.name}-${i}`} gap={4} wrap="nowrap"
-                style={{ border: '1px solid var(--mantine-color-default-border)', borderRadius: 6, padding: '2px 8px' }}>
-                <Text size="xs" maw={160} truncate="end">{f.name}</Text>
-                <ActionIcon size="xs" variant="subtle" color="red" aria-label="Remover imagem"
-                  onClick={() => setFotos((a) => a.filter((_, j) => j !== i))}>
-                  <IconTrash size={12} />
-                </ActionIcon>
-              </Group>
-            ))}
-            {fotos.length < MAX_IMAGENS_POR_ENVIO && (
-              <FileButton accept="image/*" multiple onChange={adicionarFotos}>
-                {(props) => <Button {...props} size="xs" variant="light" leftSection={<IconUpload size={14} />}>Anexar imagem</Button>}
-              </FileButton>
-            )}
+      <Stack gap="lg">
+        <Paper p={{ base: 'md', sm: 'xl' }} style={cartao}>
+          <Title order={2} fw={800} mb="sm">{tituloEtapa}</Title>
+          <Group gap="xs" mb={10}>
+            <Badge size="lg" color="blue" variant="light" radius="xl">PEDIDO Nº {dados.numero}</Badge>
+            <Badge size="lg" color={etapa === 'MOCKUP' ? 'grape' : 'cyan'} variant="light" radius="xl">{etapa}</Badge>
           </Group>
-        </div>
-        {msgEnvio && <Alert color="teal" icon={<IconCheck size={16} />}>{msgEnvio}</Alert>}
-        <Group justify="flex-end">
-          <Button leftSection={<IconSend size={16} />} loading={enviandoEnvio} onClick={enviarEnvio}>Enviar</Button>
-        </Group>
+          {dados.produto && <Text size="md" mb="md">{dados.produto}</Text>}
 
-        {envios.length > 0 && (
-          <>
-            <Divider label={`Seus envios (${envios.length})`} labelPosition="center" />
-            <Stack gap="xs">
-              {envios.map((e) => (
-                <Paper key={e.id} withBorder p="sm" radius="md">
-                  <Group justify="space-between" mb={4}>
-                    <Badge color={COR_TIPO[e.tipo] ?? 'gray'} variant="light">{e.rotuloTipo}</Badge>
-                    <Text size="xs" c="dimmed">{new Date(e.criadoEm).toLocaleString('pt-BR')}</Text>
-                  </Group>
-                  {e.texto && <Text size="sm" style={{ whiteSpace: 'pre-wrap' }}>{e.texto}</Text>}
-                  {e.anexos.length > 0 && (
-                    <SimpleGrid cols={{ base: 2, sm: 4 }} mt="xs">
-                      {e.anexos.map((a) => (
-                        <Image key={a.id} radius="sm" h={90} fit="cover" alt={a.nome}
-                          src={`${API_BASE}/aprovar-arte/${token}/imagem/${a.id}`} />
-                      ))}
-                    </SimpleGrid>
-                  )}
-                </Paper>
-              ))}
-            </Stack>
-          </>
-        )}
+          {dados.imagens.length === 0 ? (
+            <Alert color="orange" variant="light" icon={<IconAlertTriangle size={18} />} mb="md">
+              Ainda não há arquivos de {nomeEtapa} anexados. Fale com seu contato comercial.
+              {botaoContato && <div>{botaoContato}</div>}
+            </Alert>
+          ) : (
+            <SimpleGrid cols={{ base: 1, sm: 2 }} mb="md">
+              {dados.imagens.map((img) => {
+                const src = `${API_BASE}/aprovar-arte/${token}/imagem/${img.id}`
+                const ehImagem = img.imagem ?? !(img.tipo === 'application/pdf')
+                return ehImagem ? (
+                  <Image key={img.id} radius="md" alt={img.nome} src={src} fit="contain" h={300}
+                    style={{ border: `1px solid ${BORDA}`, background: '#fafbfc' }} />
+                ) : (
+                  <a key={img.id} href={src} target="_blank" rel="noreferrer"
+                    style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: 140,
+                      border: `1px solid ${BORDA}`, borderRadius: 8, textDecoration: 'none', padding: 8 }}>
+                    <IconFileTypePdf size={40} color="var(--mantine-color-red-6)" />
+                    <Text size="sm" ta="center" mt={6} lineClamp={2}>{img.nome}</Text>
+                    <Text size="xs" c="dimmed">Abrir PDF</Text>
+                  </a>
+                )
+              })}
+            </SimpleGrid>
+          )}
 
-        <Divider label="Decisão final" labelPosition="center" />
+          <Divider color={BORDA} my="md" />
 
-        {modo === 'REPROVAR' && (
-          <Textarea label="Motivo da reprovação" withAsterisk minRows={3} maxLength={500}
-            placeholder="Descreva o que precisa ser corrigido" value={motivo} onChange={(e) => setMotivo(e.currentTarget.value)} />
-        )}
+          <Text fw={700} size="lg" mb="sm">Enviar observação, alteração ou peça piloto</Text>
 
-        {erro && <Alert color="red" icon={<IconAlertTriangle size={16} />}>{erro.message}</Alert>}
+          <Stack gap="md">
+            <TextInput
+              ref={nomeRef}
+              label="Seu nome" withAsterisk placeholder="Nome de quem está respondendo"
+              leftSection={<IconUser size={16} />}
+              value={nome} error={erroNome}
+              onChange={(e) => { setNome(e.currentTarget.value); if (erroNome) setErroNome(null) }}
+            />
+            <Select label="Tipo de envio" allowDeselect={false} data={TIPOS} value={tipo} onChange={(v) => v && setTipo(v as TipoEnvio)} />
+            <Textarea
+              label={tipo === 'OBSERVACAO' ? 'Observação' : tipo === 'PECA_PILOTO' ? 'Observação da peça piloto (opcional se enviar imagem)' : 'O que precisa ser alterado?'}
+              withAsterisk={tipo !== 'PECA_PILOTO'} minRows={3} maxLength={2000} autosize
+              placeholder="Descreva detalhadamente as alterações necessárias..."
+              value={texto} onChange={(e) => setTexto(e.currentTarget.value)}
+            />
 
-        <Group justify="center" gap="md">
-          {modo === 'DECIDIR' && (
+            <div>
+              <Text size="sm" fw={500} mb={6}>Imagens (opcional, até {MAX_IMAGENS_POR_ENVIO} por envio)</Text>
+              <input
+                ref={inputArquivoRef} type="file" accept="image/*" multiple hidden
+                onChange={(e) => { adicionarFotos(Array.from(e.currentTarget.files ?? [])); e.currentTarget.value = '' }}
+              />
+              <Box
+                role="button" tabIndex={0}
+                onClick={() => { if (fotos.length < MAX_IMAGENS_POR_ENVIO) inputArquivoRef.current?.click() }}
+                onKeyDown={(e) => { if ((e.key === 'Enter' || e.key === ' ') && fotos.length < MAX_IMAGENS_POR_ENVIO) inputArquivoRef.current?.click() }}
+                onDragOver={(e) => { e.preventDefault(); setArrastando(true) }}
+                onDragLeave={() => setArrastando(false)}
+                onDrop={(e) => { e.preventDefault(); setArrastando(false); adicionarFotos(Array.from(e.dataTransfer.files ?? [])) }}
+                style={{
+                  border: `2px dashed ${arrastando ? '#1d7f8c' : '#c9d1dc'}`, borderRadius: 12, padding: '22px 16px',
+                  textAlign: 'center', cursor: fotos.length < MAX_IMAGENS_POR_ENVIO ? 'pointer' : 'default',
+                  background: arrastando ? '#eef8fa' : '#fcfdfe', transition: 'background 120ms, border-color 120ms',
+                }}
+              >
+                <Center><IconUpload size={30} stroke={1.4} color="#7b8794" /></Center>
+                <Text size="sm" c="dimmed" mt={4}>Arraste imagens ou clique para anexar • Máx. {MAX_IMAGENS_POR_ENVIO} arquivos</Text>
+                {fotos.length < MAX_IMAGENS_POR_ENVIO && (
+                  <Button size="xs" variant="default" mt={10} leftSection={<IconPlus size={14} />}
+                    onClick={(e) => { e.stopPropagation(); inputArquivoRef.current?.click() }}>
+                    Anexar imagem
+                  </Button>
+                )}
+              </Box>
+              {previas.length > 0 && (
+                <Group gap="sm" mt="sm">
+                  {previas.map(({ f, url }, i) => (
+                    <Box key={`${f.name}-${i}`} style={{ position: 'relative' }}>
+                      <Image src={url} alt={f.name} w={72} h={72} radius="sm" fit="cover" style={{ border: `1px solid ${BORDA}` }} />
+                      <ActionIcon size="sm" radius="xl" color="red" variant="filled" aria-label="Remover imagem"
+                        style={{ position: 'absolute', top: -6, right: -6 }}
+                        onClick={() => setFotos((a) => a.filter((_, j) => j !== i))}>
+                        <IconTrash size={12} />
+                      </ActionIcon>
+                    </Box>
+                  ))}
+                </Group>
+              )}
+            </div>
+
+            {msgEnvio && <Alert color="teal" icon={<IconCheck size={16} />}>{msgEnvio}</Alert>}
+            {erro && modo === 'DECIDIR' && <Alert color="red" icon={<IconAlertTriangle size={16} />}>{erro.message}</Alert>}
+
+            <Group justify="flex-end">
+              <Button color="cyan.8" leftSection={<IconSend size={16} />} loading={enviandoEnvio} onClick={enviarEnvio}>
+                Enviar alterações
+              </Button>
+            </Group>
+          </Stack>
+
+          {envios.length > 0 && (
             <>
-              <Button size="md" color="teal" leftSection={<IconThumbUp size={18} />} loading={enviando} onClick={() => decidir('APROVADA')}>
+              <Divider color={BORDA} my="lg" label={`Seus envios (${envios.length})`} labelPosition="center" />
+              <Stack gap="xs">
+                {envios.map((e) => (
+                  <Paper key={e.id} p="sm" radius="md" style={{ border: `1px solid ${BORDA}` }}>
+                    <Group justify="space-between" mb={4}>
+                      <Badge color={COR_TIPO[e.tipo] ?? 'gray'} variant="light">{e.rotuloTipo}</Badge>
+                      <Text size="xs" c="dimmed">{new Date(e.criadoEm).toLocaleString('pt-BR')}</Text>
+                    </Group>
+                    {e.texto && <Text size="sm" style={{ whiteSpace: 'pre-wrap' }}>{e.texto}</Text>}
+                    {e.anexos.length > 0 && (
+                      <SimpleGrid cols={{ base: 2, sm: 4 }} mt="xs">
+                        {e.anexos.map((a) => (
+                          <Image key={a.id} radius="sm" h={90} fit="cover" alt={a.nome}
+                            src={`${API_BASE}/aprovar-arte/${token}/imagem/${a.id}`} />
+                        ))}
+                      </SimpleGrid>
+                    )}
+                  </Paper>
+                ))}
+              </Stack>
+            </>
+          )}
+        </Paper>
+
+        <Paper p={{ base: 'md', sm: 'xl' }} style={cartao}>
+          <Title order={3} fw={800} mb="md">Decisão Final</Title>
+
+          {modo === 'REPROVAR' && (
+            <Textarea mb="md" label="Motivo da reprovação / ajuste solicitado" withAsterisk minRows={3} maxLength={500} autosize
+              placeholder="Descreva o que precisa ser corrigido" value={motivo} onChange={(e) => setMotivo(e.currentTarget.value)} />
+          )}
+          {erro && modo === 'REPROVAR' && <Alert mb="md" color="red" icon={<IconAlertTriangle size={16} />}>{erro.message}</Alert>}
+
+          {modo === 'DECIDIR' ? (
+            <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
+              <Button size="lg" color="teal.7" leftSection={<IconThumbUp size={18} />} loading={enviando}
+                onClick={() => decidir('APROVADA')}>
                 Aprovar {nomeEtapa}
               </Button>
-              <Button size="md" variant="light" color="red" leftSection={<IconBan size={18} />}
+              <Button size="lg" variant="outline" color="red" leftSection={<IconX size={18} />}
                 onClick={() => { setModo('REPROVAR'); setMotivo(''); setErro(null) }}>
-                Reprovar
+                Reprovar / Solicitar Ajuste
               </Button>
-            </>
-          )}
-          {modo === 'REPROVAR' && (
-            <>
-              <Button size="md" color="red" leftSection={<IconBan size={18} />} loading={enviando} onClick={() => decidir('AJUSTE_SOLICITADO')}>
+            </SimpleGrid>
+          ) : (
+            <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
+              <Button size="lg" color="red" leftSection={<IconBan size={18} />} loading={enviando}
+                onClick={() => decidir('AJUSTE_SOLICITADO')}>
                 Confirmar reprovação
               </Button>
-              <Button size="md" variant="subtle" color="gray" onClick={() => { setModo('DECIDIR'); setErro(null) }}>Voltar</Button>
-            </>
+              <Button size="lg" variant="default" onClick={() => { setModo('DECIDIR'); setErro(null) }}>Voltar</Button>
+            </SimpleGrid>
           )}
-        </Group>
+
+          <Text size="xs" c="dimmed" mt="md">
+            Você pode fazer quantos envios precisar. Sua equipe e o comercial receberão as atualizações imediatamente.
+          </Text>
+        </Paper>
       </Stack>
     )
   }
 
   return (
-    <Container size="sm" py="xl">
-      <Paper withBorder p="lg" radius="md">
-        <Title order={3} mb="md">{tituloEtapa}</Title>
-        {conteudo()}
-      </Paper>
-      <Text ta="center" c="dimmed" size="xs" mt="md">Vizor ERP - aprovação segura por link</Text>
-    </Container>
+    <div style={{ minHeight: '100vh', background: FUNDO_PAGINA }}>
+      <header style={{ background: '#fff', borderBottom: `1px solid ${BORDA}` }}>
+        <Container size={1100} py={12}>
+          <Group justify="space-between" wrap="nowrap" gap="md">
+            {empresa ? <LogoEmpresa cnpj={empresa.cnpj} nome={empresa.nome} altura={44} /> : <Box h={44} />}
+            <Group gap={8} wrap="nowrap">
+              <Avatar size={30} radius="xl" color="gray" variant="light">
+                {iniciais(dados?.cliente) || <IconUser size={16} />}
+              </Avatar>
+              <Text size="sm" fw={500} visibleFrom="xs">Portal do Cliente</Text>
+              <Text size="sm" c="dimmed" visibleFrom="sm">•</Text>
+              <Text size="sm" c="dimmed" visibleFrom="sm">{tituloEtapa}</Text>
+            </Group>
+          </Group>
+        </Container>
+      </header>
+
+      <Container size={760} py="xl">
+        {corpo()}
+        <Text ta="center" c="dimmed" size="xs" mt="lg">Vizor ERP - aprovação segura por link</Text>
+      </Container>
+    </div>
   )
 }

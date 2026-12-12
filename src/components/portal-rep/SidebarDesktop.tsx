@@ -7,6 +7,8 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { Avatar, Badge, Box, Group, Stack, Text, UnstyledButton } from '@mantine/core'
+import LogoEmpresa from '@/components/comercial/LogoEmpresa'
+import { usePortalRepEmpresa } from '@/data/hooks/portal-rep-app/usePortalRepEmpresa'
 import {
   IconBell, IconCash, IconChecklist, IconFileInvoice, IconLayoutDashboard, IconLogout, IconTimeline, IconUser, IconUsers,
 } from '@tabler/icons-react'
@@ -47,6 +49,7 @@ export default function SidebarDesktop({ notificationCount, onLogout, representa
   const pathname = usePathname()
   const isActive = (href: string) => pathname === href || pathname.startsWith(href + '/')
   const primeiroNome = (representanteNome || '').trim().split(/\s+/)[0] || 'Representante'
+  const { data: empresa } = usePortalRepEmpresa()
 
   return (
     <nav
@@ -67,6 +70,14 @@ export default function SidebarDesktop({ notificationCount, onLogout, representa
           <Text size="xs" c="rgba(231,245,238,0.7)" truncate="end">{primeiroNome}</Text>
         </Box>
       </Group>
+
+      {/* Logo da empresa (só aqui no menu lateral; a barra superior não leva logo) */}
+      {empresa && (
+        <Box px="md" py={14} style={{ borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
+          <Text size="10px" tt="uppercase" c="rgba(231,245,238,0.55)" mb={6} lh={1.1}>Representante / Parceiro</Text>
+          <LogoEmpresa cnpj={empresa.cnpj} nome={empresa.nome} variante="claro" altura={58} />
+        </Box>
+      )}
 
       <Stack gap={4} style={{ flex: 1, padding: '14px 10px 0', overflowY: 'auto' }}>
         {NAV_ITEMS.map((item) => {
