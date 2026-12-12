@@ -103,9 +103,27 @@ function componentesDosBlocos(resultado: Record<string, unknown>): LinhaComponen
   const linhas: LinhaComponente[] = []
 
   // ── Material Direto ──
-  const papel = resultado.papel as { custo?: unknown } | null | undefined
-  if (papel && num(papel.custo) > 0) {
-    linhas.push({ grupo: 'MD', descricao: 'Papel / Suporte', custo: num(papel.custo) })
+  const papel = resultado.papel as { custo?: unknown; detalhePorPlano?: unknown[] } | null | undefined
+  const papelPorPlano = Array.isArray(papel?.detalhePorPlano) ? papel!.detalhePorPlano : []
+  if (papelPorPlano.length > 0) {
+    // Vários suportes (ex.: cartão + micro): uma linha por suporte.
+    for (const p of papelPorPlano) {
+      const linha = p as Record<string, unknown>
+      if (num(linha.custo) <= 0) continue
+      linhas.push({ grupo: 'MD', descricao: `Papel / Suporte — ${String(linha.nome ?? '').trim() || 'plano'}`, custo: num(linha.custo) })
+    }
+  } else {
+    if (papel && num(papel.custo) > 0) {
+      linhas.push({ grupo: 'MD', descricao: 'Papel / Suporte', custo: num(papel.custo) })
+    }
+    // Camadas do plano (microondulado / capa interna): o custo já está no MD, agora com a linha.
+    const camadas = Array.isArray(resultado.camadas) ? resultado.camadas : []
+    for (const c of camadas) {
+      const cam = c as Record<string, unknown>
+      if (num(cam.custo) <= 0) continue
+      const nome = cam.nome === 'microondulado' ? 'Microondulado' : 'Capa interna'
+      linhas.push({ grupo: 'MD', descricao: `Papel / Suporte — ${nome}`, custo: num(cam.custo) })
+    }
   }
 
   const tinta = resultado.tinta as

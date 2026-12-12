@@ -67,6 +67,8 @@ export function aplicarPapelSelecionado(
     papelId: papel.id,
     papelDescricao: papel.descricao,
     precoKg: papel.precoUnitario,
+    // Trocou o papel: volta ao preço do cadastro.
+    precoKgManual: null,
     // gramatura do registro quando vier; senão não sobrescreve
     ...(papel.gramatura && papel.gramatura > 0 ? { gramatura: papel.gramatura } : {}),
   }
@@ -427,11 +429,19 @@ export default function StepPapel({ formData, updateForm }: Props) {
 
         <NumberInput
           label="Preço/kg"
-          description="Custo por quilograma"
+          description={
+            formData.precoKgManual != null && formData.precoKgManual > 0
+              ? 'Digitado para este item (o cadastro não muda)'
+              : 'Custo por quilograma'
+          }
           placeholder="Ex: 4.50"
           prefix="R$ "
           value={formData.precoKg || ''}
-          onChange={(val) => updateForm({ precoKg: typeof val === 'number' ? val : 0 })}
+          onChange={(val) => {
+            const v = typeof val === 'number' ? val : 0
+            // Digitado pelo usuário: vale para este item e entra no cálculo (não volta ao cadastro).
+            updateForm({ precoKg: v, precoKgManual: v > 0 ? v : null })
+          }}
           min={0}
           decimalScale={4}
         />

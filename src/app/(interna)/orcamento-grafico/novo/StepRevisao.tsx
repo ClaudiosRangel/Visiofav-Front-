@@ -310,6 +310,7 @@ export default function StepRevisao({ formData, updateForm }: Props) {
         papelId: formData.papelId || undefined,
         gramatura: formData.gramatura,
         precoKg: formData.precoKg,
+        ...(formData.precoKgManual !== undefined ? { precoKgManual: formData.precoKgManual } : {}),
         cores: formData.cores.map(c => ({
           nome: c.nome,
           tipo: c.tipo,
@@ -386,6 +387,7 @@ export default function StepRevisao({ formData, updateForm }: Props) {
         papelId: formData.papelId || undefined,
         gramatura: formData.gramatura,
         precoKg: formData.precoKg,
+        ...(formData.precoKgManual !== undefined ? { precoKgManual: formData.precoKgManual } : {}),
         cores: formData.cores.map(c => ({
           nome: c.nome,
           tipo: c.tipo,

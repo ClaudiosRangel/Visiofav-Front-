@@ -124,6 +124,8 @@ export interface WizardFormData {
   papelDescricao: string
   gramatura: number
   precoKg: number
+  /** Preço do papel digitado pelo usuário para este item (vale sobre o cadastro). null = do cadastro. */
+  precoKgManual?: number | null
   // Step 5 — Cores
   cores: CorItem[]
   // Step 6 — Acabamentos (legado: lista fixa; ricos: do cadastro Calcgraf)

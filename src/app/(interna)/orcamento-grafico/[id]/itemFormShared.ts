@@ -233,6 +233,9 @@ export function itemParaForm(
     if (peso > 0 && custo > 0) precoKgCarregado = Math.round((custo / peso) * 10000) / 10000
   }
   if (precoKgCarregado <= 0) precoKgCarregado = 4.5
+  // Preço do papel digitado para o item: vale sobre o do cálculo/cadastro.
+  const precoManual = Number((item as { precoKgPapelManual?: unknown }).precoKgPapelManual ?? 0)
+  if (precoManual > 0) precoKgCarregado = precoManual
 
   return {
     ...INITIAL_ITEM,
@@ -245,6 +248,7 @@ export function itemParaForm(
     papelDescricao: item.papelDescricao ?? '',
     gramatura: item.gramatura ? Number(item.gramatura) : 0,
     precoKg: precoKgCarregado,
+    precoKgManual: precoManual > 0 ? precoManual : null,
     cores: coresMapeadas,
     acabamentosRicos: (item.acabamentosRicos as any) ?? [],
     // R6 — materiais de acabamento computados no custo (reabrir item salvo)
@@ -352,6 +356,8 @@ export function montarPayloadItem(formData: WizardFormData): Record<string, unkn
     papelDescricao: formData.papelDescricao || undefined,
     gramatura: formData.gramatura,
     precoKg: formData.precoKg,
+    // Preço digitado (ou null para voltar ao cadastro); ausente não altera o gravado.
+    ...(formData.precoKgManual !== undefined ? { precoKgManual: formData.precoKgManual } : {}),
     cores: formData.cores.map((c) => ({
       nome: c.nome,
       tipo: c.tipo,
@@ -475,6 +481,8 @@ export function montarPayloadCalculo(formData: WizardFormData): Record<string, u
     papelId: formData.papelId || undefined,
     gramatura: formData.gramatura,
     precoKg: formData.precoKg,
+    // Preço digitado (ou null para voltar ao cadastro); ausente não altera o gravado.
+    ...(formData.precoKgManual !== undefined ? { precoKgManual: formData.precoKgManual } : {}),
     cores: formData.cores.map((c) => ({
       nome: c.nome,
       tipo: c.tipo,
