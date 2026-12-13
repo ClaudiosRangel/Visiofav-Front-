@@ -52,20 +52,12 @@ export default function SidebarDesktop({ notificationCount, onLogout, representa
   const { data: empresa } = usePortalRepEmpresa()
 
   return (
-    <nav
-      className="hidden md:flex"
-      style={{
-        position: 'fixed', left: 0, top: 0, height: '100vh', width: LARGURA_SIDEBAR, zIndex: 100,
-        background: 'linear-gradient(180deg, #11402c 0%, #0c3323 55%, #0a2b1e 100%)',
-        color: '#e7f5ee', display: 'flex', flexDirection: 'column',
-        boxShadow: '2px 0 12px rgba(0,0,0,0.08)',
-      }}
-    >
-      <Group gap="sm" wrap="nowrap" px="md" pt={20} pb={16} style={{ borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
+    <nav className="portal-sidebar" aria-label="Menu do Portal do Representante">
+      <Group className="portal-sidebar-topo" gap="sm" wrap="nowrap" px="md" pt={20} pb={16} style={{ borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
         <Avatar radius="xl" size={40} color="green" variant="filled" style={{ border: '2px solid rgba(255,255,255,0.25)' }}>
           {iniciais(representanteNome)}
         </Avatar>
-        <Box style={{ minWidth: 0 }}>
+        <Box className="portal-sidebar-marca" style={{ minWidth: 0 }}>
           <Text fw={800} size="md" c="white" lh={1.1}>Vizor ERP</Text>
           <Text size="xs" c="rgba(231,245,238,0.7)" truncate="end">{primeiroNome}</Text>
         </Box>
@@ -73,7 +65,7 @@ export default function SidebarDesktop({ notificationCount, onLogout, representa
 
       {/* Logo da empresa (só aqui no menu lateral; a barra superior não leva logo) */}
       {empresa && (
-        <Box px="md" py={14} style={{ borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
+        <Box className="portal-sidebar-logo" px="md" py={14} style={{ borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
           <Text size="10px" tt="uppercase" c="rgba(231,245,238,0.55)" mb={6} lh={1.1}>Representante / Parceiro</Text>
           <LogoEmpresa cnpj={empresa.cnpj} nome={empresa.nome} variante="claro" altura={58} />
         </Box>
@@ -87,6 +79,7 @@ export default function SidebarDesktop({ notificationCount, onLogout, representa
               key={item.href}
               component={Link}
               href={item.href}
+              title={item.label}
               className={`portal-nav-item${ativo ? ' ativo' : ''}`}
               style={{
                 display: 'flex', alignItems: 'center', gap: 12, padding: '9px 12px', borderRadius: 10,
@@ -97,9 +90,9 @@ export default function SidebarDesktop({ notificationCount, onLogout, representa
               }}
             >
               <item.icon size={19} stroke={1.7} />
-              <Text size="sm" fw={ativo ? 700 : 500} style={{ flex: 1 }} c="inherit">{item.label}</Text>
+              <Text className="portal-sidebar-texto" size="sm" fw={ativo ? 700 : 500} style={{ flex: 1 }} c="inherit">{item.label}</Text>
               {item.badge && notificationCount > 0 && (
-                <Badge size="sm" variant="filled" color={ativo ? 'white' : 'green'} c={ativo ? 'green' : undefined} circle={notificationCount <= 9}>
+                <Badge className="portal-nav-badge" size="sm" variant="filled" color={ativo ? 'white' : 'green'} c={ativo ? 'green' : undefined} circle={notificationCount <= 9}>
                   {notificationCount > 99 ? '99+' : notificationCount}
                 </Badge>
               )}
@@ -111,11 +104,12 @@ export default function SidebarDesktop({ notificationCount, onLogout, representa
       <Box px={10} pb={16} pt={10} style={{ borderTop: '1px solid rgba(255,255,255,0.08)' }}>
         <UnstyledButton
           onClick={onLogout}
+          title="Sair"
           className="portal-nav-item"
           style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '9px 12px', borderRadius: 10, width: '100%', color: '#ff8a8a' }}
         >
           <IconLogout size={19} stroke={1.7} />
-          <Text size="sm" fw={500} c="inherit">Sair</Text>
+          <Text className="portal-sidebar-texto" size="sm" fw={500} c="inherit">Sair</Text>
         </UnstyledButton>
       </Box>
     </nav>

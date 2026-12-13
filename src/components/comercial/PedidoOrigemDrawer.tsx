@@ -9,6 +9,7 @@ import { Badge, Button, Center, Drawer, Group, Loader, SimpleGrid, Stack, Tabs, 
 import { notifications } from '@mantine/notifications'
 import { IconClipboardText } from '@tabler/icons-react'
 import { api } from '@/lib/api'
+import ExplicacaoArteBloco from './ExplicacaoArteBloco'
 import FichaMasterPedidoPanel from './FichaMasterPedidoPanel'
 import MateriaisPedidoPanel from './MateriaisPedidoPanel'
 import { usePedidoFluxo } from './usePedidoFluxo'
@@ -50,6 +51,7 @@ function Dados({ p }: { p: Proposta }) {
           </div>
         ))}
       </SimpleGrid>
+      <ExplicacaoArteBloco pedidoId={p.id} texto={p.explicacaoArte} />
       {marcados.length > 0 && (
         <div>
           <Text size="xs" c="dimmed">Acabamentos marcados</Text>

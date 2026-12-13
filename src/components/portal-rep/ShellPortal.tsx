@@ -7,7 +7,7 @@
  */
 import { useCountNaoLidas } from '@/data/hooks/portal-rep-app/usePortalRepNotificacoes'
 import { BottomNav } from './BottomNav'
-import SidebarDesktop, { LARGURA_SIDEBAR } from './SidebarDesktop'
+import SidebarDesktop from './SidebarDesktop'
 import TopBarPortal from './TopBarPortal'
 import './portal-rep-shell.css'
 
@@ -20,7 +20,7 @@ export default function ShellPortal({
   return (
     <div className="portal-shell">
       <SidebarDesktop notificationCount={notificationCount} onLogout={onLogout} representanteNome={representanteNome} />
-      <div className="portal-shell-conteudo" style={{ ['--portal-sidebar' as string]: `${LARGURA_SIDEBAR}px` }}>
+      <div className="portal-shell-conteudo">
         <TopBarPortal representanteNome={representanteNome} notificationCount={notificationCount} onLogout={onLogout} />
         <main className="portal-shell-main">{children}</main>
       </div>

@@ -2,11 +2,61 @@
 .portal-shell {
   min-height: 100vh;
   background: #f3f6f4;
+  /* Largura do menu lateral: completo no desktop, faixa de ícones no tablet (ver mais abaixo). */
+  --portal-sidebar: 232px;
+}
+
+/* Menu lateral. Escondido no celular (lá usa a barra inferior); a exibição é SÓ por CSS: um display inline
+   venceria a classe utilitária e deixaria o menu por cima do conteúdo. */
+.portal-sidebar {
+  display: none;
+  position: fixed;
+  left: 0;
+  top: 0;
+  height: 100vh;
+  width: var(--portal-sidebar);
+  z-index: 100;
+  flex-direction: column;
+  background: linear-gradient(180deg, #11402c 0%, #0c3323 55%, #0a2b1e 100%);
+  color: #e7f5ee;
+  box-shadow: 2px 0 12px rgba(0, 0, 0, 0.08);
+  overflow: hidden;
+}
+@media (min-width: 48em) {
+  .portal-sidebar {
+    display: flex;
+  }
+}
+/* Tablet (768 a 1151 px): faixa só com ícones, para o conteúdo ter espaço. */
+@media (min-width: 48em) and (max-width: 71.99em) {
+  .portal-shell {
+    --portal-sidebar: 76px;
+  }
+  .portal-sidebar-texto,
+  .portal-sidebar-logo,
+  .portal-sidebar-marca {
+    display: none !important;
+  }
+  .portal-sidebar .portal-nav-item {
+    justify-content: center;
+    padding: 11px 0 !important;
+    position: relative;
+  }
+  .portal-sidebar .portal-nav-badge {
+    position: absolute;
+    top: 2px;
+    right: 8px;
+  }
+  .portal-sidebar-topo {
+    justify-content: center;
+  }
 }
 
 .portal-shell-conteudo {
   min-height: 100vh;
-  padding-bottom: 70px; /* barra inferior do celular */
+  /* barra inferior do celular + área segura do iPhone */
+  padding-bottom: calc(70px + env(safe-area-inset-bottom, 0px));
+  overflow-x: clip;
 }
 
 @media (min-width: 48em) {
@@ -34,6 +84,21 @@
   border-color: #e6ebe8;
 }
 
+/* Celular: campos com 16 px (abaixo disso o iPhone dá zoom ao tocar) e alvos de toque confortáveis. */
+@media (max-width: 47.99em) {
+  .portal-shell input,
+  .portal-shell select,
+  .portal-shell textarea {
+    font-size: 16px !important;
+  }
+  .portal-shell .mantine-Button-root {
+    min-height: 40px;
+  }
+  .portal-shell table {
+    font-size: 13px;
+  }
+}
+
 .portal-nav-item:not(.ativo):hover {
   background: rgba(255, 255, 255, 0.07) !important;
   color: #ffffff !important;
@@ -47,4 +112,14 @@
 
 .portal-busca-item:hover {
   background: var(--mantine-color-gray-0);
+}
+
+/* Menu inferior: só no celular. */
+.portal-bottom-nav {
+  display: block;
+}
+@media (min-width: 48em) {
+  .portal-bottom-nav {
+    display: none;
+  }
 }

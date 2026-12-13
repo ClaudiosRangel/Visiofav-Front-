@@ -191,11 +191,7 @@ export default function OrcamentosListagemPage() {
 
   return (
     <PullToRefresh onRefresh={handleRefresh}>
-      <Stack gap="md" p="md">
-        <Group justify="space-between" align="center">
-          <span />
-        </Group>
-
+      <Stack gap="md" p="md" pb={96}>
         <Select
           placeholder="Filtrar por status"
           data={STATUS_OPTIONS}
@@ -242,9 +238,9 @@ export default function OrcamentosListagemPage() {
                   }
                 }}
               >
-                <Group justify="space-between" align="flex-start" wrap="nowrap">
-                  <Stack gap={4} style={{ flex: 1, minWidth: 0 }}>
-                    <Text fw={500} lineClamp={1}>
+                <Group justify="space-between" align="flex-start" wrap="wrap" gap="xs">
+                  <Stack gap={4} style={{ flex: '1 1 200px', minWidth: 0 }}>
+                    <Text fw={500} lineClamp={2}>
                       {solicitacao.clienteNome}
                     </Text>
                     <Group gap="xs">
@@ -296,7 +292,7 @@ export default function OrcamentosListagemPage() {
       </Stack>
 
       {/* FAB para nova solicitação */}
-      <Affix position={{ bottom: 80, right: 20 }}>
+      <Affix position={{ bottom: 'calc(76px + env(safe-area-inset-bottom, 0px))', right: 16 }}>
         <ActionIcon
           size="xl"
           radius="xl"

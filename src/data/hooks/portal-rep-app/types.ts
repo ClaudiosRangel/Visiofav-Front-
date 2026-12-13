@@ -159,6 +159,7 @@ export interface CriarSolicitacaoPayload {
   situacaoFaca?: 'NOVA' | 'EXISTENTE'
   numeroMatriz?: string
   alteracaoImpressao?: string
+  explicacaoArte?: string
   entregaMesmoEndereco?: boolean
   entregaEndereco?: string
   acondicionamento?: string

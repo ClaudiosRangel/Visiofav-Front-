@@ -17,6 +17,8 @@ import { usePortalRepClientes, useConsultarCnpj, useCriarCliente } from '@/data/
 import { useCriarSolicitacao } from '@/data/hooks/portal-rep-app/usePortalRepOrcamentos'
 import { CidadeAutocomplete } from '@/components/portal-rep/CidadeAutocomplete'
 import { portalRepApi } from '@/data/hooks/portal-rep-app/portal-rep-api'
+import ExplicacaoArte from '@/components/portal-rep/ExplicacaoArte'
+import { useGravadorAudio } from '@/components/comercial/useGravadorAudio'
 import {
   SUG_MERCADO, SUG_CORES, SUG_ACONDICIONAMENTO,
 } from '@/app/(interna)/orcamento-grafico/pedidos/sugestoes-rfq'
@@ -305,6 +307,8 @@ export default function NovaSolicitacaoPage() {
   const [produtoId, setProdutoId] = useState<string | null>(null)
   const [alteraImpressao, setAlteraImpressao] = useState(false)
   const [alteracaoImpressao, setAlteracaoImpressao] = useState('')
+  const [explicacaoArte, setExplicacaoArte] = useState('')
+  const gravadorArte = useGravadorAudio()
   const [tipoEmbalagem, setTipoEmbalagem] = useState<string | null>(null)
   const [tiragensTexto, setTiragensTexto] = useState('')
   const [comprimento, setComprimento] = useState<number | ''>('')
@@ -331,6 +335,8 @@ export default function NovaSolicitacaoPage() {
   const setW = (k: keyof typeof w, v: string | boolean) => setWega((s) => ({ ...s, [k]: v }))
 
   const repeticao = tipoPedido === 'REPETICAO'
+  // Nova arte (pedido novo) ou alteração (arte/faca ou impressão na repetição): pede a explicação.
+  const pedeExplicacaoArte = tipoPedido === 'NOVO' || solicitaAlteracao || (repeticao && alteraImpressao)
   const { data: meusProdutos, isLoading: carregandoProdutos } = useMeusProdutos(clienteId, repeticao)
   const { data: origemData, isLoading: carregandoPedidos } = usePedidosDoProduto(repeticao ? produtoId : null, clienteId)
   const pedidosOrigem = origemData?.pedidos ?? []
@@ -446,7 +452,7 @@ export default function NovaSolicitacaoPage() {
     (camadasPreenchidas || (repeticao && origemSemDados)) && (!repeticao || (!!produtoId && !!pedidoOrigemChave))
   const secaoEntrega = !!w.mercado.trim() && cidadeInformada && !!w.quemEnviaProposta &&
     (entregaMesmoEndereco || !!w.entregaEndereco.trim()) && (w.tipoEntrega !== 'FRACIONADA' || !!w.entregaFracionadaDias.trim())
-  const secaoAnexos = pdfs.length > 0 || !!w.anexo1Url.trim() || !!w.anexo2Url.trim() || !!w.discriminacao.trim()
+  const secaoAnexos = pdfs.length > 0 || !!explicacaoArte.trim() || !!gravadorArte.audio || !!w.anexo1Url.trim() || !!w.anexo2Url.trim() || !!w.discriminacao.trim()
   const etapasObrigatorias = [true, secaoCliente, secaoProduto, secaoEntrega]
   const progresso = Math.round((etapasObrigatorias.filter(Boolean).length / etapasObrigatorias.length) * 100)
 
@@ -482,6 +488,7 @@ export default function NovaSolicitacaoPage() {
         tipoPedido,
         exigeAmostra: mostruario,
         solicitaAlteracao,
+        ...(pedeExplicacaoArte && explicacaoArte.trim() ? { explicacaoArte: explicacaoArte.trim() } : {}),
         ...(repeticao && produtoId ? { produtoId } : {}),
         ...(repeticao && alteraImpressao && alteracaoImpressao.trim()
           ? { alteracaoImpressao: alteracaoImpressao.trim() } : {}),
@@ -526,6 +533,13 @@ export default function NovaSolicitacaoPage() {
               const fd = new FormData()
               fd.append('file', arq)
               await portalRepApi.post(`/solicitacoes-orcamento/${criada.id}/anexos`, fd)
+            } catch { falhas++ }
+          }
+          if (pedeExplicacaoArte && gravadorArte.audio) {
+            try {
+              const fd = new FormData()
+              fd.append('file', gravadorArte.audio.blob, gravadorArte.audio.nome)
+              await portalRepApi.post(`/solicitacoes-orcamento/${criada.id}/anexos?categoria=AUDIO_EXPLICACAO`, fd)
             } catch { falhas++ }
           }
           notifications.show({
@@ -955,6 +969,12 @@ export default function NovaSolicitacaoPage() {
           {/* 5. Anexos e discriminação */}
           <Secao numero={5} icone={<IconPaperclip size={22} />} titulo="Anexos e discriminação" descricao="Arte, referências e itens do pedido." completo={secaoAnexos} opcional>
             <Stack gap="sm">
+              {pedeExplicacaoArte && (
+                <ExplicacaoArte
+                  titulo={tipoPedido === 'NOVO' ? 'Explique a nova arte' : 'Explique a alteração'}
+                  texto={explicacaoArte} onTexto={setExplicacaoArte} gravador={gravadorArte}
+                />
+              )}
               <SimpleGrid cols={{ base: 1, sm: 2 }}>
                 <TextInput label="Anexo 1 (link)" placeholder="Drive / WhatsApp" value={w.anexo1Url}
                   onChange={(e) => setW('anexo1Url', e.currentTarget.value)} />

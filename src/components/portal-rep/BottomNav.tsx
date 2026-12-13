@@ -31,7 +31,7 @@ const NAV_ITEMS: NavItem[] = [
   { icon: IconHome, label: 'Dashboard', href: '/portal-rep/dashboard' },
   { icon: IconUsers, label: 'Clientes', href: '/portal-rep/clientes' },
   { icon: IconFileInvoice, label: 'Orçamentos', href: '/portal-rep/orcamentos' },
-  { icon: IconChecklist, label: 'Acompanhamento', href: '/portal-rep/acompanhamento' },
+  { icon: IconChecklist, label: 'Acompanhar', href: '/portal-rep/acompanhamento' },
   { icon: IconTimeline, label: 'Pipeline', href: '/portal-rep/pipeline' },
 ]
 
@@ -63,14 +63,17 @@ export function BottomNav({ notificationCount }: BottomNavProps) {
           zIndex: 100,
           backgroundColor: '#ffffff',
           borderTop: '1px solid var(--mantine-color-gray-3)',
+          paddingBottom: 'env(safe-area-inset-bottom, 0px)',
         }}
-        className="md:hidden"
+        className="portal-bottom-nav"
+        aria-label="Navegação principal"
       >
         <Group
           gap={0}
           justify="space-around"
           align="center"
-          style={{ height: 60, padding: '0 4px' }}
+          wrap="nowrap"
+          style={{ height: 60, padding: '0 2px' }}
         >
           {NAV_ITEMS.map((item) => {
             const active = isActive(item.href)
@@ -84,9 +87,10 @@ export function BottomNav({ notificationCount }: BottomNavProps) {
                   flexDirection: 'column',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  minWidth: 44,
+                  flex: 1,
+                  minWidth: 0,
                   minHeight: 44,
-                  padding: '4px 8px',
+                  padding: '4px 2px',
                   borderRadius: 8,
                   gap: 2,
                   transition: 'background-color 150ms ease',
@@ -101,7 +105,7 @@ export function BottomNav({ notificationCount }: BottomNavProps) {
                   size="xs"
                   fw={active ? 600 : 400}
                   c={active ? 'green.6' : 'gray.6'}
-                  style={{ fontSize: 11, lineHeight: 1.2 }}
+                  style={{ fontSize: 10.5, lineHeight: 1.2, maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
                 >
                   {item.label}
                 </Text>
@@ -117,9 +121,10 @@ export function BottomNav({ notificationCount }: BottomNavProps) {
               flexDirection: 'column',
               alignItems: 'center',
               justifyContent: 'center',
-              minWidth: 44,
+              flex: 1,
+                  minWidth: 0,
               minHeight: 44,
-              padding: '4px 8px',
+              padding: '4px 2px',
               borderRadius: 8,
               gap: 2,
               position: 'relative',
@@ -138,7 +143,7 @@ export function BottomNav({ notificationCount }: BottomNavProps) {
               size="xs"
               fw={isMoreActive ? 600 : 400}
               c={isMoreActive ? 'green.6' : 'gray.6'}
-              style={{ fontSize: 11, lineHeight: 1.2 }}
+              style={{ fontSize: 10.5, lineHeight: 1.2, maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
             >
               Mais
             </Text>

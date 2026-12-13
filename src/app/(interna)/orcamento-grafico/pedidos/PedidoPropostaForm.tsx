@@ -5,6 +5,7 @@
  * consulta CNPJ + galeria de até 5 imagens. Spec comercial-pedido-proposta.
  * Usado por /pedidos/novo (criação) e /pedidos/[id] (edição).
  */
+import ExplicacaoArteBloco from '@/components/comercial/ExplicacaoArteBloco'
 import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import {
@@ -75,6 +76,7 @@ interface FormState {
   entregaMesmoEndereco: boolean
   entregaEndereco: string
   alteracaoImpressao: string
+  explicacaoArte: string
   acondicionamento: string
   // Imagem da faca (dataURL/base64). '' = sem imagem.
   imagemFaca: string
@@ -130,7 +132,7 @@ const VAZIO: FormState = {
   acabamentoManual: false, quantidadePorVolume: '', variacoesArte: '', exportacao: '', dataValidade: '',
   discriminacao: '', observacoes: '', exigeAmostra: false, solicitaAlteracao: false,
   clienteId: null, produtoId: null, prazoPagamentoId: null, acabamentosSelecionados: [], tiragensTexto: '',
-  materiaPrimaCamadas: [], entregaMesmoEndereco: true, entregaEndereco: '', alteracaoImpressao: '', acondicionamento: '',
+  materiaPrimaCamadas: [], entregaMesmoEndereco: true, entregaEndereco: '', alteracaoImpressao: '', explicacaoArte: '', acondicionamento: '',
   imagemFaca: '',
   situacaoCliente: '', situacaoFaca: '', numeroMatriz: '', situacaoArte: '', exigeProva: false,
   referenciaOrigemTipo: '', referenciaOrigemNumero: '',
@@ -249,7 +251,7 @@ export default function PedidoPropostaForm({ pedidoId }: { pedidoId?: string }) 
     api.get(`/orcamento-grafico/pedidos-proposta/${pedidoId}`)
       .then(({ data }) => {
         setForm({ ...VAZIO, ...sanitizar(data) })
-        setAnexos(Array.isArray(data.anexos) ? data.anexos : [])
+        setAnexos(Array.isArray(data.anexos) ? data.anexos.filter((x: { categoria?: string }) => x.categoria !== 'AUDIO_EXPLICACAO') : [])
         // Carrega a foto/características do produto vinculado (se houver).
         if (data.produtoId) {
           api.get(`/produtos/${data.produtoId}`)
@@ -525,6 +527,7 @@ export default function PedidoPropostaForm({ pedidoId }: { pedidoId?: string }) 
       : null
     p.entregaEndereco = form.entregaMesmoEndereco ? null : (form.entregaEndereco.trim() || null)
     p.alteracaoImpressao = form.alteracaoImpressao.trim() || null
+    p.explicacaoArte = form.explicacaoArte.trim() || null
     p.acondicionamento = form.acondicionamento.trim() || null
     // Imagem da faca: '' → null (não gravar string vazia).
     p.imagemFaca = form.imagemFaca ? form.imagemFaca : null
@@ -609,7 +612,7 @@ export default function PedidoPropostaForm({ pedidoId }: { pedidoId?: string }) 
     try {
       await api.post(`/orcamento-grafico/pedidos-proposta/${idAtual}/anexos`, fd)
       const { data } = await api.get(`/orcamento-grafico/pedidos-proposta/${idAtual}/anexos`)
-      setAnexos(Array.isArray(data) ? data : [])
+      setAnexos(Array.isArray(data) ? data.filter((x: { categoria?: string }) => x.categoria !== 'AUDIO_EXPLICACAO') : [])
     } catch (err: any) {
       const code = err?.response?.data?.code
       const msg = code === 'LIMITE_ANEXOS' ? 'Limite de 5 imagens.'
@@ -782,6 +785,10 @@ export default function PedidoPropostaForm({ pedidoId }: { pedidoId?: string }) 
               description="Somente a impressão pode ser alterada na repetição."
               value={form.alteracaoImpressao} onChange={(e) => set('alteracaoImpressao', e.currentTarget.value)} />
           )}
+          <Textarea label="Explicação da arte" autosize minRows={2} maxLength={4000}
+            description="Nova arte ou alteração: o que o cliente quer. O áudio do representante aparece no resumo do pedido."
+            value={form.explicacaoArte} onChange={(e) => set('explicacaoArte', e.currentTarget.value)} />
+          {pedidoId && <ExplicacaoArteBloco pedidoId={pedidoId} />}
           <Select label="Referência de origem (tipo)" clearable
             data={[
               { value: 'CALCULO', label: 'Cálculo' }, { value: 'PROPOSTA', label: 'Proposta' },

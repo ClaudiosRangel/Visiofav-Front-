@@ -6,6 +6,7 @@
 import { useEffect, useState } from 'react'
 import { Alert, Badge, Group, Loader, Paper, SimpleGrid, Text } from '@mantine/core'
 import { api } from '@/lib/api'
+import ExplicacaoArteBloco from './ExplicacaoArteBloco'
 
 interface Item {
   sequencia: number
@@ -36,6 +37,8 @@ interface Resumo {
   dataEntrega: string | null
   exigeAmostra: boolean
   observacoes: string | null
+  explicacaoArte?: string | null
+  audiosExplicacao?: Array<{ id: string; nome: string; tipo: string }>
   orcamento: { id: string; numero: number; etapaCalculo: string | null; itens: Item[] } | null
 }
 
@@ -108,6 +111,9 @@ export default function ResumoTecnicoCompacto({ pedidoId }: { pedidoId: string }
         <Campo rotulo="Entrega" valor={dataBr(r.dataEntrega)} />
       </SimpleGrid>
 
+      <div style={{ marginTop: 6 }}>
+        <ExplicacaoArteBloco compacto pedidoId={pedidoId} texto={r.explicacaoArte} audios={r.audiosExplicacao ?? []} />
+      </div>
       {r.observacoes && (
         <Text size="xs" c="dimmed" mt={6} lineClamp={3} title={r.observacoes}>Obs.: {r.observacoes}</Text>
       )}

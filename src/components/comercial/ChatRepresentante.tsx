@@ -8,7 +8,9 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ActionIcon, Box, Button, Group, Loader, Menu, Paper, ScrollArea, Stack, Text, Textarea, Tooltip, UnstyledButton } from '@mantine/core'
-import { IconCheck, IconChecks, IconDotsVertical, IconMoodSmile, IconPencil, IconSend, IconTrash, IconX } from '@tabler/icons-react'
+import { IconCheck, IconChecks, IconDotsVertical, IconMicrophone, IconMoodSmile, IconPaperclip, IconPencil, IconPlayerStopFilled, IconSend, IconTrash, IconX } from '@tabler/icons-react'
+import AnexoMidiaChat from './AnexoMidiaChat'
+import { formatarSegundos, useGravadorAudio } from './useGravadorAudio'
 import { REACOES, emojiDe, type AutorTipo, type ChatApi, type MensagemChat, type Reacao } from './chat-api'
 
 export type { MensagemChat } from './chat-api'
@@ -125,7 +127,14 @@ function Bolha({
               </Group>
             </Stack>
           ) : (
-            <Text size="sm" style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{m.texto}</Text>
+            <Stack gap={4}>
+              {(m.anexos ?? []).map((a) => (
+                <AnexoMidiaChat key={a.id} anexo={a} mensagemId={m.id} baixar={api.baixarAnexo} />
+              ))}
+              {m.texto.trim() !== '' && (
+                <Text size="sm" style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{m.texto}</Text>
+              )}
+            </Stack>
           )}
 
           <Group gap={4} justify="flex-end" mt={2} wrap="nowrap">
@@ -175,6 +184,17 @@ export default function ChatRepresentante({
   const [enviando, setEnviando] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
   const fim = useRef<HTMLDivElement>(null)
+  const arquivoRef = useRef<HTMLInputElement>(null)
+  const [imagem, setImagem] = useState<File | null>(null)
+  const [previa, setPrevia] = useState<string | null>(null)
+  const gravador = useGravadorAudio()
+  const aceitaAnexo = !!chat.enviarAnexo
+  useEffect(() => {
+    if (!imagem) { setPrevia(null); return }
+    const u = URL.createObjectURL(imagem)
+    setPrevia(u)
+    return () => URL.revokeObjectURL(u)
+  }, [imagem])
   const listarRef = useRef(chat.listar)
   listarRef.current = chat.listar
   const onAtualizouRef = useRef(onAtualizou)
@@ -192,12 +212,34 @@ export default function ChatRepresentante({
 
   useEffect(() => { fim.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }) }, [msgs.length])
 
+  const temAnexoPendente = !!imagem || !!gravador.audio
+  const podeEnviar = !!texto.trim() || temAnexoPendente
+
+  function escolherImagem(e: React.ChangeEvent<HTMLInputElement>) {
+    const f = e.currentTarget.files?.[0]
+    e.currentTarget.value = ''
+    if (!f) return
+    if (!f.type.startsWith('image/') || f.type === 'image/svg+xml') { setErro('Escolha uma imagem (PNG, JPG...).'); return }
+    if (f.size > 10 * 1024 * 1024) { setErro('A imagem passa do limite de 10MB.'); return }
+    setErro(null)
+    gravador.apagar()
+    setImagem(f)
+  }
+
   async function mandar() {
     const t = texto.trim()
-    if (!t) return
+    if (!t && !temAnexoPendente) return
     setEnviando(true); setErro(null)
     try {
-      await chat.enviar(t)
+      if (gravador.audio && chat.enviarAnexo) {
+        await chat.enviarAnexo(gravador.audio.blob, gravador.audio.nome, t, gravador.audio.duracaoSeg)
+        gravador.apagar()
+      } else if (imagem && chat.enviarAnexo) {
+        await chat.enviarAnexo(imagem, imagem.name || 'imagem.jpg', t)
+        setImagem(null)
+      } else {
+        await chat.enviar(t)
+      }
       setTexto('')
       await carregar()
     } catch (e: any) {
@@ -223,18 +265,57 @@ export default function ChatRepresentante({
           </Stack>
         )}
       </ScrollArea>
+      {(previa || gravador.audio) && (
+        <Group gap="xs" wrap="nowrap" align="center">
+          {previa && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={previa} alt="Prévia" style={{ height: 56, borderRadius: 8, objectFit: 'cover' }} />
+          )}
+          {gravador.audio && <audio controls src={gravador.audio.url} style={{ height: 36, maxWidth: '100%' }} />}
+          <ActionIcon variant="subtle" color="gray" aria-label="Remover anexo"
+            onClick={() => { setImagem(null); gravador.apagar() }}><IconTrash size={16} /></ActionIcon>
+        </Group>
+      )}
+      {gravador.gravando ? (
+        <Group gap="xs" wrap="nowrap" align="center">
+          <Box style={{ width: 10, height: 10, borderRadius: 999, background: 'var(--mantine-color-red-6)', animation: 'vizorChatEntrada 600ms ease-in-out infinite alternate' }} />
+          <Text size="sm" fw={600}>Gravando {formatarSegundos(gravador.segundos)}</Text>
+          <Box style={{ flex: 1 }} />
+          <Button variant="default" radius="xl" onClick={gravador.cancelar}>Cancelar</Button>
+          <Button color="red" radius="xl" leftSection={<IconPlayerStopFilled size={14} />} onClick={gravador.parar}>Parar</Button>
+        </Group>
+      ) : (
       <Group align="flex-end" gap="xs" wrap="nowrap">
+        {aceitaAnexo && (
+          <>
+            <input ref={arquivoRef} type="file" accept="image/*" hidden onChange={escolherImagem} />
+            <Tooltip label="Enviar imagem" withArrow>
+              <ActionIcon size={36} radius="xl" variant="default" aria-label="Enviar imagem" onClick={() => arquivoRef.current?.click()}>
+                <IconPaperclip size={18} />
+              </ActionIcon>
+            </Tooltip>
+            {gravador.suportado && (
+              <Tooltip label="Gravar áudio" withArrow>
+                <ActionIcon size={36} radius="xl" variant="default" aria-label="Gravar áudio"
+                  onClick={() => { setImagem(null); void gravador.iniciar() }}>
+                  <IconMicrophone size={18} />
+                </ActionIcon>
+              </Tooltip>
+            )}
+          </>
+        )}
         <Textarea
           style={{ flex: 1 }}
           placeholder="Escreva sua mensagem (Enter envia, Shift+Enter quebra linha)"
           autosize minRows={1} maxRows={5} maxLength={2000} radius="xl"
-          value={texto} onChange={(e) => setTexto(e.currentTarget.value)} error={erro}
+          value={texto} onChange={(e) => setTexto(e.currentTarget.value)} error={erro ?? gravador.erro}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void mandar() }
           }}
         />
-        <Button radius="xl" leftSection={<IconSend size={14} />} loading={enviando} onClick={mandar} disabled={!texto.trim()}>Enviar</Button>
+        <Button radius="xl" leftSection={<IconSend size={14} />} loading={enviando} onClick={mandar} disabled={!podeEnviar}>Enviar</Button>
       </Group>
+      )}
     </Stack>
   )
 }
