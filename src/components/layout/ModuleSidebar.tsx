@@ -554,6 +554,29 @@ const MODULE_MENUS: Record<string, ModuleConfig> = {
       },
     ],
   },
+  // Módulo GERENCIAL — visão executiva (CEO, diretoria, gerência autorizada).
+  // As telas visíveis são filtradas pela permissão por tela (GET /gerencial/permissoes/minhas).
+  gerencial: {
+    title: 'Gerencial',
+    entries: [
+      { icon: IconGauge, label: 'Visão Executiva', href: '/gerencial' },
+      { icon: IconChartBar, label: 'Comercial', href: '/gerencial/comercial' },
+      { icon: IconCash, label: 'Rentabilidade', href: '/gerencial/rentabilidade' },
+      { icon: IconArrowsExchange, label: 'Produção × Orçado', href: '/gerencial/producao-orcado' },
+      { icon: IconAssembly, label: 'Produção', href: '/gerencial/producao' },
+      { icon: IconWallet, label: 'Faturamento e Financeiro', href: '/gerencial/financeiro' },
+      { icon: IconAlertCircle, label: 'Alertas', href: '/gerencial/alertas' },
+      { icon: IconTags, label: 'Metas', href: '/gerencial/metas' },
+      { icon: IconKey, label: 'Permissões', href: '/gerencial/permissoes' },
+      {
+        label: 'Relatórios do PCP', icon: IconReportAnalytics, items: [
+          { icon: IconReportAnalytics, label: 'Relatório Mensal de Produção', href: '/pcp/gerencial/producao-mensal' },
+          { icon: IconDatabase, label: 'Mapa de Custos (RKW)', href: '/pcp/mapa-custo' },
+          { icon: IconReportAnalytics, label: 'Análise Gerencial (RKW)', href: '/pcp/analise-gerencial' },
+        ],
+      },
+    ],
+  },
   'portal-representante': {
     title: 'Portal Representante',
     entries: [
@@ -578,6 +601,7 @@ export const MODULE_LABELS: Record<string, string> = {
   pcp: 'PCP',
   'orcamento-grafico': 'Comercial',
   'portal-representante': 'Portal Representante',
+  gerencial: 'Gerencial',
 }
 
 /**
@@ -612,6 +636,7 @@ export function detectModule(pathname: string): string | null {
   if (pathname.startsWith('/portal-representante/solicitacoes-orcamento')) return 'orcamento-grafico'
   if (pathname.startsWith('/portal-representante')) return 'portal-representante'
   if (pathname.startsWith('/orcamento-grafico')) return 'orcamento-grafico'
+  if (pathname === '/gerencial' || pathname.startsWith('/gerencial/')) return 'gerencial'
   // Central do Produto/Acabado e Editor de Templates vivem sob /comercial e
   // pertencem ao módulo Comercial (também acessíveis pelo menu do PCP).
   if (pathname.startsWith('/comercial')) return 'orcamento-grafico'
@@ -781,6 +806,18 @@ function useModuleEntries(pathname: string): { moduleName: string | null; module
   const [acessoMenusPcp, setAcessoMenusPcp] = useState<Record<string, { habilitado: boolean }> | null>(null)
   // Menus do WMS desabilitados pela empresa (spec wms-configurar-menus).
   const [menusDesabilitadosWms, setMenusDesabilitadosWms] = useState<string[]>([])
+  // Telas do Gerencial liberadas para o usuário (spec gerencial-executivo). null = ainda carregando.
+  const [telasGerencial, setTelasGerencial] = useState<{ telas: string[]; admin: boolean } | null>(null)
+  const ehRotaGerencial = pathname === '/gerencial' || pathname.startsWith('/gerencial/')
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !ehRotaGerencial || telasGerencial) return
+    import('@/lib/api').then(({ api }) => {
+      api.get('/gerencial/permissoes/minhas').then((res) => {
+        setTelasGerencial({ telas: res.data?.telas ?? [], admin: !!res.data?.admin })
+      }).catch(() => setTelasGerencial({ telas: [], admin: false }))
+    })
+  }, [ehRotaGerencial, telasGerencial])
 
   // Carregar permissões de acesso a menus do PCP (uma vez)
   useEffect(() => {
@@ -873,7 +910,34 @@ function useModuleEntries(pathname: string): { moduleName: string | null; module
     })
   }
 
+  // Gerencial: só as telas liberadas; Permissões só para admin. Enquanto carrega, mostra só os links do PCP.
+  if (moduleName === 'gerencial') {
+    entries = filtrarEntriesGerencial(entries, telasGerencial)
+  }
+
   return { moduleName, moduleConfig, entries }
+}
+
+/** Href da tela do Gerencial → id da tela no backend (gerencial-acesso.service). */
+const TELA_POR_HREF_GERENCIAL: Record<string, string> = {
+  '/gerencial': 'executiva',
+  '/gerencial/comercial': 'comercial',
+  '/gerencial/rentabilidade': 'rentabilidade',
+  '/gerencial/producao-orcado': 'producao-orcado',
+  '/gerencial/producao': 'producao',
+  '/gerencial/financeiro': 'financeiro',
+  '/gerencial/alertas': 'alertas',
+  '/gerencial/metas': 'metas',
+}
+
+function filtrarEntriesGerencial(entries: MenuEntry[], acesso: { telas: string[]; admin: boolean } | null): MenuEntry[] {
+  return entries.filter((entry) => {
+    if (isGroup(entry)) return true
+    if (entry.href === '/gerencial/permissoes') return !!acesso?.admin
+    const tela = TELA_POR_HREF_GERENCIAL[entry.href]
+    if (!tela) return true
+    return !!acesso && acesso.telas.includes(tela)
+  })
 }
 
 /**

@@ -13,6 +13,7 @@ import {
   IconMenu2,
   IconCalculator,
   IconUsers,
+  IconPresentationAnalytics,
 } from '@tabler/icons-react'
 import { useRouter } from 'next/navigation'
 import { useEmpresa } from '@/providers/EmpresaProvider'
@@ -93,6 +94,14 @@ const MODULOS_CONFIG = [
     // Abre direto no Dashboard (visão geral) ao entrar no módulo Comercial.
     href: '/orcamento-grafico/dashboard',
     color: '#0D9488',
+  },
+  {
+    modulo: 'GERENCIAL',
+    label: 'Gerencial',
+    description: 'Visão executiva: comercial, rentabilidade, produção, faturamento e financeiro.',
+    icon: IconPresentationAnalytics,
+    href: '/gerencial',
+    color: '#0F766E',
   },
   {
     modulo: 'PORTAL_REPRESENTANTE',

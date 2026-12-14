@@ -55,7 +55,7 @@ const PERFIS = [
   { value: 'OPERADOR', label: 'Operador' },
 ]
 
-const ALL_MODULES = ['WMS', 'COMPRAS', 'VENDAS', 'FINANCEIRO', 'FISCAL', 'PCP', 'ORCAMENTO_GRAFICO', 'PORTAL_REPRESENTANTE']
+const ALL_MODULES = ['WMS', 'COMPRAS', 'VENDAS', 'FINANCEIRO', 'FISCAL', 'PCP', 'ORCAMENTO_GRAFICO', 'PORTAL_REPRESENTANTE', 'GERENCIAL']
 
 // Rótulos amigáveis para os códigos de módulo (o código cru é feio como label,
 // ex.: ORCAMENTO_GRAFICO). Códigos sem entrada caem no próprio código.
@@ -68,6 +68,7 @@ const MODULE_LABELS: Record<string, string> = {
   PCP: 'PCP',
   ORCAMENTO_GRAFICO: 'Orçamento Gráfico',
   PORTAL_REPRESENTANTE: 'Portal Representante',
+  GERENCIAL: 'Gerencial (diretoria)',
 }
 
 const perfilColor: Record<string, string> = { ADMIN: 'red', SUPERVISOR: 'orange', OPERADOR: 'blue' }
@@ -326,10 +327,14 @@ function UserFormModal({
       // Parse modules
       const empresaVinculo = editItem.empresas?.[0]
       if (empresaVinculo) {
-        if (empresaVinculo.modulos === '*') {
-          setSelectedModules([...ALL_MODULES])
+        const listados: string[] = empresaVinculo.modulos
+          ? empresaVinculo.modulos.split(',').map((m: string) => m.trim()).filter(Boolean)
+          : []
+        // "*" = todos os módulos EXCETO Gerencial; o Gerencial só vale quando listado (ex.: "*,GERENCIAL").
+        if (listados.includes('*')) {
+          setSelectedModules(ALL_MODULES.filter((m) => m !== 'GERENCIAL' || listados.includes('GERENCIAL')))
         } else {
-          setSelectedModules(empresaVinculo.modulos ? empresaVinculo.modulos.split(',').filter(Boolean) : [])
+          setSelectedModules(listados)
         }
       } else {
         setSelectedModules([])
