@@ -108,6 +108,26 @@ export interface SolicitacaoOrcamento {
   observacoes?: string | null
   precoVenda?: number | null
   precoUnitario?: number | null
+  /** Nome do produto informado na solicitação. */
+  produtoNome?: string | null
+  /** Tiragens pedidas, separadas por vírgula (ex.: "10000, 15000, 25000"). */
+  tiragensTexto?: string | null
+  propostaLiberadaEm?: string | null
+  aprovadaClienteEm?: string | null
+  aprovadaClientePor?: string | null
+  convertidaPedidoEm?: string | null
+  motivoRecusa?: string | null
+}
+
+/** Tiragens da solicitação: as do texto (vírgula/; /espaço) ou, sem texto, a quantidade. Puro. */
+export function tiragensDaSolicitacao(s: Pick<SolicitacaoOrcamento, 'tiragensTexto' | 'quantidade'>): number[] {
+  const lista = String(s.tiragensTexto ?? '')
+    .split(/[,;\s]+/)
+    .map((t) => Number(t.replace(/\./g, '').replace(',', '.')))
+    .filter((n) => Number.isFinite(n) && n > 0)
+  const unicas = [...new Set(lista)]
+  if (unicas.length > 0) return unicas
+  return s.quantidade > 0 ? [s.quantidade] : []
 }
 
 export interface CriarSolicitacaoPayload {

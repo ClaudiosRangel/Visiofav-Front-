@@ -27,7 +27,7 @@ import { formatarData } from '@/components/portal-rep/formatters'
 import { PullToRefresh } from '@/components/portal-rep/PullToRefresh'
 import { SkeletonCard } from '@/components/portal-rep/SkeletonCard'
 import { EmptyState } from '@/components/portal-rep/EmptyState'
-import type { StatusSolicitacao, SolicitacaoOrcamento } from '@/data/hooks/portal-rep-app/types'
+import { tiragensDaSolicitacao, type StatusSolicitacao, type SolicitacaoOrcamento } from '@/data/hooks/portal-rep-app/types'
 
 const STATUS_COLORS: Record<StatusSolicitacao, string> = {
   PENDENTE: 'yellow',
@@ -240,20 +240,16 @@ export default function OrcamentosListagemPage() {
               >
                 <Group justify="space-between" align="flex-start" wrap="wrap" gap="xs">
                   <Stack gap={4} style={{ flex: '1 1 200px', minWidth: 0 }}>
-                    <Text fw={500} lineClamp={2}>
+                    <Text fw={600} lineClamp={2}>
+                      {solicitacao.produtoNome?.trim() || solicitacao.tipoEmbalagem}
+                    </Text>
+                    <Text size="sm" lineClamp={1}>
                       {solicitacao.clienteNome}
                     </Text>
-                    <Group gap="xs">
-                      <Text size="sm" c="dimmed">
-                        {formatarData(solicitacao.criadoEm)}
-                      </Text>
-                      <Text size="sm" c="dimmed">
-                        •
-                      </Text>
-                      <Text size="sm" c="dimmed">
-                        {solicitacao.tipoEmbalagem} — Qtd: {solicitacao.quantidade}
-                      </Text>
-                    </Group>
+                    <Text size="sm" c="dimmed">
+                      {formatarData(solicitacao.criadoEm)} • {solicitacao.tipoEmbalagem} • Qtd:{' '}
+                      {tiragensDaSolicitacao(solicitacao).map((q) => q.toLocaleString('pt-BR')).join(' / ')}
+                    </Text>
                   </Stack>
                   <Badge color={STATUS_COLORS[solicitacao.status]} variant="light">
                     {STATUS_LABELS[solicitacao.status] || solicitacao.status}

@@ -242,6 +242,29 @@ export function textoFormato(l: number | null | undefined, a: number | null | un
   return l && a ? `${fmt(l)} x ${fmt(a)}` : '—'
 }
 
+/**
+ * Montagem (repetições) do plano para exibir: a montagem digitada no item (ex.: 3x3) quando o cálculo a
+ * trouxe e ela dá as mesmas peças por folha; senão "N x 1"; sem aproveitamento, `vazio`. Puro.
+ */
+export function textoMontagemDaFolha(
+  f: { aproveitamento?: number | null; resultadoCalculo?: unknown },
+  vazio = '—',
+): string {
+  const r = (f.resultadoCalculo ?? null) as {
+    encaixe?: { aproveitamento?: number | null }
+    atividadesCalculadas?: Array<{ repeticoes?: string | null }>
+  } | null
+  const aprov = Number(f.aproveitamento ?? r?.encaixe?.aproveitamento ?? 0)
+  if (!(aprov > 0)) return vazio
+  const rep = (r?.atividadesCalculadas ?? [])
+    .map((a) => a?.repeticoes)
+    .find((x) => {
+      const m = /^(\d+)x(\d+)$/i.exec(String(x ?? ''))
+      return !!m && Number(m[1]) * Number(m[2]) === aprov && Number(m[2]) > 1
+    })
+  return rep ?? `${aprov}x1`
+}
+
 /** "6x0 · Offset Plana" da 1ª impressão da folha; "—" sem impressão. Puro. */
 export function textoImpressao(f: Pick<FolhaApi, 'impressao' | 'papel'>): string {
   const i = f.impressao?.[0]

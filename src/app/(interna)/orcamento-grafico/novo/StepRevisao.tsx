@@ -4,7 +4,7 @@ import { useEffect, useState, useCallback, useMemo } from 'react'
 import {
   Stack, Text, NumberInput, Group, Paper, SimpleGrid, Table, Loader,
   Center, Alert, Badge, Divider, Progress, Select, Button, Image,
-  TextInput, Tooltip,
+  TextInput,
 } from '@mantine/core'
 import { IconCalculator, IconAlertCircle, IconChartPie, IconDownload, IconExternalLink, IconCheck } from '@tabler/icons-react'
 import { api } from '@/lib/api'
@@ -122,6 +122,21 @@ interface Simulacao {
   precoVenda?: number
   precoTotal?: number
   custoTotal: number
+  custoProducao?: number
+  cevPerc?: number
+}
+
+/** Faixas de margem do comparativo por tiragem (padrão da empresa). */
+const MARGENS_PADRAO = [10, 20, 30] as const
+
+/**
+ * Valor de venda com a margem `m` sobre o custo (formação de preço por dentro, como o cálculo:
+ * preço = custo ÷ (1 − (CEV + margem)/100)). Sem custo ou divisor inválido → null. Puro.
+ */
+export function valorComMargem(custo: number, cevPerc: number, m: number): number | null {
+  const div = 1 - ((Number(cevPerc) || 0) + m) / 100
+  if (!(custo > 0) || !(div > 0)) return null
+  return Math.round((custo / div) * 100) / 100
 }
 
 /**
@@ -135,6 +150,9 @@ interface LinhaGrade {
   valorUnitario: number
   valorTotal: number
   custoTotal: number
+  custoProducao: number
+  /** Valor total com 10%, 20% e 30% de margem. */
+  porMargem: Array<{ margem: number; valor: number | null }>
   margemPerc: number | null
   cmValor: number
   cmPerc: number
@@ -464,13 +482,17 @@ export default function StepRevisao({ formData, updateForm }: Props) {
         }
       }
 
-      const erro = !(valorTotal > 0)
+      const erro = !(valorTotal > 0) && !(custoTotal > 0)
 
+      const custoProducao = Number(sim.custoProducao ?? custoTotal) || 0
+      const cev = Number(sim.cevPerc ?? resultado?.cevPerc ?? 0) || 0
       return {
         quantidade: sim.quantidade,
         valorUnitario,
         valorTotal,
         custoTotal,
+        custoProducao,
+        porMargem: MARGENS_PADRAO.map((m) => ({ margem: m, valor: valorComMargem(custoTotal, cev, m) })),
         margemPerc,
         cmValor,
         cmPerc,
@@ -479,7 +501,7 @@ export default function StepRevisao({ formData, updateForm }: Props) {
         erro,
       }
     })
-  }, [simulacoes])
+  }, [simulacoes, resultado?.cevPerc])
 
   // Seleção da faixa (Req 3): ao escolher, a faixa vira a `quantidade` oficial do
   // item. O StepRevisao recalcula ao mudar `formData.quantidade` (useEffect),
@@ -771,28 +793,21 @@ export default function StepRevisao({ formData, updateForm }: Props) {
             <>
               <Divider my="sm" />
               <Group justify="space-between" align="center">
-                <Text fw={500} size="sm">Comparativo por Tiragem</Text>
+                <Text fw={500} size="sm">Valores por tiragem</Text>
                 <Text size="xs" c="dimmed">
-                  {faixasManuais.length
-                    ? 'Faixas digitadas'
-                    : 'Faixas automáticas (0,5× a 10× a tiragem)'}
+                  Custo de produção e valor total com 10%, 20% e 30% de margem
+                  {faixasManuais.length ? ' (tiragens digitadas)' : ''}
                 </Text>
               </Group>
-              <Table.ScrollContainer minWidth={760}>
+              <Table.ScrollContainer minWidth={640}>
                 <Table striped highlightOnHover withTableBorder withColumnBorders>
                   <Table.Thead>
                     <Table.Tr>
                       <Table.Th>Quantidade</Table.Th>
-                      <Table.Th>Valor Unitário</Table.Th>
-                      <Table.Th>Valor Total</Table.Th>
-                      <Table.Th>Margem (%)</Table.Th>
-                      <Table.Th>CM (%)</Table.Th>
-                      <Table.Th>CM ($)</Table.Th>
-                      <Table.Th>
-                        <Tooltip label="Valor por mil peças da menor faixa (primeiro mil) e custo marginal por mil entre faixas consecutivas (mil seguinte)">
-                          <span>1º Mil / Mil Seguinte</span>
-                        </Tooltip>
-                      </Table.Th>
+                      <Table.Th ta="right">Custo de produção</Table.Th>
+                      {MARGENS_PADRAO.map((m) => (
+                        <Table.Th key={m} ta="right">Margem {m}%</Table.Th>
+                      ))}
                       <Table.Th />
                     </Table.Tr>
                   </Table.Thead>
@@ -811,23 +826,22 @@ export default function StepRevisao({ formData, updateForm }: Props) {
                             </Group>
                           </Table.Td>
                           {linha.erro ? (
-                            <Table.Td colSpan={6} c="red">
-                              <Group gap={4}><IconAlertCircle size={14} /> falha no cálculo desta faixa</Group>
+                            <Table.Td colSpan={1 + MARGENS_PADRAO.length} c="red">
+                              <Group gap={4}><IconAlertCircle size={14} /> falha no cálculo desta tiragem</Group>
                             </Table.Td>
                           ) : (
                             <>
-                              <Table.Td>{formatCurrency(linha.valorUnitario)}</Table.Td>
-                              <Table.Td fw={500}>{formatCurrency(linha.valorTotal)}</Table.Td>
-                              <Table.Td>{formatPercent(linha.margemPerc)}</Table.Td>
-                              <Table.Td c="teal">{formatPercent(linha.cmPerc)}</Table.Td>
-                              <Table.Td c="teal">{formatCurrency(linha.cmValor)}</Table.Td>
-                              <Table.Td>
-                                <Text size="xs">
-                                  {linha.primeiroMil != null ? formatCurrency(linha.primeiroMil) : '—'}
-                                  {' / '}
-                                  {linha.milSeguinte != null ? formatCurrency(linha.milSeguinte) : '—'}
-                                </Text>
-                              </Table.Td>
+                              <Table.Td ta="right">{formatCurrency(linha.custoProducao)}</Table.Td>
+                              {linha.porMargem.map((pm) => (
+                                <Table.Td key={pm.margem} ta="right">
+                                  <Text size="sm" fw={500}>{pm.valor != null ? formatCurrency(pm.valor) : '—'}</Text>
+                                  {pm.valor != null && linha.quantidade > 0 && (
+                                    <Text size="xs" c="dimmed">
+                                      {(pm.valor / linha.quantidade).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 4, maximumFractionDigits: 4 })} un
+                                    </Text>
+                                  )}
+                                </Table.Td>
+                              ))}
                             </>
                           )}
                           <Table.Td>

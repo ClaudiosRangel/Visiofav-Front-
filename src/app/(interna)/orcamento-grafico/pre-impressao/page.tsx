@@ -62,6 +62,7 @@ interface ResumoPedido {
   operacao?: string
   orcamentoNumero?: number | null
   etapaCalculo?: string | null
+  notasRepresentante?: Array<{ rotulo: string; texto: string }>
 }
 
 interface EtapaView {
@@ -324,36 +325,58 @@ export default function PreImpressaoPage() {
           {lista.map((p) => {
             const pct = p.totalRelevantes > 0 ? Math.round((p.concluidas / p.totalRelevantes) * 100) : 0
             return (
-              <Paper key={p.pedidoId} p="md" withBorder>
-                <Group justify="space-between" wrap="nowrap">
-                  <Group gap="xs" wrap="nowrap" style={{ minWidth: 0 }}>
-                    <Text fw={700}>Pedido {p.numero}</Text>
-                    <Text size="sm" c="dimmed" truncate="end">{p.clienteNome || '—'}</Text>
+              <Paper key={p.pedidoId} p="md" withBorder style={{ cursor: 'pointer' }} onClick={() => abrirBoard(p)}>
+                <Group justify="space-between" align="flex-start" wrap="nowrap" gap="md">
+                  {/* Produto em destaque; cliente e pedido embaixo */}
+                  <Stack gap={2} style={{ minWidth: 0, flex: 1 }}>
+                    <Text fw={700} size="md" lineClamp={1} title={p.produtoNome || ''}>
+                      {p.produtoNome || 'Produto não informado'}
+                    </Text>
+                    <Text size="sm" c="dimmed" lineClamp={1}>
+                      Pedido {p.numero} · {p.clienteNome || 'Sem cliente'}
+                    </Text>
+                  </Stack>
+                  <Group gap="md" wrap="nowrap" align="center">
                     <Badge variant="light" color="grape">{CAMINHO_LABEL[p.caminho] || p.caminho}</Badge>
-                  </Group>
-                  <Group gap="md" wrap="nowrap">
-                    <div style={{ width: 160 }}>
-                      <Text size="xs" c="dimmed" ta="right">{p.concluidas}/{p.totalRelevantes} etapas</Text>
+                    <div style={{ width: 140 }}>
+                      <Text size="xs" c="dimmed" ta="right">{p.concluidas}/{p.totalRelevantes} etapas · {fmtTempo(p.tempoParadoMinutos)}</Text>
                       <Progress value={pct} color={pct === 100 ? 'teal' : 'blue'} />
                     </div>
-                    <Text size="xs" c="dimmed">parado {fmtTempo(p.tempoParadoMinutos)}</Text>
                     <Button size="compact-sm" variant="light" leftSection={<IconLayoutColumns size={14} />}
-                      onClick={() => abrirBoard(p)}>
-                      Abrir board
+                      onClick={(e) => { e.stopPropagation(); abrirBoard(p) }}>
+                      Abrir
                     </Button>
                   </Group>
                 </Group>
-                <Group gap={6} mt={6} wrap="wrap">
-                  {p.produtoNome && <Badge size="sm" variant="outline" color="gray">{p.produtoNome}</Badge>}
-                  {p.tipoEmbalagem && p.tipoEmbalagem !== p.produtoNome && <Badge size="sm" variant="outline" color="gray">{p.tipoEmbalagem}</Badge>}
-                  {(p.tiragens || p.quantidade != null) && <Badge size="sm" variant="light" color="blue">Tiragem {p.tiragens || p.quantidade?.toLocaleString('pt-BR')}</Badge>}
-                  {p.cartao && <Badge size="sm" variant="light" color="gray">{p.cartao}{p.gramatura ? ` · ${p.gramatura}` : ''}</Badge>}
-                  {p.medidas && <Badge size="sm" variant="light" color="gray">{p.medidas} mm</Badge>}
-                  {p.siglaAcabado && <Badge size="sm" variant="light" color="indigo">Sigla {p.siglaAcabado}</Badge>}
-                  {p.dataEntrega && <Badge size="sm" variant="light" color="orange">Entrega {new Date(`${p.dataEntrega.slice(0, 10)}T12:00:00`).toLocaleDateString('pt-BR')}</Badge>}
-                  {p.orcamentoNumero != null && <Badge size="sm" variant="light" color="teal">Orçamento {p.orcamentoNumero}</Badge>}
-                </Group>
-                {p.acabamentos && <Text size="xs" c="dimmed" mt={4} lineClamp={1} title={p.acabamentos}>Acabamentos: {p.acabamentos}</Text>}
+                {/* Dados técnicos numa linha só, em texto (sem excesso de etiquetas) */}
+                <Text size="xs" c="dimmed" mt={6} lineClamp={2}>
+                  {[
+                    p.tipoEmbalagem && p.tipoEmbalagem !== p.produtoNome ? p.tipoEmbalagem : null,
+                    p.tiragens || p.quantidade != null ? `Tiragem ${p.tiragens || p.quantidade?.toLocaleString('pt-BR')}` : null,
+                    p.cartao ? `${p.cartao}${p.gramatura ? ` ${p.gramatura}` : ''}` : null,
+                    p.medidas ? `${p.medidas} mm` : null,
+                    p.acabamentos ? `Acab.: ${p.acabamentos}` : null,
+                    p.siglaAcabado ? `Sigla ${p.siglaAcabado}` : null,
+                    p.orcamentoNumero != null ? `Orçamento ${p.orcamentoNumero}` : null,
+                  ].filter(Boolean).join('  ·  ')}
+                </Text>
+                {p.dataEntrega && (
+                  <Badge mt={6} size="sm" variant="light" color="orange">
+                    Entrega {new Date(`${p.dataEntrega.slice(0, 10)}T12:00:00`).toLocaleDateString('pt-BR')}
+                  </Badge>
+                )}
+                {/* O que o representante pediu: em destaque para a pré-impressão ler logo ao abrir a tela */}
+                {(p.notasRepresentante?.length ?? 0) > 0 && (
+                  <Paper mt="sm" p="xs" radius="sm" bg="var(--mantine-color-yellow-light)">
+                    <Text size="xs" fw={700} c="var(--mantine-color-yellow-light-color)" mb={2}>Pedido do representante</Text>
+                    {p.notasRepresentante!.map((n) => (
+                      <Text key={n.rotulo} size="sm" style={{ whiteSpace: 'pre-wrap' }} lineClamp={4}>
+                        {p.notasRepresentante!.length > 1 && <Text span fw={600}>{n.rotulo}: </Text>}
+                        {n.texto}
+                      </Text>
+                    ))}
+                  </Paper>
+                )}
               </Paper>
             )
           })}
@@ -405,6 +428,18 @@ export default function PreImpressaoPage() {
                 </Group>
               </Group>
             </Paper>
+
+            {(aberto.notasRepresentante?.length ?? 0) > 0 && (
+              <Paper p="sm" radius="md" bg="var(--mantine-color-yellow-light)">
+                <Text size="sm" fw={700} c="var(--mantine-color-yellow-light-color)" mb={4}>Pedido do representante</Text>
+                {aberto.notasRepresentante!.map((n) => (
+                  <Text key={n.rotulo} size="sm" style={{ whiteSpace: 'pre-wrap' }}>
+                    {aberto.notasRepresentante!.length > 1 && <Text span fw={600}>{n.rotulo}: </Text>}
+                    {n.texto}
+                  </Text>
+                ))}
+              </Paper>
+            )}
 
             <FluxoPedidoBanner pedidoId={aberto.pedidoId} />
 

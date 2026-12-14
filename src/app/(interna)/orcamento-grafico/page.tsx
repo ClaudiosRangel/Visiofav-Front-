@@ -28,6 +28,8 @@ interface OrcamentoGrafico {
   clienteNome?: string | null
   clienteId?: string | null
   tipoEmbalagem?: { descricao: string } | null
+  /** Nome do produto (1º item ou o pedido pelo representante). */
+  produtoNome?: string | null
   quantidade: number
   precoVenda?: number | string | null
   status: string
@@ -81,6 +83,19 @@ function EtapaBadge({ etapa }: { etapa?: string | null }) {
 // ============================================================================
 // Formatadores
 // ============================================================================
+
+/** Produto em destaque e o tipo de embalagem embaixo, em cinza. */
+function CelulaProduto({ orc }: { orc: OrcamentoGrafico }) {
+  const produto = orc.produtoNome?.trim()
+  const tipo = orc.tipoEmbalagem?.descricao
+  if (!produto) return <Text size="sm">{tipo || '—'}</Text>
+  return (
+    <div style={{ maxWidth: 320 }}>
+      <Text size="sm" fw={500} lineClamp={1} title={produto}>{produto}</Text>
+      {tipo && <Text size="xs" c="dimmed" lineClamp={1}>{tipo}</Text>}
+    </div>
+  )
+}
 
 function formatCurrency(val: number | string | null | undefined): string {
   if (val == null) return '—'
@@ -322,7 +337,7 @@ export default function OrcamentosGraficoPage() {
                 <Table.Tr>
                   <Table.Th>Nº</Table.Th>
                   <Table.Th>Cliente</Table.Th>
-                  <Table.Th>Tipo Embalagem</Table.Th>
+                  <Table.Th>Produto</Table.Th>
                   <Table.Th ta="right">Quantidade</Table.Th>
                   <Table.Th>Recebido</Table.Th>
                   <Table.Th>Ações</Table.Th>
@@ -340,7 +355,7 @@ export default function OrcamentosGraficoPage() {
                       </Group>
                     </Table.Td>
                     <Table.Td>{orc.clienteNome || '—'}</Table.Td>
-                    <Table.Td>{orc.tipoEmbalagem?.descricao || '—'}</Table.Td>
+                    <Table.Td><CelulaProduto orc={orc} /></Table.Td>
                     <Table.Td ta="right">{orc.quantidade?.toLocaleString('pt-BR') || '—'}</Table.Td>
                     <Table.Td>{formatDate(orc.criadoEm)}</Table.Td>
                     <Table.Td>
@@ -396,6 +411,7 @@ export default function OrcamentosGraficoPage() {
                 <Table.Tr>
                   <Table.Th>Nº</Table.Th>
                   <Table.Th>Cliente</Table.Th>
+                  <Table.Th>Produto</Table.Th>
                   <Table.Th ta="right">Preço</Table.Th>
                   <Table.Th>Etapa</Table.Th>
                   <Table.Th>Ações</Table.Th>
@@ -406,6 +422,7 @@ export default function OrcamentosGraficoPage() {
                   <Table.Tr key={orc.id}>
                     <Table.Td fw={600}>{orc.numero}</Table.Td>
                     <Table.Td>{orc.clienteNome || '—'}</Table.Td>
+                    <Table.Td><CelulaProduto orc={orc} /></Table.Td>
                     <Table.Td ta="right">{formatCurrency(orc.precoVenda)}</Table.Td>
                     <Table.Td><EtapaBadge etapa={orc.etapaCalculo} /></Table.Td>
                     <Table.Td>
@@ -508,7 +525,7 @@ export default function OrcamentosGraficoPage() {
                 <Table.Tr>
                   <Table.Th>Número</Table.Th>
                   <Table.Th>Cliente</Table.Th>
-                  <Table.Th>Tipo Embalagem</Table.Th>
+                  <Table.Th>Produto</Table.Th>
                   <Table.Th ta="right">Quantidade</Table.Th>
                   <Table.Th ta="right">Preço Venda</Table.Th>
                   <Table.Th>Status</Table.Th>
@@ -532,7 +549,7 @@ export default function OrcamentosGraficoPage() {
                       </Group>
                     </Table.Td>
                     <Table.Td>{orc.clienteNome || '—'}</Table.Td>
-                    <Table.Td>{orc.tipoEmbalagem?.descricao || '—'}</Table.Td>
+                    <Table.Td><CelulaProduto orc={orc} /></Table.Td>
                     <Table.Td ta="right">{orc.quantidade?.toLocaleString('pt-BR') || '—'}</Table.Td>
                     <Table.Td ta="right">{formatCurrency(orc.precoVenda)}</Table.Td>
                     <Table.Td><StatusBadge status={orc.status} /></Table.Td>

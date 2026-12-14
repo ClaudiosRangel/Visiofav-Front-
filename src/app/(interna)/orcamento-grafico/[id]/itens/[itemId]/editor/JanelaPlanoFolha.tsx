@@ -27,6 +27,7 @@ import {
   type ImpressaoFolha,
   type OpcoesFolha,
   type SuporteNc,
+  textoMontagemDaFolha,
 } from './editor-calculo'
 
 export interface JanelaPlanoFolhaProps {
@@ -254,7 +255,7 @@ export default function JanelaPlanoFolha({
                       <Badge size="xs" variant="light" color="blue">Impressão</Badge>
                     </Group>
                   </Table.Td>
-                  <Table.Td><Text size="sm">{(folha.aproveitamento ?? folha.resultadoCalculo?.encaixe?.aproveitamento) ? `${folha.aproveitamento ?? folha.resultadoCalculo?.encaixe?.aproveitamento}x1` : '1x1'}</Text></Table.Td>
+                  <Table.Td><Text size="sm">{textoMontagemDaFolha(folha, '1x1')}</Text></Table.Td>
                   <Table.Td><Text size="sm">{textoFormato(folha.formatoFolhaLarguraMm, folha.formatoFolhaAlturaMm)}</Text></Table.Td>
                   <Table.Td>
                     {imp.maquinaId

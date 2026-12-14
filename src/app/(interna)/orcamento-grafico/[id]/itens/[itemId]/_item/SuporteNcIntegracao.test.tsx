@@ -90,6 +90,8 @@ describe('NC no Plano único (BlocoPlanoUnico)', () => {
       papelId: 'preco-nc',
       papelDescricao: 'Kraft NC 250',
       precoKg: 7.5,
+      // Escolher outro papel volta ao preço do cadastro (limpa o preço digitado).
+      precoKgManual: null,
       gramatura: 250,
     })
   })

@@ -10,7 +10,7 @@
 import { useEffect, useState } from 'react'
 import { Alert, Badge, Button, Checkbox, Group, Modal, NumberInput, Paper, Select, SimpleGrid, Stack, Text, TextInput } from '@mantine/core'
 
-import { coresDaImpressao, textoFormato, totalChapas, type CentroOpcao, type FolhaApi, type ImpressaoFolha } from './editor-calculo'
+import { coresDaImpressao, textoFormato, textoMontagemDaFolha, totalChapas, type CentroOpcao, type FolhaApi, type ImpressaoFolha } from './editor-calculo'
 
 export interface JanelaImpressaoPlanoProps {
   folha: FolhaApi
@@ -51,6 +51,8 @@ export default function JanelaImpressaoPlano({ folha, impressao, tiraRetira, cen
     digitado ?? (maquinaMudou ? '' : (calculado ?? ''))
   const digitado = (v: unknown) => (v != null && v !== '' ? <Badge size="xs" color="orange" variant="light">digitado</Badge> : null)
   const aproveitamento = folha.aproveitamento ?? folha.resultadoCalculo?.encaixe?.aproveitamento ?? null
+  // Montagem como foi digitada no item (ex.: 3x3), quando dá as mesmas peças por folha; senão N x 1.
+  const montagemTexto = textoMontagemDaFolha(folha)
 
   // Só grava como digitado o que difere do calculado (abrir e aplicar sem mexer não trava valores).
   const aplicar = () => {
@@ -106,7 +108,7 @@ export default function JanelaImpressaoPlano({ folha, impressao, tiraRetira, cen
             min={1}
             readOnly={ro}
           />
-          <TextInput label="Repetições" description="Montagem do plano" value={aproveitamento ? `${aproveitamento}x1` : '—'} readOnly />
+          <TextInput label="Repetições" description="Montagem do plano" value={montagemTexto} readOnly />
           <NumberInput
             label="Tempo de acerto (min)"
             description={desc(imp.tempoAcertoMin, calc.tempoAcertoMin) ? `${desc(imp.tempoAcertoMin, calc.tempoAcertoMin)} · ${hhmm(imp.tempoAcertoMin ?? calc.tempoAcertoMin)}` : undefined}
