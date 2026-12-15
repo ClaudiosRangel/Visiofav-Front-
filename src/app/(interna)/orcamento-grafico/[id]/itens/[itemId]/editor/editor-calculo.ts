@@ -80,6 +80,8 @@ export interface FolhaApi {
   apara: number | null
   /** Apara informativa calculada pelo servidor: 1 − (A × peças) ÷ C. */
   aparaCalculada?: number | null
+  /** Aviso de apara acima do limite (padrão 25%), como no sistema de referência. */
+  avisoApara?: string | null
   impressao: ImpressaoFolha[] | null
   opcoes: OpcoesFolha | null
   camposManuais: string[]

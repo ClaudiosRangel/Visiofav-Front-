@@ -8,10 +8,10 @@
  */
 import { useEffect, useMemo, useState } from 'react'
 import {
-  ActionIcon, Badge, Button, Checkbox, Divider, Group, Modal, NumberInput, Paper, SimpleGrid, Stack, Switch, Table, Tabs,
+  ActionIcon, Alert, Badge, Button, Checkbox, Divider, Group, Modal, NumberInput, Paper, SimpleGrid, Stack, Switch, Table, Tabs,
   Text, TextInput, Tooltip,
 } from '@mantine/core'
-import { IconArrowBackUp } from '@tabler/icons-react'
+import { IconAlertTriangle, IconArrowBackUp } from '@tabler/icons-react'
 import SeletorSuportePlano from '../_plano/SeletorSuportePlano'
 import JanelaImpressaoPlano from './JanelaImpressaoPlano'
 import { carregarCentros } from './carregar-centros'
@@ -225,6 +225,12 @@ export default function JanelaPlanoFolha({
             {manuais.has('formatoFolhaLarguraMm') && <Group mt={4}>{marca('formatoFolhaLarguraMm')}</Group>}
           </Paper>
         </SimpleGrid>
+
+        {folha.avisoApara ? (
+          <Alert color="yellow" variant="light" icon={<IconAlertTriangle size={18} />} title="Apara de papel" data-testid="aviso-apara">
+            {folha.avisoApara}
+          </Alert>
+        ) : null}
 
         <Paper withBorder p="sm" radius="md">
           <Group gap="lg" mb="xs">

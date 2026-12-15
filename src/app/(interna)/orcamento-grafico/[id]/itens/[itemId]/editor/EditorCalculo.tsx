@@ -235,6 +235,13 @@ export default function EditorCalculo({ orcamentoId, itemId }: { orcamentoId: st
                         {f.papel !== 'CAPA' && <Badge size="xs" variant="light">{ROTULO_PAPEL[f.papel]}</Badge>}
                         {f.alteradaNoEditor && <Badge size="xs" color="orange" variant="light">alterado</Badge>}
                         {f.opcoes?.naoCalcular && <Badge size="xs" color="gray">não calcula</Badge>}
+                        {f.avisoApara && (
+                          <Tooltip label={f.avisoApara} multiline w={320} withArrow>
+                            <Badge size="xs" color="yellow" variant="light">
+                              apara {f.aparaCalculada?.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%
+                            </Badge>
+                          </Tooltip>
+                        )}
                       </Group>
                     </Table.Td>
                     <Table.Td ta="right">{(f.tiragem ?? visao.item.tiragem).toLocaleString('pt-BR')}</Table.Td>
