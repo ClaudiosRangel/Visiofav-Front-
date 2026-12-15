@@ -274,12 +274,12 @@ export default function JanelaPlanoFolha({
                 atividadesDaFolha.map((a) => (
                   <Table.Tr key={a.id}>
                     <Table.Td><Text size="sm">{a.nome}</Text></Table.Td>
-                    <Table.Td><Text size="sm">{a.detalhes?.repeticoes ?? '1x1'}</Text></Table.Td>
+                    <Table.Td><Text size="sm">{a.detalhes?.repeticoes ?? a.calculado?.repeticoes ?? '1x1'}</Text></Table.Td>
                     <Table.Td><Text size="sm">{a.detalhes?.formatoCorte ?? textoFormato(folha.formatoFolhaLarguraMm, folha.formatoFolhaAlturaMm)}</Text></Table.Td>
                     <Table.Td><Text size="sm">{nomeCentro(a.detalhes?.centroProducaoId ?? a.centroPadraoId) ?? '—'}</Text></Table.Td>
                     <Table.Td><Text size="sm">—</Text></Table.Td>
                     <Table.Td><Text size="sm">—</Text></Table.Td>
-                    <Table.Td ta="right"><Text size="sm">{a.detalhes?.entradas ?? 1}</Text></Table.Td>
+                    <Table.Td ta="right"><Text size="sm">{a.detalhes?.entradas ?? a.calculado?.entradas ?? 1}</Text></Table.Td>
                     <Table.Td><Button size="compact-xs" variant="subtle" onClick={() => onDetalhes(a)}>Detalhes…</Button></Table.Td>
                   </Table.Tr>
                 ))
