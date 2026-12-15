@@ -36,6 +36,42 @@ function finito(v: number | null | undefined): v is number {
   return typeof v === 'number' && Number.isFinite(v)
 }
 
+type ResultadoParaMargem = {
+  custoProducao?: unknown
+  custoTotal?: unknown
+  margemReal?: unknown
+  cevPerc?: unknown
+  precificacao?: { margem?: { markup?: unknown } | null } | null
+} | null | undefined
+
+const n = (v: unknown): number | null => (v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v))
+
+/**
+ * Base do preço do item: o custo depois dos créditos (IPI do suporte) e do encargo financeiro
+ * (`custoTotal` do cálculo), sobre a qual o preço é formado. Sem ele, o custo de produção. Puro.
+ */
+export function baseDoPrecoDoItem(r: ResultadoParaMargem): number | null {
+  if (!r) return null
+  const ct = n(r.custoTotal)
+  if (ct != null && ct > 0) return ct
+  const cp = n(r.custoProducao)
+  return cp != null && cp > 0 ? cp : null
+}
+
+/**
+ * Margem de lucro do item (a do fechamento, sem os custos diretos de venda). `margemReal` do cálculo é
+ * (preço − custo) ÷ preço e já inclui o CEV; usar ela no gross-up somaria o CEV duas vezes. Puro.
+ */
+export function margemDeLucroDoItem(r: ResultadoParaMargem): number | null {
+  if (!r) return null
+  const markup = n(r.precificacao?.margem?.markup)
+  if (markup != null) return markup
+  const real = n(r.margemReal)
+  if (real == null) return null
+  const cev = n(r.cevPerc) ?? 0
+  return Math.max(0, Math.round((real - cev) * 100) / 100)
+}
+
 /** Resumo "custo · preço · CM%"; sem custo de produção positivo não há o que resumir (null). */
 export function resumoMargem(entrada: EntradaResumoMargem): ResumoMargem | null {
   if (!finito(entrada.baseCusto) || entrada.baseCusto <= 0) return null

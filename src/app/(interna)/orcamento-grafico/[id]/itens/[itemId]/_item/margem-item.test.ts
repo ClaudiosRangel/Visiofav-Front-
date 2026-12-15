@@ -2,7 +2,29 @@ import { describe, expect, it } from 'vitest'
 import fc from 'fast-check'
 
 import { previewFaixaMargem } from '../../../editor/previa-margem'
-import { resumoMargem } from './margem-item'
+import { baseDoPrecoDoItem, margemDeLucroDoItem, resumoMargem } from './margem-item'
+
+describe('margem e base do preço do item (orçamento 54 / cálculo 15308)', () => {
+  const r = {
+    custoProducao: 28625.99,
+    custoTotal: 28039.65,
+    margemReal: 45.72,
+    cevPerc: 15.72,
+    precificacao: { margem: { markup: 30 } },
+  }
+  it('usa o custo depois dos créditos e a margem de lucro do fechamento', () => {
+    expect(baseDoPrecoDoItem(r)).toBe(28039.65)
+    expect(margemDeLucroDoItem(r)).toBe(30)
+    const resumo = resumoMargem({ baseCusto: baseDoPrecoDoItem(r), cevPct: 15.72, margemAtualPct: margemDeLucroDoItem(r), quantidade: 60000 })
+    // mesmo preço do cálculo (R$ 51.657,43), não os R$ 74.237,53 de antes
+    expect(resumo?.preco).toBeCloseTo(51657.43, 0)
+  })
+  it('sem a composição do preço, tira o CEV da margem real; sem custo total usa o de produção', () => {
+    expect(margemDeLucroDoItem({ margemReal: 45.72, cevPerc: 15.72 })).toBe(30)
+    expect(baseDoPrecoDoItem({ custoProducao: 1000 })).toBe(1000)
+    expect(baseDoPrecoDoItem(null)).toBeNull()
+  })
+})
 
 describe('resumoMargem', () => {
   it('sem custo de produção positivo não há resumo', () => {

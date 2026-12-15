@@ -77,6 +77,7 @@ import GridPlanos from './GridPlanos'
 import TelaPlano from '../_plano/TelaPlano'
 import ComplementosDoItem, { type ValorComplementosItem } from './ComplementosDoItem'
 import MargemDoItem from './MargemDoItem'
+import { baseDoPrecoDoItem, margemDeLucroDoItem } from './margem-item'
 import { aplicarPreMarcadas, type AtividadeCadastro } from './acabamento-item'
 import { numeroParaTexto, type ValorFormato } from './formato-item'
 import { aplicarPadroesNoValor, leituraCalculada, leituraDoResultado } from './plano-unico-item'
@@ -135,7 +136,8 @@ function kpisDe(dados: Record<string, unknown> | null | undefined): KpisCalculo 
   return {
     custoTotal: numero(dados.custoProducao) ?? numero(dados.custoTotal),
     precoVenda: numero(dados.precoVenda),
-    margem: numero(dados.margemReal),
+    // Margem de lucro (como no fechamento), não (preço − custo) ÷ preço, que inclui o CEV.
+    margem: margemDeLucroDoItem(dados as never),
     precoUnitario: numero(dados.precoUnitario),
   }
 }
@@ -446,15 +448,11 @@ export default function TelaItem({ orcamentoId, itemId, linhaProdutoIdNovo = nul
   )
 
   const resultado = (resultadoCalculado ?? (itemCarregado?.resultadoCalculo as Record<string, unknown> | null) ?? null)
-  const baseCusto = useMemo(() => {
-    if (!resultado) return null
-    const cp = Number(resultado.custoProducao)
-    if (Number.isFinite(cp) && cp > 0) return cp
-    const ct = Number(resultado.custoTotal)
-    return Number.isFinite(ct) && ct > 0 ? ct : null
-  }, [resultado])
+  // Base do preço = custo depois do crédito de IPI e do encargo; margem = a de lucro (sem o CEV).
+  // Assim a prévia dá o mesmo preço do cálculo (antes somava o CEV duas vezes sobre o custo de produção).
+  const baseCusto = useMemo(() => baseDoPrecoDoItem(resultado as never), [resultado])
   const cevPct = resultado && Number.isFinite(Number(resultado.cevPerc)) ? Number(resultado.cevPerc) : null
-  const margemAtualPct = resultado && Number.isFinite(Number(resultado.margemReal)) ? Number(resultado.margemReal) : null
+  const margemAtualPct = margemDeLucroDoItem(resultado as never)
   const cmPerc =
     resultado && Number.isFinite(Number(resultado.contribuicaoMarginalPerc)) ? Number(resultado.contribuicaoMarginalPerc) : null
 
