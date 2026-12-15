@@ -35,7 +35,8 @@ export default function JanelaDetalhesAtividade({ atividade, nomePlano, editavel
 
   useEffect(() => {
     if (!atividade) return
-    carregarCentros().then(setCentros).catch(() => setCentros([]))
+    // O centro do cadastro da atividade entra mesmo inativo (é o centro de orçamento da atividade).
+    carregarCentros(atividade.centroPadraoId ? [atividade.centroPadraoId] : []).then(setCentros).catch(() => setCentros([]))
   }, [atividade])
 
   useEffect(() => {
@@ -73,8 +74,19 @@ export default function JanelaDetalhesAtividade({ atividade, nomePlano, editavel
         <SimpleGrid cols={2} spacing="xs">
           <Select
             label="Centro de produção"
-            placeholder={centros.find((c) => c.id === atividade.centroPadraoId)?.nome ?? 'Do cadastro da atividade'}
-            data={centros.filter((c) => !c.impressao).map((c) => ({ value: c.id, label: c.nome }))}
+            placeholder={
+              centros.find((c) => c.id === atividade.centroPadraoId)?.nome
+                ? `${centros.find((c) => c.id === atividade.centroPadraoId)!.nome} (do cadastro)`
+                : 'Do cadastro da atividade'
+            }
+            description={
+              d.centroProducaoId && atividade.centroPadraoId && d.centroProducaoId !== atividade.centroPadraoId
+                ? 'Diferente do cadastro da atividade: limpe para voltar ao centro do cadastro.'
+                : undefined
+            }
+            data={centros
+              .filter((c) => !c.impressao)
+              .map((c) => ({ value: c.id, label: c.id === atividade.centroPadraoId ? `${c.nome} (do cadastro)` : c.nome }))}
             value={d.centroProducaoId ?? null}
             onChange={(v) => set({ centroProducaoId: v })}
             searchable
