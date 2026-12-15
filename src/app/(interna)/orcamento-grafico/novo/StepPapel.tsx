@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   Stack, Text, Select, NumberInput, Group, Badge, Loader, Paper, SimpleGrid, Alert,
-  Button, Modal, TextInput, Table, ScrollArea, Center, ActionIcon, Tooltip,
+  Button, Modal, TextInput, Table, ScrollArea, Center, ActionIcon, Tooltip, Switch,
 } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
 import { IconLeaf, IconScale, IconStack2, IconAlertTriangle, IconScissors, IconX } from '@tabler/icons-react'
@@ -56,6 +56,35 @@ export function aplicarSuporteSelecionado(
   return suporte
     ? { suporteId: suporte.id, suporteNome: suporte.descricao, papelId: null, papelDescricao: '' }
     : { suporteId: null, suporteNome: '', papelId: null, papelDescricao: '' }
+}
+
+/** Papel informado: do cadastro (suporte + papel) ou avulso (descrição + preço). Puro. */
+export function papelPreenchido(
+  f: Pick<WizardFormData, 'suporteId' | 'papelId' | 'gramatura' | 'precoKg' | 'papelAvulso' | 'papelDescricao'>,
+): boolean {
+  if (!(f.gramatura > 0) || !(f.precoKg > 0)) return false
+  if (f.papelAvulso) return !!f.papelDescricao?.trim()
+  return !!f.suporteId && !!f.papelId
+}
+
+/**
+ * Liga/desliga o papel avulso (não cadastrado). Ligado: sai do cadastro (sem suporte/papel) e o preço
+ * passa a ser digitado; desligado: volta a escolher no cadastro. Puro.
+ */
+export function aplicarPapelAvulso(
+  ligar: boolean,
+  atual: Pick<WizardFormData, 'precoKg' | 'papelDescricao'>,
+): Partial<WizardFormData> {
+  if (ligar) {
+    return {
+      papelAvulso: true,
+      suporteId: null,
+      suporteNome: '',
+      papelId: null,
+      precoKgManual: atual.precoKg > 0 ? atual.precoKg : null,
+    }
+  }
+  return { papelAvulso: false, papelDescricao: '', precoKgManual: null, precoKg: 0 }
 }
 
 /** Atualização do formData ao escolher o preço do papel/gramatura. Função pura, usada pelo StepPapel e pelo botão NC. */
@@ -362,6 +391,24 @@ export default function StepPapel({ formData, updateForm }: Props) {
       {/* Botão "NC — Selecionar Modelo (GCad)" removido a pedido do usuário. O
           modal/lógica de GCad permanecem no código, mas sem ponto de entrada. */}
 
+      <Switch
+        label="Papel avulso (não cadastrado)"
+        description="Digite a descrição, a gramatura e o preço só para este orçamento. O cadastro não muda."
+        checked={!!formData.papelAvulso}
+        onChange={(e) => updateForm(aplicarPapelAvulso(e.currentTarget.checked, formData))}
+      />
+
+      {formData.papelAvulso ? (
+        <TextInput
+          label="Descrição do papel"
+          placeholder="Ex.: Stora Trambrite HS New 245"
+          value={formData.papelDescricao}
+          onChange={(e) => updateForm({ papelDescricao: e.currentTarget.value })}
+          maxLength={200}
+          required
+        />
+      ) : (
+      <>
       {/* Nível 1 — Suporte */}
       <Select
         label="Suporte (Papel/Cartão)"
@@ -412,6 +459,8 @@ export default function StepPapel({ formData, updateForm }: Props) {
           Este suporte não tem preço de papel vinculado. Cadastre o preço em Preços de
           Materiais (vinculando ao suporte) antes de prosseguir.
         </Alert>
+      )}
+      </>
       )}
 
       <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">

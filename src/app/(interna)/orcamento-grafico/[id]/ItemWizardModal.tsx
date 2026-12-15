@@ -26,7 +26,7 @@ import type { WizardFormData } from '../novo/page'
 import { extrairTiragensDasObservacoes } from '../novo/page'
 import StepTipo from '../novo/StepTipo'
 import StepMedidas from '../novo/StepMedidas'
-import StepPapel from '../novo/StepPapel'
+import StepPapel, { papelPreenchido } from '../novo/StepPapel'
 import StepCores from '../novo/StepCores'
 import StepAcabamentos from '../novo/StepAcabamentos'
 import StepItensDiversos from '../novo/StepItensDiversos'
@@ -102,7 +102,7 @@ export default function ItemWizardModal({ opened, onClose, orcamentoId, item, ob
         const params = (formData.tipoEmbalagem?.parametros as any[]) || []
         const medidasOk = params.filter((p: any) => p.obrigatorio).every((p: any) => formData.medidas[p.nome] > 0)
         // Em edição, o papel pode já estar resolvido no backend; não bloquear.
-        const papelOk = isEditing || (!!formData.suporteId && !!formData.papelId && formData.gramatura > 0 && formData.precoKg > 0)
+        const papelOk = isEditing || papelPreenchido(formData)
         return medidasOk && papelOk
       }
       case 1: return formData.cores.length > 0

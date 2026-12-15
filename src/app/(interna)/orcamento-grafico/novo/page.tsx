@@ -12,7 +12,7 @@ import { api } from '@/lib/api'
 import StepCliente from './StepCliente'
 import StepTipo from './StepTipo'
 import StepMedidas from './StepMedidas'
-import StepPapel from './StepPapel'
+import StepPapel, { papelPreenchido } from './StepPapel'
 import StepCores from './StepCores'
 import StepAcabamentos from './StepAcabamentos'
 import StepItensDiversos from './StepItensDiversos'
@@ -126,6 +126,8 @@ export interface WizardFormData {
   precoKg: number
   /** Preço do papel digitado pelo usuário para este item (vale sobre o cadastro). null = do cadastro. */
   precoKgManual?: number | null
+  /** Papel avulso: descrição, gramatura e preço digitados, sem papel do cadastro. */
+  papelAvulso?: boolean
   // Step 5 — Cores
   cores: CorItem[]
   // Step 6 — Acabamentos (legado: lista fixa; ricos: do cadastro Calcgraf)
@@ -521,7 +523,7 @@ export default function NovoOrcamentoGraficoPage() {
         if (!formData.tipoEmbalagemId) return false
         const params = (formData.tipoEmbalagem?.parametros as any[]) || []
         const medidasOk = params.filter((p: any) => p.obrigatorio).every((p: any) => formData.medidas[p.nome] > 0)
-        const papelOk = isEditing || (!!formData.suporteId && !!formData.papelId && formData.gramatura > 0 && formData.precoKg > 0)
+        const papelOk = isEditing || papelPreenchido(formData)
         return medidasOk && papelOk
       }
       case 2: return formData.cores.length > 0

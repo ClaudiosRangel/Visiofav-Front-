@@ -249,6 +249,8 @@ export function itemParaForm(
     gramatura: item.gramatura ? Number(item.gramatura) : 0,
     precoKg: precoKgCarregado,
     precoKgManual: precoManual > 0 ? precoManual : null,
+    // Papel avulso: sem papel e sem suporte do cadastro, com preço digitado.
+    papelAvulso: !item.papelId && !item.suporteId && precoManual > 0,
     cores: coresMapeadas,
     acabamentosRicos: (item.acabamentosRicos as any) ?? [],
     // R6 — materiais de acabamento computados no custo (reabrir item salvo)

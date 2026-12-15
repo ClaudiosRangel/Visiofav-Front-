@@ -62,6 +62,9 @@ function mensagemErro(err: unknown): string {
   return e?.response?.data?.message ?? 'Não foi possível gravar a tiragem.'
 }
 
+/** Faixas de margem do pré-cálculo (10 / 20 / 30%). */
+const MARGENS_RAPIDAS = [10, 20, 30] as const
+
 const numeroDigitado = (s: string) => Number(s.replace('R$', '').trim().replace(/\./g, '').replace(',', '.'))
 
 /** Permissão do usuário para digitar o valor (Orçamento → Permissões). */
@@ -190,15 +193,35 @@ export default function TiragensItemEditaveis({ orcamentoId, itens, itemInicialI
                 <Table.Td ta="right"><Text size="sm">{formatarMoeda(l.custoProducao)}</Text></Table.Td>
                 <Table.Td ta="right">
                   {podeEditar ? (
-                    <NumberInput
-                      key={`m-${l.quantidade}-${l.margemPerc}`}
-                      size="xs" w={100} ml="auto" decimalScale={2} decimalSeparator="," thousandSeparator="."
-                      defaultValue={l.margemPerc ?? undefined}
-                      disabled={gravando === l.quantidade}
-                      aria-label={`Margem da tiragem ${l.quantidade}`}
-                      onBlur={(e) => void gravar(l, { tipo: 'margem', margem: numeroDigitado(e.currentTarget.value) })}
-                      onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
-                    />
+                    <Stack gap={2} align="flex-end">
+                      <NumberInput
+                        key={`m-${l.quantidade}-${l.margemPerc}`}
+                        size="xs" w={100} decimalScale={2} decimalSeparator="," thousandSeparator="."
+                        defaultValue={l.margemPerc ?? undefined}
+                        disabled={gravando === l.quantidade}
+                        aria-label={`Margem da tiragem ${l.quantidade}`}
+                        onBlur={(e) => void gravar(l, { tipo: 'margem', margem: numeroDigitado(e.currentTarget.value) })}
+                        onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
+                      />
+                      {/* Faixas padrão: um clique define a margem da tiragem. */}
+                      <Group gap={2} wrap="nowrap">
+                        {MARGENS_RAPIDAS.map((m) => {
+                          const atual = l.margemPerc != null && Math.abs(l.margemPerc - m) < 0.005 && !l.digitado
+                          return (
+                            <Button
+                              key={m}
+                              size="compact-xs"
+                              variant={atual ? 'filled' : 'light'}
+                              disabled={gravando === l.quantidade || atual}
+                              onClick={() => void gravar(l, { tipo: 'margem', margem: m })}
+                              aria-label={`Usar margem de ${m}% na tiragem ${l.quantidade}`}
+                            >
+                              {m}%
+                            </Button>
+                          )
+                        })}
+                      </Group>
+                    </Stack>
                   ) : (
                     <Text size="sm">{formatarPercentual2(l.margemPerc)}</Text>
                   )}
