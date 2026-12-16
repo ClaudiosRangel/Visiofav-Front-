@@ -63,6 +63,25 @@ export function useInativarRepresentante() {
   })
 }
 
+export interface ResultadoConvite {
+  canal: 'EMAIL' | 'WHATSAPP'
+  email: string
+  senhaTemporaria: string
+  texto: string
+  whatsappUrl?: string
+}
+
+export function useEnviarConvite() {
+  const qc = useQueryClient()
+  return useMutation<ResultadoConvite, Error, { id: string; canal: 'EMAIL' | 'WHATSAPP'; telefone?: string }>({
+    mutationFn: async ({ id, canal, telefone }) => {
+      const { data } = await api.post(`/portal-rep/admin/representantes/${id}/convite`, { canal, telefone })
+      return data
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: [QUERY_KEY] }),
+  })
+}
+
 export function useResetarSenha() {
   const qc = useQueryClient()
   return useMutation<ResetarSenhaResponse, Error, string>({

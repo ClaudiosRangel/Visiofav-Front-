@@ -16,7 +16,7 @@ import {
   Title,
 } from '@mantine/core'
 import { notifications } from '@mantine/notifications'
-import { IconArrowLeft, IconCheck, IconCircleCheck, IconTrash, IconX } from '@tabler/icons-react'
+import { IconArrowLeft, IconCheck, IconCircleCheck, IconEdit, IconTrash, IconX } from '@tabler/icons-react'
 import {
   usePortalRepOrcamentoDetalhe,
   useCancelarSolicitacao,
@@ -30,6 +30,7 @@ import AmostrasRepSection from '@/components/portal-rep/AmostrasRepSection'
 import LinkAprovacaoRepSection from '@/components/portal-rep/LinkAprovacaoRepSection'
 import { CartaoChatComercial } from '@/components/portal-rep/ConversasPortalRep'
 import PropostaRepSection from '@/components/portal-rep/PropostaRepSection'
+import EditarSolicitacaoModal from '@/components/portal-rep/EditarSolicitacaoModal'
 import type { StatusSolicitacao } from '@/data/hooks/portal-rep-app/types'
 
 const STATUS_COLORS: Record<StatusSolicitacao, string> = {
@@ -61,6 +62,7 @@ export default function OrcamentoDetalhePage() {
   const { data: solicitacao, isLoading } = usePortalRepOrcamentoDetalhe(id)
   const cancelarMutation = useCancelarSolicitacao()
   const [confirmOpen, setConfirmOpen] = useState(false)
+  const [editarOpen, setEditarOpen] = useState(false)
 
   const exibirPrecos = solicitacao
     ? STATUS_COM_PRECO.includes(solicitacao.status)
@@ -149,6 +151,7 @@ export default function OrcamentoDetalhePage() {
         <Title order={3}>Detalhe do Orçamento</Title>
       </Group>
 
+      <EditarSolicitacaoModal solicitacao={solicitacao as never} aberto={editarOpen} onFechar={() => setEditarOpen(false)} />
       {/* Card com informações gerais */}
       <Card padding="md">
         <Stack gap="sm">
@@ -182,9 +185,16 @@ export default function OrcamentoDetalhePage() {
       {/* Card com dados da solicitação */}
       <Card padding="md">
         <Stack gap="sm">
-          <Text fw={600} size="sm">
-            Dados da Solicitação
-          </Text>
+          <Group justify="space-between" align="center">
+            <Text fw={600} size="sm">
+              Dados da Solicitação
+            </Text>
+            {(solicitacao.status === 'PENDENTE' || solicitacao.status === 'EM_ORCAMENTO') && (
+              <Button size="xs" variant="light" leftSection={<IconEdit size={14} />} onClick={() => setEditarOpen(true)}>
+                Alterar
+              </Button>
+            )}
+          </Group>
 
           {solicitacao.produtoNome?.trim() && (
             <div>

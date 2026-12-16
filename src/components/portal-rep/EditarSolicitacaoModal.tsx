@@ -1,0 +1,135 @@
+'use client'
+/**
+ * O representante altera a própria solicitação enquanto o orçamento ainda não foi precificado.
+ * Só os campos alterados são enviados; o Comercial é avisado no setor Orçamento e no Pedido/Proposta.
+ */
+import { useEffect, useMemo, useState } from 'react'
+import { Alert, Button, Group, Modal, Stack, Switch, Text, TextInput, Textarea } from '@mantine/core'
+import { useMediaQuery } from '@mantine/hooks'
+import { notifications } from '@mantine/notifications'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { portalRepApi } from '@/data/hooks/portal-rep-app/portal-rep-api'
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Sol = Record<string, any>
+
+const CAMPOS_TEXTO: Array<{ chave: string; rotulo: string; area?: boolean; dica?: string }> = [
+  { chave: 'produtoNome', rotulo: 'Produto' },
+  { chave: 'tipoEmbalagem', rotulo: 'Tipo de embalagem' },
+  { chave: 'quantidade', rotulo: 'Quantidade' },
+  { chave: 'tiragensTexto', rotulo: 'Tiragens', dica: 'Ex.: 10000, 15000, 25000' },
+  { chave: 'medidasTexto', rotulo: 'Medidas (C x L x A)' },
+  { chave: 'cartao', rotulo: 'Cartão' },
+  { chave: 'gramaturaTexto', rotulo: 'Gramatura' },
+  { chave: 'variacoesArte', rotulo: 'Cores / variações de arte' },
+  { chave: 'acabamentos', rotulo: 'Acabamentos', area: true },
+  { chave: 'acondicionamento', rotulo: 'Acondicionamento' },
+  { chave: 'quantidadePorVolume', rotulo: 'Quantidade por volume' },
+]
+
+const CAMPOS_AREA: Array<{ chave: string; rotulo: string }> = [
+  { chave: 'alteracaoImpressao', rotulo: 'Alteração na impressão' },
+  { chave: 'explicacaoArte', rotulo: 'Explicação da arte' },
+  { chave: 'discriminacao', rotulo: 'Discriminação' },
+  { chave: 'observacoes', rotulo: 'Observações' },
+]
+
+function inicial(sol: Sol): Record<string, string> {
+  const v: Record<string, string> = {}
+  for (const c of [...CAMPOS_TEXTO, ...CAMPOS_AREA]) v[c.chave] = sol[c.chave] == null ? '' : String(sol[c.chave])
+  v.dataEntrega = sol.dataEntrega ? String(sol.dataEntrega).slice(0, 10) : ''
+  v.entregaEndereco = sol.entregaEndereco ?? ''
+  return v
+}
+
+export default function EditarSolicitacaoModal({
+  solicitacao, aberto, onFechar,
+}: { solicitacao: Sol; aberto: boolean; onFechar: () => void }) {
+  const celular = useMediaQuery('(max-width: 48em)')
+  const qc = useQueryClient()
+  const base = useMemo(() => inicial(solicitacao), [solicitacao])
+  const baseMesmoEnd = solicitacao.entregaMesmoEndereco !== false
+  const [v, setV] = useState<Record<string, string>>(base)
+  const [mesmoEnd, setMesmoEnd] = useState(baseMesmoEnd)
+  const [erro, setErro] = useState<string | null>(null)
+
+  useEffect(() => { if (aberto) { setV(base); setMesmoEnd(baseMesmoEnd); setErro(null) } }, [aberto, base, baseMesmoEnd])
+
+  const salvar = useMutation({
+    mutationFn: async (corpo: Record<string, unknown>) => {
+      const { data } = await portalRepApi.patch(`/solicitacoes-orcamento/${solicitacao.id}`, corpo)
+      return data as { alterados: number }
+    },
+    onSuccess: (r) => {
+      qc.invalidateQueries({ queryKey: ['portal-rep-solicitacoes-orcamento'] })
+      notifications.show({
+        message: r.alterados ? 'Alterações salvas. O Comercial foi avisado.' : 'Nada foi alterado.',
+        color: r.alterados ? 'green' : 'gray',
+      })
+      onFechar()
+    },
+    onError: (e: unknown) => {
+      const m = (e as { response?: { data?: { message?: string } } })?.response?.data?.message
+      setErro(m || 'Não foi possível salvar. Tente novamente.')
+    },
+  })
+
+  function set(k: string, val: string) { setV((a) => ({ ...a, [k]: val })) }
+
+  function enviar() {
+    setErro(null)
+    const corpo: Record<string, unknown> = {}
+    for (const k of Object.keys(base)) {
+      if (v[k] === base[k]) continue
+      if (k === 'quantidade') {
+        const n = Number(v[k].replace(/\./g, '').replace(',', '.'))
+        if (!Number.isFinite(n) || n <= 0) { setErro('Informe uma quantidade válida.'); return }
+        corpo[k] = n
+      } else if (k === 'tipoEmbalagem') {
+        if (!v[k].trim()) { setErro('Informe o tipo de embalagem.'); return }
+        corpo[k] = v[k].trim()
+      } else {
+        corpo[k] = v[k].trim() === '' ? null : v[k].trim()
+      }
+    }
+    if (mesmoEnd !== baseMesmoEnd) corpo.entregaMesmoEndereco = mesmoEnd
+    if (!mesmoEnd && v.entregaEndereco !== base.entregaEndereco) corpo.entregaEndereco = v.entregaEndereco.trim() || null
+    if (!mesmoEnd && !(v.entregaEndereco || '').trim()) { setErro('Informe o endereço de entrega.'); return }
+    if (Object.keys(corpo).length === 0) { onFechar(); return }
+    salvar.mutate(corpo)
+  }
+
+  return (
+    <Modal opened={aberto} onClose={onFechar} title="Alterar orçamento" size="lg" fullScreen={!!celular} centered>
+      <Stack gap="sm">
+        <Alert color="blue" variant="light" p="xs">
+          <Text size="xs">
+            Altere só o que mudou. Ao salvar, o Comercial recebe um aviso no Orçamento e no Pedido/Proposta com o que foi alterado.
+          </Text>
+        </Alert>
+        {CAMPOS_TEXTO.map((c) =>
+          c.area ? (
+            <Textarea key={c.chave} label={c.rotulo} autosize minRows={2} value={v[c.chave]} onChange={(e) => set(c.chave, e.currentTarget.value)} />
+          ) : (
+            <TextInput key={c.chave} label={c.rotulo} description={c.dica} value={v[c.chave]}
+              inputMode={c.chave === 'quantidade' ? 'numeric' : undefined}
+              onChange={(e) => set(c.chave, e.currentTarget.value)} />
+          ),
+        )}
+        <TextInput label="Data de entrega desejada" type="date" value={v.dataEntrega} onChange={(e) => set('dataEntrega', e.currentTarget.value)} />
+        <Switch label="Entregar no mesmo endereço do cliente" checked={mesmoEnd} onChange={(e) => setMesmoEnd(e.currentTarget.checked)} />
+        {!mesmoEnd && (
+          <Textarea label="Endereço de entrega" autosize minRows={2} value={v.entregaEndereco} onChange={(e) => set('entregaEndereco', e.currentTarget.value)} />
+        )}
+        {CAMPOS_AREA.map((c) => (
+          <Textarea key={c.chave} label={c.rotulo} autosize minRows={2} maxLength={4000} value={v[c.chave]} onChange={(e) => set(c.chave, e.currentTarget.value)} />
+        ))}
+        {erro && <Alert color="red" p="xs">{erro}</Alert>}
+        <Group justify="flex-end" gap="sm" mt="xs">
+          <Button variant="default" onClick={onFechar}>Cancelar</Button>
+          <Button loading={salvar.isPending} onClick={enviar}>Salvar alterações</Button>
+        </Group>
+      </Stack>
+    </Modal>
+  )
+}

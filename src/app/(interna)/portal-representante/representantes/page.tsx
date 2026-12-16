@@ -8,7 +8,7 @@ import {
 } from '@mantine/core'
 import {
   IconPlus, IconRefresh, IconEdit, IconUserOff, IconKey, IconAlertTriangle,
-  IconCopy, IconCheck,
+  IconCopy, IconCheck, IconSend, IconMail, IconBrandWhatsapp,
 } from '@tabler/icons-react'
 import { notifications } from '@mantine/notifications'
 import { usePerfilOuModuloGuard } from '@/hooks/usePerfilOuModuloGuard'
@@ -19,6 +19,8 @@ import {
   useVendedoresDisponiveis,
   useInativarRepresentante,
   useResetarSenha,
+  useEnviarConvite,
+  type ResultadoConvite,
 } from '@/data/hooks/portal-representante/useRepresentantes'
 import { statusRepresentanteColors } from '@/data/hooks/portal-representante/types'
 import type { Representante } from '@/data/hooks/portal-representante/types'
@@ -60,6 +62,38 @@ export default function RepresentantesPage() {
   const editarRepresentante = useEditarRepresentante()
   const inativar = useInativarRepresentante()
   const resetarSenha = useResetarSenha()
+  const enviarConvite = useEnviarConvite()
+  const [conviteRep, setConviteRep] = useState<Representante | null>(null)
+  const [conviteTel, setConviteTel] = useState('')
+  const [conviteErro, setConviteErro] = useState<string | null>(null)
+  const [conviteResultado, setConviteResultado] = useState<ResultadoConvite | null>(null)
+
+  function abrirConvite(rep: Representante) {
+    setConviteRep(rep); setConviteTel(''); setConviteErro(null); setConviteResultado(null)
+  }
+  function fecharConvite() { setConviteRep(null); setConviteResultado(null); setConviteErro(null) }
+  function mandarConvite(canal: 'EMAIL' | 'WHATSAPP') {
+    if (!conviteRep) return
+    setConviteErro(null)
+    enviarConvite.mutate(
+      { id: conviteRep.id, canal, telefone: canal === 'WHATSAPP' ? conviteTel : undefined },
+      {
+        onSuccess: (r) => {
+          setConviteResultado(r)
+          if (canal === 'WHATSAPP' && r.whatsappUrl) window.open(r.whatsappUrl, '_blank', 'noopener')
+          else notifications.show({ title: 'Convite enviado', message: `E-mail enviado para ${r.email}.`, color: 'green' })
+        },
+        onError: (err: any) => {
+          const d = err?.response?.data
+          setConviteErro(d?.message || 'Não foi possível enviar o convite.')
+          // Falha no e-mail: a senha já foi trocada; mostra para repassar por outro meio.
+          if (d?.senhaTemporaria) {
+            setConviteResultado({ canal, email: conviteRep.email, senhaTemporaria: d.senhaTemporaria, texto: d.texto ?? '' })
+          }
+        },
+      },
+    )
+  }
 
   const items = representantes || []
 
@@ -302,6 +336,13 @@ export default function RepresentantesPage() {
                           </ActionIcon>
                         </Tooltip>
                       )}
+                      {rep.status === 'ATIVO' && (
+                        <Tooltip label="Enviar convite (e-mail ou WhatsApp)">
+                          <ActionIcon variant="subtle" color="teal" onClick={() => abrirConvite(rep)} aria-label="Enviar convite">
+                            <IconSend size={18} />
+                          </ActionIcon>
+                        </Tooltip>
+                      )}
                       <Tooltip label="Resetar Senha">
                         <ActionIcon variant="subtle" color="orange" onClick={() => handleResetarSenha(rep)} disabled={resetarSenha.isPending}>
                           <IconKey size={18} />
@@ -323,6 +364,43 @@ export default function RepresentantesPage() {
         )}
       </Card>
 
+      <Modal opened={!!conviteRep} onClose={fecharConvite} title="Enviar convite de primeiro acesso" centered>
+        {conviteRep && (
+          <Stack gap="sm">
+            <Text size="sm">
+              Envia para <b>{conviteRep.vendedorNome}</b> o link do portal, o usuário (<b>{conviteRep.email}</b>) e uma
+              senha provisória, com a logo da empresa. Cada envio gera uma <b>nova senha</b>, e a anterior deixa de valer.
+            </Text>
+            <Button leftSection={<IconMail size={16} />} loading={enviarConvite.isPending} onClick={() => mandarConvite('EMAIL')}>
+              Enviar por e-mail
+            </Button>
+            <TextInput
+              label="WhatsApp do representante" placeholder="(24) 99999-0000"
+              value={conviteTel} onChange={(e) => setConviteTel(e.currentTarget.value)}
+            />
+            <Button color="green" variant="light" leftSection={<IconBrandWhatsapp size={16} />}
+              loading={enviarConvite.isPending} disabled={!conviteTel.trim()} onClick={() => mandarConvite('WHATSAPP')}>
+              Abrir no WhatsApp com a mensagem pronta
+            </Button>
+            {conviteErro && <Text size="sm" c="red">{conviteErro}</Text>}
+            {conviteResultado && (
+              <Card withBorder p="sm">
+                <Text size="xs" c="dimmed">Senha provisória gerada (só aparece agora)</Text>
+                <Group justify="space-between" wrap="nowrap">
+                  <Text ff="monospace" fw={700}>{conviteResultado.senhaTemporaria}</Text>
+                  <CopyButton value={conviteResultado.texto || conviteResultado.senhaTemporaria}>
+                    {({ copied, copy }) => (
+                      <Button size="xs" variant="default" onClick={copy} leftSection={copied ? <IconCheck size={14} /> : <IconCopy size={14} />}>
+                        {copied ? 'Copiado' : 'Copiar mensagem'}
+                      </Button>
+                    )}
+                  </CopyButton>
+                </Group>
+              </Card>
+            )}
+          </Stack>
+        )}
+      </Modal>
       {/* Modal de Criação de Representante */}
       <Modal
         opened={modalCriar}
