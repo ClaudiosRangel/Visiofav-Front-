@@ -42,17 +42,26 @@ export function ParceiroAutocomplete({ tipo, value, onChange }: Props) {
   })
 
   const registros = (data?.data ?? []) as any[]
-  const options = registros.map((r) => ({ value: r.id, label: r.razaoSocial || r.nomeFantasia || r.nome }))
+  // O parceiro vinculado pode estar fora dos 100 primeiros da lista: busca pelo id para exibir o nome.
+  const foraDaLista = !livre && !!value.parceiroId && !registros.some((r) => r.id === value.parceiroId)
+  const { data: vinculado } = useQuery<any>({
+    queryKey: [`${tipo}-por-id`, value.parceiroId],
+    enabled: foraDaLista && !!data,
+    retry: false,
+    queryFn: async () => { const { data } = await api.get(`${endpoint}/${value.parceiroId}`); return data },
+  })
+  const todos = vinculado && foraDaLista ? [...registros, vinculado] : registros
+  const options = todos.map((r) => ({ value: r.id, label: r.razaoSocial || r.nomeFantasia || r.nome }))
 
   // Sincroniza o texto exibido com o parceiro já vinculado (ex.: ao editar um
   // título que já tem fornecedor). Sem isso o campo aparece vazio na edição.
   useEffect(() => {
-    if (!livre && value.parceiroId && registros.length > 0) {
+    if (!livre && value.parceiroId && options.length > 0) {
       const achado = options.find((o) => o.value === value.parceiroId)
       if (achado && busca !== achado.label) setBusca(achado.label)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [value.parceiroId, registros.length, livre])
+  }, [value.parceiroId, options.length, livre])
 
   // Sincroniza os campos livres quando o value muda (ex.: reabrir edição)
   useEffect(() => {
