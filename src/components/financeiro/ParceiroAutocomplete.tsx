@@ -86,7 +86,8 @@ export function ParceiroAutocomplete({ tipo, value, onChange }: Props) {
           <Autocomplete
             style={{ flex: 1 }}
             placeholder={`Buscar ${tipo}...`}
-            data={options.map((o) => o.label)}
+            // O Mantine 7 lança erro com opções repetidas; cadastros com a mesma razão social são comuns.
+            data={Array.from(new Set(options.map((o) => o.label).filter(Boolean)))}
             value={busca}
             onChange={(label) => {
               setBusca(label)
