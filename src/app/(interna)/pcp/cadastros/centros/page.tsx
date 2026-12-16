@@ -22,7 +22,7 @@ export default function CentrosProducaoPage() {
   const [mostrarInativos, setMostrarInativos] = useState(false)
   const [modalAberto, setModalAberto] = useState(false)
   const [editando, setEditando] = useState<any>(null)
-  const [form, setForm] = useState({ codigo: '', descricao: '', tipo: 'MAQUINA', tipoProcessoId: null as string | null, turnoProducaoId: null as string | null, capacidadeHora: 0, custoHora: 0, velocidade: 0, unidadeVelocidade: null as string | null, formatoFolhaLargura: 0, formatoFolhaAltura: 0, formatoMinLarguraMm: 0, formatoMinAlturaMm: 0, formatoMaxLarguraMm: 0, formatoMaxAlturaMm: 0, pincaMm: 0, acertoPorCorMin: 0, tempoSetupMin: 0, acertoPorEntradaMin: 0, acertoEntradaVernizMin: 0, disponivelProgramacao: true, disponivelQuadroProducao: true, permiteProducaoSimultanea: false, modoContagem: 'QUANTIDADE', contadorZeraDiariamente: false })
+  const [form, setForm] = useState({ codigo: '', descricao: '', tipo: 'MAQUINA', tipoProcessoId: null as string | null, turnoProducaoId: null as string | null, capacidadeHora: 0, custoHora: 0, velocidade: 0, unidadeVelocidade: null as string | null, formatoFolhaLargura: 0, formatoFolhaAltura: 0, formatoMinLarguraMm: 0, formatoMinAlturaMm: 0, formatoMaxLarguraMm: 0, formatoMaxAlturaMm: 0, pincaMm: 0, acertoPorCorMin: 0, tempoSetupMin: 0, acertoPorEntradaMin: 0, acertoEntradaVernizMin: 0, tempoMinimoProducaoMin: 0, disponivelProgramacao: true, disponivelQuadroProducao: true, permiteProducaoSimultanea: false, modoContagem: 'QUANTIDADE', contadorZeraDiariamente: false })
 
   async function carregar() {
     setLoading(true)
@@ -42,8 +42,8 @@ export default function CentrosProducaoPage() {
 
   useEffect(() => { carregar() }, [mostrarInativos])
 
-  function abrirNovo() { setEditando(null); setForm({ codigo: '', descricao: '', tipo: 'MAQUINA', tipoProcessoId: null, turnoProducaoId: null, capacidadeHora: 0, custoHora: 0, velocidade: 0, unidadeVelocidade: null, formatoFolhaLargura: 0, formatoFolhaAltura: 0, formatoMinLarguraMm: 0, formatoMinAlturaMm: 0, formatoMaxLarguraMm: 0, formatoMaxAlturaMm: 0, pincaMm: 0, acertoPorCorMin: 0, tempoSetupMin: 0, acertoPorEntradaMin: 0, acertoEntradaVernizMin: 0, disponivelProgramacao: true, disponivelQuadroProducao: true, permiteProducaoSimultanea: false, modoContagem: 'QUANTIDADE', contadorZeraDiariamente: false }); setModalAberto(true) }
-  function abrirEdicao(item: any) { setEditando(item); setForm({ codigo: item.codigo, descricao: item.descricao, tipo: item.tipo, tipoProcessoId: item.tipoProcessoId || null, turnoProducaoId: item.turnoProducaoId || null, capacidadeHora: Number(item.capacidadeHora) || 0, custoHora: Number(item.custoHora) || 0, velocidade: Number(item.velocidade) || 0, unidadeVelocidade: item.unidadeVelocidade || null, formatoFolhaLargura: Number(item.formatoFolhaLargura) || 0, formatoFolhaAltura: Number(item.formatoFolhaAltura) || 0, formatoMinLarguraMm: Number(item.formatoMinLarguraMm) || 0, formatoMinAlturaMm: Number(item.formatoMinAlturaMm) || 0, formatoMaxLarguraMm: Number(item.formatoMaxLarguraMm) || 0, formatoMaxAlturaMm: Number(item.formatoMaxAlturaMm) || 0, pincaMm: Number(item.pincaMm) || 0, acertoPorCorMin: Number(item.acertoPorCorMin) || 0, tempoSetupMin: Number(item.tempoSetupMin) || 0, acertoPorEntradaMin: Number(item.acertoPorEntradaMin) || 0, acertoEntradaVernizMin: Number(item.acertoEntradaVernizMin) || 0, disponivelProgramacao: item.disponivelProgramacao ?? true, disponivelQuadroProducao: item.disponivelQuadroProducao ?? true, permiteProducaoSimultanea: item.permiteProducaoSimultanea ?? false, modoContagem: item.modoContagem || 'QUANTIDADE', contadorZeraDiariamente: item.contadorZeraDiariamente ?? false }); setModalAberto(true) }
+  function abrirNovo() { setEditando(null); setForm({ codigo: '', descricao: '', tipo: 'MAQUINA', tipoProcessoId: null, turnoProducaoId: null, capacidadeHora: 0, custoHora: 0, velocidade: 0, unidadeVelocidade: null, formatoFolhaLargura: 0, formatoFolhaAltura: 0, formatoMinLarguraMm: 0, formatoMinAlturaMm: 0, formatoMaxLarguraMm: 0, formatoMaxAlturaMm: 0, pincaMm: 0, acertoPorCorMin: 0, tempoSetupMin: 0, acertoPorEntradaMin: 0, acertoEntradaVernizMin: 0, tempoMinimoProducaoMin: 0, disponivelProgramacao: true, disponivelQuadroProducao: true, permiteProducaoSimultanea: false, modoContagem: 'QUANTIDADE', contadorZeraDiariamente: false }); setModalAberto(true) }
+  function abrirEdicao(item: any) { setEditando(item); setForm({ codigo: item.codigo, descricao: item.descricao, tipo: item.tipo, tipoProcessoId: item.tipoProcessoId || null, turnoProducaoId: item.turnoProducaoId || null, capacidadeHora: Number(item.capacidadeHora) || 0, custoHora: Number(item.custoHora) || 0, velocidade: Number(item.velocidade) || 0, unidadeVelocidade: item.unidadeVelocidade || null, formatoFolhaLargura: Number(item.formatoFolhaLargura) || 0, formatoFolhaAltura: Number(item.formatoFolhaAltura) || 0, formatoMinLarguraMm: Number(item.formatoMinLarguraMm) || 0, formatoMinAlturaMm: Number(item.formatoMinAlturaMm) || 0, formatoMaxLarguraMm: Number(item.formatoMaxLarguraMm) || 0, formatoMaxAlturaMm: Number(item.formatoMaxAlturaMm) || 0, pincaMm: Number(item.pincaMm) || 0, acertoPorCorMin: Number(item.acertoPorCorMin) || 0, tempoSetupMin: Number(item.tempoSetupMin) || 0, acertoPorEntradaMin: Number(item.acertoPorEntradaMin) || 0, acertoEntradaVernizMin: Number(item.acertoEntradaVernizMin) || 0, tempoMinimoProducaoMin: Number(item.tempoMinimoProducaoMin) || 0, disponivelProgramacao: item.disponivelProgramacao ?? true, disponivelQuadroProducao: item.disponivelQuadroProducao ?? true, permiteProducaoSimultanea: item.permiteProducaoSimultanea ?? false, modoContagem: item.modoContagem || 'QUANTIDADE', contadorZeraDiariamente: item.contadorZeraDiariamente ?? false }); setModalAberto(true) }
 
   async function salvar() {
     if (!form.tipoProcessoId) {
@@ -278,6 +278,14 @@ export default function CentrosProducaoPage() {
               description="Passada só de verniz. Vazio = igual ao acerto por entrada"
               value={form.acertoEntradaVernizMin}
               onChange={(v) => setForm({ ...form, acertoEntradaVernizMin: typeof v === 'number' ? v : 0 })}
+              min={0}
+              decimalScale={2}
+            />
+            <NumberInput
+              label="Tempo mínimo de produção (min)"
+              description="Orçamento: a produção (sem o acerto) nunca fica abaixo deste tempo. Vazio = sem mínimo"
+              value={form.tempoMinimoProducaoMin}
+              onChange={(v) => setForm({ ...form, tempoMinimoProducaoMin: typeof v === 'number' ? v : 0 })}
               min={0}
               decimalScale={2}
             />
