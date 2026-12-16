@@ -54,6 +54,9 @@ export default function EditarSolicitacaoModal({
   const [mesmoEnd, setMesmoEnd] = useState(baseMesmoEnd)
   const [erro, setErro] = useState<string | null>(null)
   const fracionada = String(solicitacao.tipoEntrega || '').toUpperCase() === 'FRACIONADA'
+  // Na repetição o produto não muda: só impressão, quantidade e entrega.
+  const repeticao = String(solicitacao.tipoPedido || '').toUpperCase() === 'REPETICAO'
+  const camposVisiveis = repeticao ? CAMPOS_TEXTO.filter((c) => ['quantidade', 'tiragensTexto', 'variacoesArte'].includes(c.chave)) : CAMPOS_TEXTO
   const entregasBase = useMemo<EntregaLinha[]>(
     () => (Array.isArray(solicitacao.entregasProgramadas) && solicitacao.entregasProgramadas.length
       ? solicitacao.entregasProgramadas.map((e: { data: string; quantidade: number }) => ({ data: String(e.data).slice(0, 10), quantidade: Number(e.quantidade) }))
@@ -67,14 +70,18 @@ export default function EditarSolicitacaoModal({
   const salvar = useMutation({
     mutationFn: async (corpo: Record<string, unknown>) => {
       const { data } = await portalRepApi.patch(`/solicitacoes-orcamento/${solicitacao.id}`, corpo)
-      return data as { alterados: number }
+      return data as { alterados: number; pendente?: boolean }
     },
     onSuccess: (r) => {
       qc.invalidateQueries({ queryKey: ['portal-rep-solicitacoes-orcamento'] })
       notifications.show({
-        message: r.alterados ? 'Alterações salvas. O Comercial foi avisado.' : 'Nada foi alterado.',
-        color: r.alterados ? 'green' : 'gray',
+        message: r.pendente
+          ? 'Alteração enviada. O orçamento já está em andamento, então o Comercial precisa aceitar. Você será avisado da resposta.'
+          : r.alterados ? 'Alterações salvas. O Comercial foi avisado.' : 'Nada foi alterado.',
+        color: r.pendente ? 'orange' : r.alterados ? 'green' : 'gray',
+        autoClose: r.pendente ? 9000 : 5000,
       })
+      qc.invalidateQueries({ queryKey: ['portal-rep-alteracoes'] })
       onFechar()
     },
     onError: (e: unknown) => {
@@ -120,10 +127,15 @@ export default function EditarSolicitacaoModal({
       <Stack gap="sm">
         <Alert color="blue" variant="light" p="xs">
           <Text size="xs">
-            Altere só o que mudou. Ao salvar, o Comercial recebe um aviso no Orçamento e no Pedido/Proposta com o que foi alterado.
+            Altere só o que mudou. Se o orçamento ainda não começou, a mudança vale na hora. Se já começou, o Comercial precisa aceitar e você é avisado da resposta.
           </Text>
         </Alert>
-        {CAMPOS_TEXTO.map((c) =>
+        {repeticao && (
+          <Alert color="yellow" variant="light" p="xs">
+            <Text size="xs">Pedido de repetição: material, medidas e acabamentos ficam como no pedido original. Só impressão, quantidade e entrega podem mudar.</Text>
+          </Alert>
+        )}
+        {camposVisiveis.map((c) =>
           c.area ? (
             <Textarea key={c.chave} label={c.rotulo} autosize minRows={2} value={v[c.chave]} onChange={(e) => set(c.chave, e.currentTarget.value)} />
           ) : (

@@ -52,6 +52,7 @@ import AcoesOrcamento, { ExigeAmostraOrcamento } from './_orcamento/AcoesOrcamen
 import DetalheLegadoOrcamento from './_orcamento/DetalheLegadoOrcamento'
 import FluxoPedidoBanner from '@/components/comercial/FluxoPedidoBanner'
 import { BotaoChatDocumento } from '@/components/comercial/PainelChatRepresentante'
+import AlteracaoRepBanner from '@/components/comercial/AlteracaoRepBanner'
 import { formatarMoeda } from './_orcamento/formatadores'
 
 // ============================================================================
@@ -431,9 +432,12 @@ function OrcamentoDetalheConteudo() {
           />
         }
         aposCliente={
-          podeEditarItens && orcamento.clienteId ? (
-            <UltimoCalculoCliente clienteId={orcamento.clienteId} onUsar={(c) => void usarUltimoCalculo(c.id, c.numero)} usando={usandoUltimo} />
-          ) : null
+          <>
+            <AlteracaoRepBanner orcamentoId={id} onDecidido={() => { void atualizarTudo() }} />
+            {podeEditarItens && orcamento.clienteId ? (
+              <UltimoCalculoCliente clienteId={orcamento.clienteId} onUsar={(c) => void usarUltimoCalculo(c.id, c.numero)} usando={usandoUltimo} />
+            ) : null}
+          </>
         }
         acoes={
           <>

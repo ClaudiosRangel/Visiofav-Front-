@@ -13,12 +13,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useParams } from 'next/navigation'
 import {
-  Alert, Avatar, Badge, Box, Button, Center, Container, Divider, Group, Image, Loader, Paper,
-  Select, SimpleGrid, Stack, Text, TextInput, Textarea, Title, ActionIcon,
+  Alert, Avatar, Badge, Box, Button, Center, Checkbox, Collapse, Container, Divider, Group, Image, Loader, Paper,
+  Select, SimpleGrid, Stack, Text, TextInput, Textarea, ThemeIcon, Title, ActionIcon,
 } from '@mantine/core'
 import {
   IconAlertTriangle, IconBan, IconCheck, IconClock, IconFileTypePdf, IconHeadset, IconPlus, IconSend,
-  IconThumbUp, IconTrash, IconUpload, IconUser, IconX,
+  IconEdit, IconPhoto, IconShieldCheck, IconThumbUp, IconTrash, IconUpload, IconUser, IconX,
 } from '@tabler/icons-react'
 import LogoEmpresa from '@/components/comercial/LogoEmpresa'
 
@@ -122,6 +122,8 @@ export default function AprovarArtePublicaPage() {
   // Formulário de novo envio
   const [tipo, setTipo] = useState<TipoEnvio>('ALTERACAO_ARTE')
   const [texto, setTexto] = useState('')
+  // Só mostra tipo de envio, descrição e imagens quando o cliente marca que há alterações.
+  const [precisaAlteracao, setPrecisaAlteracao] = useState(false)
   const [fotos, setFotos] = useState<File[]>([])
 
   const carregarEnvios = useCallback(async () => {
@@ -178,6 +180,10 @@ export default function AprovarArtePublicaPage() {
     return false
   }
 
+  function alternarAlteracao(v: boolean) {
+    setPrecisaAlteracao(v)
+    if (!v) { setTexto(''); setFotos([]); setMsgEnvio(null); setErro(null); setTipo('ALTERACAO_ARTE') }
+  }
   async function enviarEnvio() {
     if (!exigirNome()) return
     if (tipo !== 'PECA_PILOTO' && !texto.trim()) {
@@ -292,46 +298,78 @@ export default function AprovarArtePublicaPage() {
     }
 
     // PENDENTE - pode enviar e decidir
+    const numeroPasso = (n: number) => (
+      <ThemeIcon size={30} radius="xl" color="cyan.8" variant="filled" style={{ fontWeight: 800, fontSize: 14 }}>{n}</ThemeIcon>
+    )
     return (
       <Stack gap="lg">
+        {/* Resumo do pedido */}
         <Paper p={{ base: 'md', sm: 'xl' }} style={cartao}>
-          <Title order={2} fw={800} mb="sm">{tituloEtapa}</Title>
-          <Group gap="xs" mb={10}>
-            <Badge size="lg" color="blue" variant="light" radius="xl">PEDIDO Nº {dados.numero}</Badge>
-            <Badge size="lg" color={etapa === 'MOCKUP' ? 'grape' : 'cyan'} variant="light" radius="xl">{etapa}</Badge>
+          <Group justify="space-between" align="flex-start" wrap="wrap" gap="sm">
+            <div>
+              <Text size="xs" fw={700} c="cyan.8" tt="uppercase" style={{ letterSpacing: 1 }}>Portal do cliente</Text>
+              <Title order={2} fw={800} mt={2}>{tituloEtapa}</Title>
+            </div>
+            <Group gap="xs">
+              <Badge size="lg" color="blue" variant="light" radius="xl">PEDIDO Nº {dados.numero}</Badge>
+              <Badge size="lg" color={etapa === 'MOCKUP' ? 'grape' : 'cyan'} variant="light" radius="xl">{etapa}</Badge>
+            </Group>
           </Group>
-          {dados.produto && <Text size="md" mb="md">{dados.produto}</Text>}
+          {dados.produto && (
+            <Paper mt="md" p="sm" radius="md" style={{ background: '#f7f9fb', border: `1px solid ${BORDA}` }}>
+              <Text size="xs" c="dimmed" tt="uppercase">Produto</Text>
+              <Text fw={600}>{dados.produto}</Text>
+            </Paper>
+          )}
+        </Paper>
 
+        {/* 1. Arquivos */}
+        <Paper p={{ base: 'md', sm: 'xl' }} style={cartao}>
+          <Group gap="sm" mb="md">
+            {numeroPasso(1)}
+            <div>
+              <Text fw={700} size="lg" lh={1.2}>Confira o {nomeEtapa}</Text>
+              <Text size="sm" c="dimmed">Abra os arquivos e verifique textos, cores e medidas.</Text>
+            </div>
+          </Group>
           {dados.imagens.length === 0 ? (
-            <Alert color="orange" variant="light" icon={<IconAlertTriangle size={18} />} mb="md">
+            <Alert color="orange" variant="light" icon={<IconAlertTriangle size={18} />}>
               Ainda não há arquivos de {nomeEtapa} anexados. Fale com seu contato comercial.
               {botaoContato && <div>{botaoContato}</div>}
             </Alert>
           ) : (
-            <SimpleGrid cols={{ base: 1, sm: 2 }} mb="md">
+            <SimpleGrid cols={{ base: 1, sm: 2 }}>
               {dados.imagens.map((img) => {
                 const src = `${API_BASE}/aprovar-arte/${token}/imagem/${img.id}`
                 const ehImagem = img.imagem ?? !(img.tipo === 'application/pdf')
                 return ehImagem ? (
-                  <Image key={img.id} radius="md" alt={img.nome} src={src} fit="contain" h={300}
-                    style={{ border: `1px solid ${BORDA}`, background: '#fafbfc' }} />
+                  <a key={img.id} href={src} target="_blank" rel="noreferrer" style={{ textDecoration: 'none' }}>
+                    <Image radius="md" alt={img.nome} src={src} fit="contain" h={300}
+                      style={{ border: `1px solid ${BORDA}`, background: '#fafbfc' }} />
+                  </a>
                 ) : (
                   <a key={img.id} href={src} target="_blank" rel="noreferrer"
-                    style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: 140,
-                      border: `1px solid ${BORDA}`, borderRadius: 8, textDecoration: 'none', padding: 8 }}>
-                    <IconFileTypePdf size={40} color="var(--mantine-color-red-6)" />
-                    <Text size="sm" ta="center" mt={6} lineClamp={2}>{img.nome}</Text>
-                    <Text size="xs" c="dimmed">Abrir PDF</Text>
+                    style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: 150,
+                      border: `1px solid ${BORDA}`, borderRadius: 12, textDecoration: 'none', padding: 10, background: '#fafbfc' }}>
+                    <IconFileTypePdf size={44} color="var(--mantine-color-red-6)" />
+                    <Text size="sm" ta="center" mt={6} lineClamp={2} c="dark">{img.nome}</Text>
+                    <Text size="xs" c="cyan.8" fw={600}>Abrir PDF</Text>
                   </a>
                 )
               })}
             </SimpleGrid>
           )}
+        </Paper>
 
-          <Divider color={BORDA} my="md" />
-
-          <Text fw={700} size="lg" mb="sm">Enviar observação, alteração ou peça piloto</Text>
-
+        {/* 2. Sua resposta */}
+        <Paper p={{ base: 'md', sm: 'xl' }} style={cartao}>
+          <Group gap="sm" mb="md">
+            {numeroPasso(2)}
+            <div>
+              <Text fw={700} size="lg" lh={1.2}>Sua resposta</Text>
+              <Text size="sm" c="dimmed">Identifique-se e diga se alguma alteração é necessária.</Text>
+            </div>
+          </Group>
           <Stack gap="md">
             <TextInput
               ref={nomeRef}
@@ -340,103 +378,131 @@ export default function AprovarArtePublicaPage() {
               value={nome} error={erroNome}
               onChange={(e) => { setNome(e.currentTarget.value); if (erroNome) setErroNome(null) }}
             />
-            <Select label="Tipo de envio" allowDeselect={false} data={TIPOS} value={tipo} onChange={(v) => v && setTipo(v as TipoEnvio)} />
-            <Textarea
-              label={tipo === 'OBSERVACAO' ? 'Observação' : tipo === 'PECA_PILOTO' ? 'Observação da peça piloto (opcional se enviar imagem)' : 'O que precisa ser alterado?'}
-              withAsterisk={tipo !== 'PECA_PILOTO'} minRows={3} maxLength={2000} autosize
-              placeholder="Descreva detalhadamente as alterações necessárias..."
-              value={texto} onChange={(e) => setTexto(e.currentTarget.value)}
-            />
 
-            <div>
-              <Text size="sm" fw={500} mb={6}>Imagens (opcional, até {MAX_IMAGENS_POR_ENVIO} por envio)</Text>
-              <input
-                ref={inputArquivoRef} type="file" accept="image/*" multiple hidden
-                onChange={(e) => { adicionarFotos(Array.from(e.currentTarget.files ?? [])); e.currentTarget.value = '' }}
+            <Paper
+              p="md" radius="md"
+              style={{
+                border: `1.5px solid ${precisaAlteracao ? '#f08c00' : BORDA}`,
+                background: precisaAlteracao ? '#fff9f0' : '#fcfdfe',
+                transition: 'background 150ms, border-color 150ms',
+              }}
+            >
+              <Checkbox
+                size="md" color="orange"
+                checked={precisaAlteracao}
+                onChange={(e) => alternarAlteracao(e.currentTarget.checked)}
+                label={<Text fw={700}>Alterações necessárias</Text>}
+                description="Marque se algo precisa ser ajustado. Você poderá descrever e anexar imagens de exemplo."
+                styles={{ body: { alignItems: 'flex-start' }, labelWrapper: { cursor: 'pointer' } }}
               />
-              <Box
-                role="button" tabIndex={0}
-                onClick={() => { if (fotos.length < MAX_IMAGENS_POR_ENVIO) inputArquivoRef.current?.click() }}
-                onKeyDown={(e) => { if ((e.key === 'Enter' || e.key === ' ') && fotos.length < MAX_IMAGENS_POR_ENVIO) inputArquivoRef.current?.click() }}
-                onDragOver={(e) => { e.preventDefault(); setArrastando(true) }}
-                onDragLeave={() => setArrastando(false)}
-                onDrop={(e) => { e.preventDefault(); setArrastando(false); adicionarFotos(Array.from(e.dataTransfer.files ?? [])) }}
-                style={{
-                  border: `2px dashed ${arrastando ? '#1d7f8c' : '#c9d1dc'}`, borderRadius: 12, padding: '22px 16px',
-                  textAlign: 'center', cursor: fotos.length < MAX_IMAGENS_POR_ENVIO ? 'pointer' : 'default',
-                  background: arrastando ? '#eef8fa' : '#fcfdfe', transition: 'background 120ms, border-color 120ms',
-                }}
-              >
-                <Center><IconUpload size={30} stroke={1.4} color="#7b8794" /></Center>
-                <Text size="sm" c="dimmed" mt={4}>Arraste imagens ou clique para anexar • Máx. {MAX_IMAGENS_POR_ENVIO} arquivos</Text>
-                {fotos.length < MAX_IMAGENS_POR_ENVIO && (
-                  <Button size="xs" variant="default" mt={10} leftSection={<IconPlus size={14} />}
-                    onClick={(e) => { e.stopPropagation(); inputArquivoRef.current?.click() }}>
-                    Anexar imagem
-                  </Button>
-                )}
-              </Box>
-              {previas.length > 0 && (
-                <Group gap="sm" mt="sm">
-                  {previas.map(({ f, url }, i) => (
-                    <Box key={`${f.name}-${i}`} style={{ position: 'relative' }}>
-                      <Image src={url} alt={f.name} w={72} h={72} radius="sm" fit="cover" style={{ border: `1px solid ${BORDA}` }} />
-                      <ActionIcon size="sm" radius="xl" color="red" variant="filled" aria-label="Remover imagem"
-                        style={{ position: 'absolute', top: -6, right: -6 }}
-                        onClick={() => setFotos((a) => a.filter((_, j) => j !== i))}>
-                        <IconTrash size={12} />
-                      </ActionIcon>
+              <Collapse in={precisaAlteracao} transitionDuration={180}>
+                <Stack gap="md" mt="md" pt="md" style={{ borderTop: `1px dashed #f1c27a` }}>
+                  <Select
+                    label="Tipo de envio" allowDeselect={false} data={TIPOS} value={tipo}
+                    leftSection={<IconEdit size={16} />}
+                    onChange={(v) => v && setTipo(v as TipoEnvio)}
+                  />
+                  <Textarea
+                    label={tipo === 'OBSERVACAO' ? 'Observação' : tipo === 'PECA_PILOTO' ? 'Observação da peça piloto (opcional se enviar imagem)' : 'O que precisa ser alterado?'}
+                    withAsterisk={tipo !== 'PECA_PILOTO'} minRows={3} maxLength={2000} autosize
+                    placeholder="Descreva com detalhes o que precisa mudar..."
+                    value={texto} onChange={(e) => setTexto(e.currentTarget.value)}
+                  />
+                  <div>
+                    <Text size="sm" fw={500} mb={6}>Imagens de demonstração (opcional, até {MAX_IMAGENS_POR_ENVIO})</Text>
+                    <input
+                      ref={inputArquivoRef} type="file" accept="image/*" multiple hidden
+                      onChange={(e) => { adicionarFotos(Array.from(e.currentTarget.files ?? [])); e.currentTarget.value = '' }}
+                    />
+                    <Box
+                      role="button" tabIndex={0}
+                      onClick={() => { if (fotos.length < MAX_IMAGENS_POR_ENVIO) inputArquivoRef.current?.click() }}
+                      onKeyDown={(e) => { if ((e.key === 'Enter' || e.key === ' ') && fotos.length < MAX_IMAGENS_POR_ENVIO) inputArquivoRef.current?.click() }}
+                      onDragOver={(e) => { e.preventDefault(); setArrastando(true) }}
+                      onDragLeave={() => setArrastando(false)}
+                      onDrop={(e) => { e.preventDefault(); setArrastando(false); adicionarFotos(Array.from(e.dataTransfer.files ?? [])) }}
+                      style={{
+                        border: `2px dashed ${arrastando ? '#1d7f8c' : '#d3b27a'}`, borderRadius: 12, padding: '20px 16px',
+                        textAlign: 'center', cursor: fotos.length < MAX_IMAGENS_POR_ENVIO ? 'pointer' : 'default',
+                        background: arrastando ? '#eef8fa' : '#fff', transition: 'background 120ms, border-color 120ms',
+                      }}
+                    >
+                      <Center><IconUpload size={28} stroke={1.4} color="#a07a3a" /></Center>
+                      <Text size="sm" c="dimmed" mt={4}>Arraste as imagens ou clique para anexar</Text>
+                      {fotos.length < MAX_IMAGENS_POR_ENVIO && (
+                        <Button size="xs" variant="default" mt={10} leftSection={<IconPhoto size={14} />}
+                          onClick={(e) => { e.stopPropagation(); inputArquivoRef.current?.click() }}>
+                          Anexar imagem
+                        </Button>
+                      )}
                     </Box>
-                  ))}
-                </Group>
-              )}
-            </div>
-
-            {msgEnvio && <Alert color="teal" icon={<IconCheck size={16} />}>{msgEnvio}</Alert>}
-            {erro && modo === 'DECIDIR' && <Alert color="red" icon={<IconAlertTriangle size={16} />}>{erro.message}</Alert>}
-
-            <Group justify="flex-end">
-              <Button color="cyan.8" leftSection={<IconSend size={16} />} loading={enviandoEnvio} onClick={enviarEnvio}>
-                Enviar alterações
-              </Button>
-            </Group>
-          </Stack>
-
-          {envios.length > 0 && (
-            <>
-              <Divider color={BORDA} my="lg" label={`Seus envios (${envios.length})`} labelPosition="center" />
-              <Stack gap="xs">
-                {envios.map((e) => (
-                  <Paper key={e.id} p="sm" radius="md" style={{ border: `1px solid ${BORDA}` }}>
-                    <Group justify="space-between" mb={4}>
-                      <Badge color={COR_TIPO[e.tipo] ?? 'gray'} variant="light">{e.rotuloTipo}</Badge>
-                      <Text size="xs" c="dimmed">{new Date(e.criadoEm).toLocaleString('pt-BR')}</Text>
-                    </Group>
-                    {e.texto && <Text size="sm" style={{ whiteSpace: 'pre-wrap' }}>{e.texto}</Text>}
-                    {e.anexos.length > 0 && (
-                      <SimpleGrid cols={{ base: 2, sm: 4 }} mt="xs">
-                        {e.anexos.map((a) => (
-                          <Image key={a.id} radius="sm" h={90} fit="cover" alt={a.nome}
-                            src={`${API_BASE}/aprovar-arte/${token}/imagem/${a.id}`} />
+                    {previas.length > 0 && (
+                      <Group gap="sm" mt="sm">
+                        {previas.map(({ f, url }, i) => (
+                          <Box key={`${f.name}-${i}`} style={{ position: 'relative' }}>
+                            <Image src={url} alt={f.name} w={76} h={76} radius="sm" fit="cover" style={{ border: `1px solid ${BORDA}` }} />
+                            <ActionIcon size="sm" radius="xl" color="red" variant="filled" aria-label="Remover imagem"
+                              style={{ position: 'absolute', top: -6, right: -6 }}
+                              onClick={() => setFotos((a) => a.filter((_, j) => j !== i))}>
+                              <IconTrash size={12} />
+                            </ActionIcon>
+                          </Box>
                         ))}
-                      </SimpleGrid>
+                      </Group>
                     )}
-                  </Paper>
-                ))}
-              </Stack>
-            </>
-          )}
+                  </div>
+                  {msgEnvio && <Alert color="teal" icon={<IconCheck size={16} />}>{msgEnvio}</Alert>}
+                  {erro && modo === 'DECIDIR' && <Alert color="red" icon={<IconAlertTriangle size={16} />}>{erro.message}</Alert>}
+                  <Group justify="flex-end">
+                    <Button color="orange.7" leftSection={<IconSend size={16} />} loading={enviandoEnvio} onClick={enviarEnvio}>
+                      Enviar alterações
+                    </Button>
+                  </Group>
+                </Stack>
+              </Collapse>
+            </Paper>
+
+            {envios.length > 0 && (
+              <div>
+                <Divider color={BORDA} my="xs" label={`Seus envios (${envios.length})`} labelPosition="left" />
+                <Stack gap="xs">
+                  {envios.map((e) => (
+                    <Paper key={e.id} p="sm" radius="md" style={{ border: `1px solid ${BORDA}`, background: '#fcfdfe' }}>
+                      <Group justify="space-between" mb={4}>
+                        <Badge color={COR_TIPO[e.tipo] ?? 'gray'} variant="light">{e.rotuloTipo}</Badge>
+                        <Text size="xs" c="dimmed">{new Date(e.criadoEm).toLocaleString('pt-BR')}</Text>
+                      </Group>
+                      {e.texto && <Text size="sm" style={{ whiteSpace: 'pre-wrap' }}>{e.texto}</Text>}
+                      {e.anexos.length > 0 && (
+                        <SimpleGrid cols={{ base: 2, sm: 4 }} mt="xs">
+                          {e.anexos.map((a) => (
+                            <Image key={a.id} radius="sm" h={90} fit="cover" alt={a.nome}
+                              src={`${API_BASE}/aprovar-arte/${token}/imagem/${a.id}`} />
+                          ))}
+                        </SimpleGrid>
+                      )}
+                    </Paper>
+                  ))}
+                </Stack>
+              </div>
+            )}
+          </Stack>
         </Paper>
 
+        {/* 3. Decisão final */}
         <Paper p={{ base: 'md', sm: 'xl' }} style={cartao}>
-          <Title order={3} fw={800} mb="md">Decisão Final</Title>
-
+          <Group gap="sm" mb="md">
+            {numeroPasso(3)}
+            <div>
+              <Text fw={700} size="lg" lh={1.2}>Decisão final</Text>
+              <Text size="sm" c="dimmed">Esta resposta encerra o link.</Text>
+            </div>
+          </Group>
           {modo === 'REPROVAR' && (
             <Textarea mb="md" label="Motivo da reprovação / ajuste solicitado" withAsterisk minRows={3} maxLength={500} autosize
               placeholder="Descreva o que precisa ser corrigido" value={motivo} onChange={(e) => setMotivo(e.currentTarget.value)} />
           )}
           {erro && modo === 'REPROVAR' && <Alert mb="md" color="red" icon={<IconAlertTriangle size={16} />}>{erro.message}</Alert>}
-
           {modo === 'DECIDIR' ? (
             <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
               <Button size="lg" color="teal.7" leftSection={<IconThumbUp size={18} />} loading={enviando}
@@ -445,7 +511,7 @@ export default function AprovarArtePublicaPage() {
               </Button>
               <Button size="lg" variant="outline" color="red" leftSection={<IconX size={18} />}
                 onClick={() => { setModo('REPROVAR'); setMotivo(''); setErro(null) }}>
-                Reprovar / Solicitar Ajuste
+                Reprovar / Solicitar ajuste
               </Button>
             </SimpleGrid>
           ) : (
@@ -457,15 +523,16 @@ export default function AprovarArtePublicaPage() {
               <Button size="lg" variant="default" onClick={() => { setModo('DECIDIR'); setErro(null) }}>Voltar</Button>
             </SimpleGrid>
           )}
-
-          <Text size="xs" c="dimmed" mt="md">
-            Você pode fazer quantos envios precisar. Sua equipe e o comercial receberão as atualizações imediatamente.
-          </Text>
+          <Group gap={6} mt="md" wrap="nowrap" align="flex-start">
+            <IconShieldCheck size={16} color="#7b8794" style={{ flexShrink: 0, marginTop: 2 }} />
+            <Text size="xs" c="dimmed">
+              Link seguro e exclusivo para você. A equipe e o comercial recebem suas respostas imediatamente.
+            </Text>
+          </Group>
         </Paper>
       </Stack>
     )
   }
-
   return (
     <div style={{ minHeight: '100vh', background: FUNDO_PAGINA }}>
       <header style={{ background: '#fff', borderBottom: `1px solid ${BORDA}` }}>

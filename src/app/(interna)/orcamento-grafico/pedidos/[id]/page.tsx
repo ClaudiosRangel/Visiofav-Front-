@@ -16,6 +16,7 @@ import {
 import PedidoPropostaForm from '../PedidoPropostaForm'
 import AprovacaoEtapaPanel from '@/components/comercial/AprovacaoEtapaPanel'
 import ConclusaoEtapasPreImpressao from '@/components/comercial/ConclusaoEtapasPreImpressao'
+import AlteracaoRepBanner from '@/components/comercial/AlteracaoRepBanner'
 import PainelChatRepresentante from '@/components/comercial/PainelChatRepresentante'
 import FluxoPedidoBanner from '@/components/comercial/FluxoPedidoBanner'
 import MenuPropostaComercial from '@/components/comercial/MenuPropostaComercial'
@@ -355,6 +356,7 @@ export default function DetalhePedidoStatusPage() {
 
       <ConclusaoEtapasPreImpressao pedidoId={id} onChanged={carregar} />
 
+      {pedido?.origem === 'REPRESENTANTE' && <AlteracaoRepBanner pedidoId={id} onDecidido={carregar} />}
       {pedido?.origem === 'REPRESENTANTE' && (
         <PainelChatRepresentante origem={{ tipo: 'pedido', id }} abertoInicial />
       )}

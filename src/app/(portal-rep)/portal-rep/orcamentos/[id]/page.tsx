@@ -30,6 +30,7 @@ import AmostrasRepSection from '@/components/portal-rep/AmostrasRepSection'
 import LinkAprovacaoRepSection from '@/components/portal-rep/LinkAprovacaoRepSection'
 import { CartaoChatComercial } from '@/components/portal-rep/ConversasPortalRep'
 import PropostaRepSection from '@/components/portal-rep/PropostaRepSection'
+import AlteracoesRepSection from '@/components/portal-rep/AlteracoesRepSection'
 import EditarSolicitacaoModal from '@/components/portal-rep/EditarSolicitacaoModal'
 import type { StatusSolicitacao } from '@/data/hooks/portal-rep-app/types'
 
@@ -64,6 +65,7 @@ export default function OrcamentoDetalhePage() {
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [motivoCancel, setMotivoCancel] = useState('')
   const [editarOpen, setEditarOpen] = useState(false)
+  const [versaoAlt, setVersaoAlt] = useState(0)
 
   const exibirPrecos = solicitacao
     ? STATUS_COM_PRECO.includes(solicitacao.status)
@@ -156,7 +158,8 @@ export default function OrcamentoDetalhePage() {
         <Title order={3}>Detalhe do Orçamento</Title>
       </Group>
 
-      <EditarSolicitacaoModal solicitacao={solicitacao as never} aberto={editarOpen} onFechar={() => setEditarOpen(false)} />
+      <EditarSolicitacaoModal solicitacao={solicitacao as never} aberto={editarOpen} onFechar={() => { setEditarOpen(false); setVersaoAlt((v) => v + 1) }} />
+      <AlteracoesRepSection solicitacaoId={id} versao={versaoAlt} />
       {/* Card com informações gerais */}
       <Card padding="md">
         <Stack gap="sm">
