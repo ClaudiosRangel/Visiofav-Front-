@@ -62,6 +62,7 @@ export default function OrcamentoDetalhePage() {
   const { data: solicitacao, isLoading } = usePortalRepOrcamentoDetalhe(id)
   const cancelarMutation = useCancelarSolicitacao()
   const [confirmOpen, setConfirmOpen] = useState(false)
+  const [motivoCancel, setMotivoCancel] = useState('')
   const [editarOpen, setEditarOpen] = useState(false)
 
   const exibirPrecos = solicitacao
@@ -101,24 +102,28 @@ export default function OrcamentoDetalhePage() {
 
   const handleCancelar = useCallback(async () => {
     if (!solicitacao) return
+    if (motivoCancel.trim().length < 5) {
+      notifications.show({ message: 'Informe o motivo (mínimo 5 caracteres).', color: 'orange' })
+      return
+    }
     try {
-      await cancelarMutation.mutateAsync(solicitacao.id)
+      const r = await cancelarMutation.mutateAsync({ id: solicitacao.id, motivo: motivoCancel.trim() })
       notifications.show({
-        message: 'Solicitação cancelada com sucesso.',
+        message: r.resultado === 'CANCELADA'
+          ? 'Solicitação cancelada. O Comercial foi avisado.'
+          : 'Pedido de cancelamento enviado ao Comercial. Ele vai analisar, pois o pedido já foi gerado.',
         color: 'green',
       })
       router.push('/portal-rep/orcamentos')
     } catch (err: any) {
       notifications.show({
-        message:
-          err?.response?.data?.message ||
-          'Erro ao cancelar solicitação. Tente novamente.',
+        message: err?.response?.data?.message || 'Erro ao cancelar. Tente novamente.',
         color: 'red',
       })
     } finally {
       setConfirmOpen(false)
     }
-  }, [solicitacao, cancelarMutation, router])
+  }, [solicitacao, cancelarMutation, router, motivoCancel])
 
   if (isLoading) {
     return (
@@ -235,6 +240,20 @@ export default function OrcamentoDetalhePage() {
             </div>
           )}
 
+          {(solicitacao.programacaoEntrega || solicitacao.dataEntrega) && (
+            <div>
+              <Text size="xs" c="dimmed">{solicitacao.entregasProgramadas?.length ? 'Entregas programadas' : 'Data de entrega'}</Text>
+              <Text size="sm" fw={600}>
+                {solicitacao.programacaoEntrega || formatarData(String(solicitacao.dataEntrega))}
+              </Text>
+            </div>
+          )}
+          {solicitacao.enderecoEntregaCompleto && (
+            <div>
+              <Text size="xs" c="dimmed">Local de entrega</Text>
+              <Text size="sm">{solicitacao.enderecoEntregaCompleto}</Text>
+            </div>
+          )}
           {solicitacao.acabamentos && (
             <div>
               <Text size="xs" c="dimmed">Acabamentos</Text>
@@ -248,10 +267,19 @@ export default function OrcamentoDetalhePage() {
               <Text size="sm">{solicitacao.observacoes}</Text>
             </div>
           )}
+          {!!solicitacao.alteracoesRep?.length && (
+            <div>
+              <Text size="xs" c="dimmed">Alterações feitas por você</Text>
+              {[...solicitacao.alteracoesRep].reverse().slice(0, 3).map((a, i) => (
+                <Text key={i} size="xs">
+                  {formatarData(a.em)}: {a.itens.map((x) => x.rotulo).join(', ')}
+                </Text>
+              ))}
+            </div>
+          )}
         </Stack>
       </Card>
-
-      {/* Card de preço — apenas quando calculado */}
+      {/* Card de preço */}
       {exibirPrecos && (solicitacao.precoVenda != null || solicitacao.precoUnitario != null) && (
         <Card padding="md">
           <Stack gap="sm">
@@ -368,8 +396,8 @@ export default function OrcamentoDetalhePage() {
       {/* Link de aprovação do cliente (só copiar/enviar; não abre pelo portal) */}
       <LinkAprovacaoRepSection solicitacaoId={id} />
 
-      {/* Botão cancelar apenas para PENDENTE */}
-      {solicitacao.status === 'PENDENTE' && (
+      {/* Cancelar: antes do pedido gerado cancela; depois, pede o cancelamento ao Comercial */}
+      {['PENDENTE', 'EM_ORCAMENTO', 'PRECIFICADA', 'CONVERTIDA'].includes(solicitacao.status) && (
         <Button
           color="red"
           variant="light"
@@ -377,7 +405,7 @@ export default function OrcamentoDetalhePage() {
           onClick={() => setConfirmOpen(true)}
           loading={cancelarMutation.isPending}
         >
-          Cancelar Solicitação
+          {solicitacao.status === 'CONVERTIDA' ? 'Solicitar cancelamento do pedido' : 'Cancelar solicitação'}
         </Button>
       )}
 
@@ -390,9 +418,12 @@ export default function OrcamentoDetalhePage() {
       >
         <Stack gap="md">
           <Text size="sm">
-            Tem certeza que deseja cancelar esta solicitação de orçamento? Essa
-            ação não pode ser desfeita.
+            {solicitacao.status === 'CONVERTIDA'
+              ? 'O cliente já aprovou e o pedido foi gerado. O Comercial vai analisar o seu pedido de cancelamento (pode já estar em produção).'
+              : 'Tem certeza que deseja cancelar esta solicitação? O Comercial será avisado.'}
           </Text>
+          <Textarea label="Motivo do cancelamento" withAsterisk autosize minRows={2} maxLength={500}
+            value={motivoCancel} onChange={(e) => setMotivoCancel(e.currentTarget.value)} />
           <Group justify="flex-end" gap="sm">
             <Button variant="default" onClick={() => setConfirmOpen(false)}>
               Não, manter

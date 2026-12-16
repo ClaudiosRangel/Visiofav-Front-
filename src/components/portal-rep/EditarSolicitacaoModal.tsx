@@ -8,6 +8,7 @@ import { Alert, Button, Group, Modal, Stack, Switch, Text, TextInput, Textarea }
 import { useMediaQuery } from '@mantine/hooks'
 import { notifications } from '@mantine/notifications'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import EntregasFracionadas, { LINHA_VAZIA, entregasValidas, type EntregaLinha } from './EntregasFracionadas'
 import { portalRepApi } from '@/data/hooks/portal-rep-app/portal-rep-api'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -52,8 +53,16 @@ export default function EditarSolicitacaoModal({
   const [v, setV] = useState<Record<string, string>>(base)
   const [mesmoEnd, setMesmoEnd] = useState(baseMesmoEnd)
   const [erro, setErro] = useState<string | null>(null)
+  const fracionada = String(solicitacao.tipoEntrega || '').toUpperCase() === 'FRACIONADA'
+  const entregasBase = useMemo<EntregaLinha[]>(
+    () => (Array.isArray(solicitacao.entregasProgramadas) && solicitacao.entregasProgramadas.length
+      ? solicitacao.entregasProgramadas.map((e: { data: string; quantidade: number }) => ({ data: String(e.data).slice(0, 10), quantidade: Number(e.quantidade) }))
+      : [{ ...LINHA_VAZIA }]),
+    [solicitacao],
+  )
+  const [entregas, setEntregas] = useState<EntregaLinha[]>(entregasBase)
 
-  useEffect(() => { if (aberto) { setV(base); setMesmoEnd(baseMesmoEnd); setErro(null) } }, [aberto, base, baseMesmoEnd])
+  useEffect(() => { if (aberto) { setV(base); setMesmoEnd(baseMesmoEnd); setEntregas(entregasBase); setErro(null) } }, [aberto, base, baseMesmoEnd, entregasBase])
 
   const salvar = useMutation({
     mutationFn: async (corpo: Record<string, unknown>) => {
@@ -92,6 +101,13 @@ export default function EditarSolicitacaoModal({
         corpo[k] = v[k].trim() === '' ? null : v[k].trim()
       }
     }
+    if (fracionada) {
+      const novas = entregasValidas(entregas)
+      const antigas = entregasValidas(entregasBase)
+      if (novas.length === 0) { setErro('Informe ao menos uma data e quantidade de entrega.'); return }
+      if (JSON.stringify(novas) !== JSON.stringify(antigas)) corpo.entregasProgramadas = novas
+      delete corpo.dataEntrega
+    }
     if (mesmoEnd !== baseMesmoEnd) corpo.entregaMesmoEndereco = mesmoEnd
     if (!mesmoEnd && v.entregaEndereco !== base.entregaEndereco) corpo.entregaEndereco = v.entregaEndereco.trim() || null
     if (!mesmoEnd && !(v.entregaEndereco || '').trim()) { setErro('Informe o endereço de entrega.'); return }
@@ -116,7 +132,11 @@ export default function EditarSolicitacaoModal({
               onChange={(e) => set(c.chave, e.currentTarget.value)} />
           ),
         )}
-        <TextInput label="Data de entrega desejada" type="date" value={v.dataEntrega} onChange={(e) => set('dataEntrega', e.currentTarget.value)} />
+        {fracionada ? (
+          <EntregasFracionadas value={entregas} onChange={setEntregas} quantidadeTotal={Number(solicitacao.quantidade) || null} />
+        ) : (
+          <TextInput label="Data de entrega desejada" type="date" value={v.dataEntrega} onChange={(e) => set('dataEntrega', e.currentTarget.value)} />
+        )}
         <Switch label="Entregar no mesmo endereço do cliente" checked={mesmoEnd} onChange={(e) => setMesmoEnd(e.currentTarget.checked)} />
         {!mesmoEnd && (
           <Textarea label="Endereço de entrega" autosize minRows={2} value={v.entregaEndereco} onChange={(e) => set('entregaEndereco', e.currentTarget.value)} />

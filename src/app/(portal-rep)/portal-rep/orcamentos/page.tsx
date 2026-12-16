@@ -168,7 +168,7 @@ export default function OrcamentosListagemPage() {
   const handleConfirmCancelar = useCallback(async () => {
     if (!confirmCancel) return
     try {
-      await cancelarMutation.mutateAsync(confirmCancel.id)
+      await cancelarMutation.mutateAsync({ id: confirmCancel.id, motivo: 'Cancelado pelo representante na lista de orçamentos' })
       notifications.show({
         message: 'Solicitação cancelada com sucesso.',
         color: 'green',

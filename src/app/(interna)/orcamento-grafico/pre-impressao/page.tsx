@@ -6,7 +6,7 @@
  * (Mockup → Arte → Padrão → Ficha Técnica) com ações de iniciar/concluir/voltar.
  * Consome /orcamento-grafico/pre-impressao/pedidos e /pedidos-proposta/:id/board.
  */
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   Title, Stack, Group, Paper, Text, Badge, Button, Loader, Center, Progress,
   Modal, Textarea, Tooltip, TextInput, Image, FileButton, NumberInput, Select, SimpleGrid,
@@ -108,6 +108,7 @@ export default function PreImpressaoPage() {
   // Ficha Master em RASCUNHO (preenchida aqui; só vai ao cadastro do produto
   // depois que o cliente aprova a arte).
   const [fm, setFm] = useState<FichaForm>(FICHA_VAZIA)
+  const imagemOriginal = useRef<string | null>(null)
   const [fmInfo, setFmInfo] = useState<{ produtoId: string | null; aprovada: boolean; publicadaEm: string | null; provisorio: boolean }>(
     { produtoId: null, aprovada: false, publicadaEm: null, provisorio: false },
   )
@@ -160,6 +161,7 @@ export default function PreImpressaoPage() {
 
   function aplicarFicha(d: any) {
     const r = d?.rascunho ?? {}
+    imagemOriginal.current = d?.imagemFaca ?? null
     setFm({
       cartao: r.cartao ?? '', gramatura: r.gramatura ?? '', numCores: r.numCores ?? '',
       coresDescricao: r.coresDescricao ?? '', acabamentos: r.acabamentos ?? '',
@@ -185,7 +187,7 @@ export default function PreImpressaoPage() {
           tipo: d.tipo, larguraMm: n(d.larguraMm), alturaMm: n(d.alturaMm), profundidadeMm: n(d.profundidadeMm),
         })),
       },
-      imagemFaca: f.imagemFaca,
+      ...(f.imagemFaca !== imagemOriginal.current ? { imagemFaca: f.imagemFaca } : {}),
       numeroMatriz: f.numeroMatriz.trim() || null,
     }
   }

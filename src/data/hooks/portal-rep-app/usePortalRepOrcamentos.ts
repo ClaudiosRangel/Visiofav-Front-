@@ -41,9 +41,10 @@ export function useCriarSolicitacao() {
 
 export function useCancelarSolicitacao() {
   const qc = useQueryClient()
-  return useMutation<void, Error, string>({
-    mutationFn: async (id) => {
-      await portalRepApi.delete(`/solicitacoes-orcamento/${id}`)
+  return useMutation<{ resultado: 'CANCELADA' | 'CANCELAMENTO_SOLICITADO' }, Error, { id: string; motivo: string }>({
+    mutationFn: async ({ id, motivo }) => {
+      const { data } = await portalRepApi.post(`/solicitacoes-orcamento/${id}/cancelar`, { motivo })
+      return data
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: [QUERY_KEY] }),
   })

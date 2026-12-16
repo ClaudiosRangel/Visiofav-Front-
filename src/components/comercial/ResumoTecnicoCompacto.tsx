@@ -6,6 +6,7 @@
 import { useEffect, useState } from 'react'
 import { Alert, Badge, Group, Loader, Paper, SimpleGrid, Text } from '@mantine/core'
 import { api } from '@/lib/api'
+import EntregaPedidoBloco from './EntregaPedidoBloco'
 import ExplicacaoArteBloco from './ExplicacaoArteBloco'
 
 interface Item {
@@ -38,6 +39,10 @@ interface Resumo {
   exigeAmostra: boolean
   observacoes: string | null
   explicacaoArte?: string | null
+  programacaoEntrega?: string | null
+  enderecoEntrega?: string | null
+  enderecoCliente?: string | null
+  alteracoesRep?: Array<{ em: string; itens: Array<{ rotulo: string; antes: string; depois: string }> }>
   audiosExplicacao?: Array<{ id: string; nome: string; tipo: string }>
   orcamento: { id: string; numero: number; etapaCalculo: string | null; itens: Item[] } | null
 }
@@ -112,6 +117,7 @@ export default function ResumoTecnicoCompacto({ pedidoId }: { pedidoId: string }
       </SimpleGrid>
 
       <div style={{ marginTop: 6 }}>
+        <EntregaPedidoBloco compacto pedidoId={pedidoId} dados={r} />
         <ExplicacaoArteBloco compacto pedidoId={pedidoId} texto={r.explicacaoArte} audios={r.audiosExplicacao ?? []} />
       </div>
       {r.observacoes && (

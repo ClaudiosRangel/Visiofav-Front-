@@ -117,6 +117,16 @@ export interface SolicitacaoOrcamento {
   aprovadaClientePor?: string | null
   convertidaPedidoEm?: string | null
   motivoRecusa?: string | null
+  dataEntrega?: string | null
+  tipoEntrega?: string | null
+  entregasProgramadas?: Array<{ data: string; quantidade: number }> | null
+  entregaMesmoEndereco?: boolean | null
+  entregaEndereco?: string | null
+  /** Montados pelo servidor: endereço completo do cliente, local de entrega e programação em texto. */
+  enderecoCliente?: string | null
+  enderecoEntregaCompleto?: string | null
+  programacaoEntrega?: string | null
+  alteracoesRep?: Array<{ em: string; itens: Array<{ rotulo: string; antes: string; depois: string }> }> | null
 }
 
 /** Tiragens da solicitação: as do texto (vírgula/; /espaço) ou, sem texto, a quantidade. Puro. */
@@ -151,6 +161,7 @@ export interface CriarSolicitacaoPayload {
   cidade?: string
   tipoEntrega?: 'UNICA' | 'FRACIONADA'
   entregaFracionadaDias?: string
+  entregasProgramadas?: Array<{ data: string; quantidade: number }>
   prazoPagamento?: string
   produtoNome?: string
   dataValidade?: string

@@ -17,6 +17,7 @@ import { usePortalRepClientes, useConsultarCnpj, useCriarCliente } from '@/data/
 import { useCriarSolicitacao } from '@/data/hooks/portal-rep-app/usePortalRepOrcamentos'
 import { CidadeAutocomplete } from '@/components/portal-rep/CidadeAutocomplete'
 import { portalRepApi } from '@/data/hooks/portal-rep-app/portal-rep-api'
+import EntregasFracionadas, { LINHA_VAZIA, entregasValidas, type EntregaLinha } from '@/components/portal-rep/EntregasFracionadas'
 import ExplicacaoArte from '@/components/portal-rep/ExplicacaoArte'
 import { useGravadorAudio } from '@/components/comercial/useGravadorAudio'
 import {
@@ -308,6 +309,7 @@ export default function NovaSolicitacaoPage() {
   const [alteraImpressao, setAlteraImpressao] = useState(false)
   const [alteracaoImpressao, setAlteracaoImpressao] = useState('')
   const [explicacaoArte, setExplicacaoArte] = useState('')
+  const [entregas, setEntregas] = useState<EntregaLinha[]>([{ ...LINHA_VAZIA }])
   const gravadorArte = useGravadorAudio()
   const [tipoEmbalagem, setTipoEmbalagem] = useState<string | null>(null)
   const [tiragensTexto, setTiragensTexto] = useState('')
@@ -329,12 +331,13 @@ export default function NovaSolicitacaoPage() {
     mercado: '', ufOrigem: '', cidade: '', produtoNome: '',
     tipoEntrega: 'UNICA' as 'UNICA' | 'FRACIONADA', entregaFracionadaDias: '', dataEntrega: '',
     prazoPagamentoId: '', variacoesArte: '', cartaoFsc: false, corteInternoVerso: false, passtime: false,
-    numeroMatriz: '', acondicionamento: '', quantidadePorVolume: '', quemEnviaProposta: '' as '' | 'REPRESENTANTE' | 'EMPRESA',
+    numeroMatriz: '', acondicionamento: '', quantidadePorVolume: '', quemEnviaProposta: 'REPRESENTANTE' as '' | 'REPRESENTANTE' | 'EMPRESA',
     anexo1Url: '', anexo2Url: '', discriminacao: '', entregaEndereco: '',
   })
   const setW = (k: keyof typeof w, v: string | boolean) => setWega((s) => ({ ...s, [k]: v }))
 
   const repeticao = tipoPedido === 'REPETICAO'
+  const entregasOk = entregasValidas(entregas)
   // Nova arte (pedido novo) ou alteração (arte/faca ou impressão na repetição): pede a explicação.
   const pedeExplicacaoArte = tipoPedido === 'NOVO' || solicitaAlteracao || (repeticao && alteraImpressao)
   const { data: meusProdutos, isLoading: carregandoProdutos } = useMeusProdutos(clienteId, repeticao)
@@ -429,7 +432,7 @@ export default function NovaSolicitacaoPage() {
     !!clienteId && !!tipoEmbalagem && tiragensValidas.length > 0 && cidadeInformada && !!w.mercado.trim() &&
     (!repeticao || (!!produtoId && !!pedidoOrigemChave)) &&
     (entregaMesmoEndereco || !!w.entregaEndereco.trim()) &&
-    (w.tipoEntrega !== 'FRACIONADA' || !!w.entregaFracionadaDias.trim()) &&
+    (w.tipoEntrega !== 'FRACIONADA' || entregasOk.length > 0) &&
     !!w.quemEnviaProposta &&
     (camadasPreenchidas || (repeticao && origemSemDados))
 
@@ -443,7 +446,7 @@ export default function NovaSolicitacaoPage() {
   if (!(camadasPreenchidas || (repeticao && origemSemDados))) pendencias.push('Matéria-prima (cartão)')
   if (!w.mercado.trim()) pendencias.push('Mercado atuante')
   if (!cidadeInformada) pendencias.push(w.ufOrigem ? 'Cidade de origem' : 'UF e cidade de origem')
-  if (w.tipoEntrega === 'FRACIONADA' && !w.entregaFracionadaDias.trim()) pendencias.push('A cada quantos dias (entrega fracionada)')
+  if (w.tipoEntrega === 'FRACIONADA' && entregasOk.length === 0) pendencias.push('Datas e quantidades da entrega fracionada')
   if (!entregaMesmoEndereco && !w.entregaEndereco.trim()) pendencias.push('Endereço de entrega')
   if (!w.quemEnviaProposta) pendencias.push('Quem enviará o orçamento ao cliente')
   // Situação de cada etapa (só para o indicador visual; a validação é a de cima).
@@ -451,7 +454,7 @@ export default function NovaSolicitacaoPage() {
   const secaoProduto = !!tipoEmbalagem && tiragensValidas.length > 0 &&
     (camadasPreenchidas || (repeticao && origemSemDados)) && (!repeticao || (!!produtoId && !!pedidoOrigemChave))
   const secaoEntrega = !!w.mercado.trim() && cidadeInformada && !!w.quemEnviaProposta &&
-    (entregaMesmoEndereco || !!w.entregaEndereco.trim()) && (w.tipoEntrega !== 'FRACIONADA' || !!w.entregaFracionadaDias.trim())
+    (entregaMesmoEndereco || !!w.entregaEndereco.trim()) && (w.tipoEntrega !== 'FRACIONADA' || entregasOk.length > 0)
   const secaoAnexos = pdfs.length > 0 || !!explicacaoArte.trim() || !!gravadorArte.audio || !!w.anexo1Url.trim() || !!w.anexo2Url.trim() || !!w.discriminacao.trim()
   const etapasObrigatorias = [true, secaoCliente, secaoProduto, secaoEntrega]
   const progresso = Math.round((etapasObrigatorias.filter(Boolean).length / etapasObrigatorias.length) * 100)
@@ -498,11 +501,11 @@ export default function NovaSolicitacaoPage() {
         cidade: w.cidade.trim(),
         ...(w.produtoNome.trim() ? { produtoNome: w.produtoNome.trim() } : {}),
         tipoEntrega: w.tipoEntrega,
-        ...(w.tipoEntrega === 'FRACIONADA' ? { entregaFracionadaDias: w.entregaFracionadaDias.trim() } : {}),
-      ...(w.dataEntrega ? { dataEntrega: w.dataEntrega } : {}),
+        ...(w.tipoEntrega === 'FRACIONADA' ? { entregasProgramadas: entregasOk } : {}),
+        ...(w.tipoEntrega !== 'FRACIONADA' && w.dataEntrega ? { dataEntrega: w.dataEntrega } : {}),
         entregaMesmoEndereco,
         ...(!entregaMesmoEndereco ? { entregaEndereco: w.entregaEndereco.trim() } : {}),
-        quemEnviaProposta: w.quemEnviaProposta as 'REPRESENTANTE' | 'EMPRESA',
+        quemEnviaProposta: 'REPRESENTANTE' as const,
         ...(w.prazoPagamentoId ? { prazoPagamentoId: w.prazoPagamentoId } : {}),
         ...(prazo ? { prazoPagamento: prazo.descricao } : {}),
         ...(w.variacoesArte.trim() ? { variacoesArte: w.variacoesArte.trim() } : {}),
@@ -913,7 +916,7 @@ export default function NovaSolicitacaoPage() {
           </Secao>
 
           {/* 4. Entrega e pagamento */}
-          <Secao numero={4} icone={<IconTruckDelivery size={22} />} titulo="Entrega e pagamento" descricao="Mercado, prazo, quem envia a proposta e onde entregar." completo={secaoEntrega}>
+          <Secao numero={4} icone={<IconTruckDelivery size={22} />} titulo="Entrega e pagamento" descricao="Mercado, prazo de pagamento e onde entregar." completo={secaoEntrega}>
             <Stack gap="sm">
               <SimpleGrid cols={{ base: 1, sm: 2 }}>
                 <Autocomplete label="Mercado atuante" withAsterisk placeholder="Ex.: Alimentício, Cosméticos"
@@ -925,15 +928,6 @@ export default function NovaSolicitacaoPage() {
                     onChange={(v) => setW('prazoPagamentoId', v ?? '')} />
                 </Group>
               </SimpleGrid>
-              <Select label="Quem enviará o orçamento ao cliente?" withAsterisk allowDeselect={false}
-                placeholder="Selecione"
-                description="O Setor de Orçamento usa esta informação para saber a quem entregar a proposta."
-                data={[
-                  { value: 'REPRESENTANTE', label: 'Eu mesmo (representante) envio ao cliente' },
-                  { value: 'EMPRESA', label: 'O Setor de Orçamento envia direto ao cliente' },
-                ]}
-                value={w.quemEnviaProposta || null}
-                onChange={(v) => setW('quemEnviaProposta', (v ?? '') as '' | 'REPRESENTANTE' | 'EMPRESA')} />
               <SimpleGrid cols={{ base: 1, sm: 2 }}>
                 <Select label="UF" data={UFS} searchable clearable value={w.ufOrigem || null}
                   onChange={(v) => setW('ufOrigem', v ?? '')} />
@@ -947,15 +941,14 @@ export default function NovaSolicitacaoPage() {
                   <SegmentedControl fullWidth value={w.tipoEntrega} onChange={(v) => setW('tipoEntrega', v)}
                     data={[{ label: 'Única', value: 'UNICA' }, { label: 'Fracionada', value: 'FRACIONADA' }]} />
                 </div>
-                {w.tipoEntrega === 'FRACIONADA' && (
-                  <TextInput label="A cada quantos dias?" withAsterisk value={w.entregaFracionadaDias}
-                    onChange={(e) => setW('entregaFracionadaDias', e.currentTarget.value)} />
-                )}
               </SimpleGrid>
-
-              <TextInput type="date" label="Data de entrega" description="Quando o cliente precisa receber"
-                min={new Date(Date.now() - 3 * 3600 * 1000).toISOString().slice(0, 10)}
-                value={w.dataEntrega} onChange={(e) => setW('dataEntrega', e.currentTarget.value)} />
+              {w.tipoEntrega === 'FRACIONADA' ? (
+                <EntregasFracionadas value={entregas} onChange={setEntregas} quantidadeTotal={tiragensValidas[0] ?? null} />
+              ) : (
+                <TextInput type="date" label="Data de entrega" description="Quando o cliente precisa receber"
+                  min={new Date(Date.now() - 3 * 3600 * 1000).toISOString().slice(0, 10)}
+                  value={w.dataEntrega} onChange={(e) => setW('dataEntrega', e.currentTarget.value)} />
+              )}
               <Switch label="Entrega no mesmo endereço do CNPJ" checked={entregaMesmoEndereco}
                 onChange={(e) => setEntregaMesmoEndereco(e.currentTarget.checked)} />
               {!entregaMesmoEndereco && (
