@@ -2,7 +2,7 @@
 
 import { useEffect } from 'react'
 import { Card, TextInput, Select, NumberInput, Tabs, Button, Group, Text, Switch, LoadingOverlay, FileButton, Image, ActionIcon, Divider } from '@mantine/core'
-import { IconPhoto, IconUpload, IconTrash } from '@tabler/icons-react'
+import { IconPhoto, IconUpload, IconTrash, IconSearch } from '@tabler/icons-react'
 import { useForm, Controller } from 'react-hook-form'
 import { z } from 'zod'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -97,7 +97,7 @@ export default function EmpresaPage() {
     },
   })
 
-  const { control, handleSubmit, reset, formState: { errors } } = useForm<EmpresaForm>({
+  const { control, handleSubmit, reset, setValue, getValues, formState: { errors } } = useForm<EmpresaForm>({
     resolver: zodResolver(empresaSchema),
     defaultValues: {
       razaoSocial: '', nomeFantasia: '', cnpj: '',
@@ -107,6 +107,36 @@ export default function EmpresaPage() {
       serieCte: '', proximoNumeroCte: null, ambienteCte: '',
     },
   })
+
+  // Busca o código IBGE pelo nome da cidade + UF (API do IBGE via backend).
+  // silencioso=true: uso automático (só preenche se o campo estiver vazio, sem alertas).
+  const [buscandoIbge, setBuscandoIbge] = useState(false)
+  const buscarCodigoIbge = async (silencioso: boolean) => {
+    const { cidade, uf, codigoMunicipio } = getValues()
+    if (silencioso && (codigoMunicipio || '').trim()) return
+    if (!cidade?.trim() || !uf) {
+      if (!silencioso) notifications.show({ color: 'yellow', message: 'Informe a Cidade e a UF para buscar o código IBGE.' })
+      return
+    }
+    const normaliza = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().trim()
+    setBuscandoIbge(true)
+    try {
+      const { data } = await api.get('/fiscal/cte/municipios', { params: { nome: cidade.trim(), uf } })
+      const lista = (Array.isArray(data) ? data : []) as Array<{ codigo: string; nome: string }>
+      const exato = lista.find((m) => normaliza(m.nome) === normaliza(cidade))
+      const escolhido = exato ?? (lista.length === 1 ? lista[0] : null)
+      if (escolhido) {
+        setValue('codigoMunicipio', escolhido.codigo, { shouldDirty: true })
+        if (!silencioso) notifications.show({ color: 'green', message: `${escolhido.nome}/${uf}: ${escolhido.codigo}` })
+      } else if (!silencioso) {
+        notifications.show({ color: 'yellow', message: lista.length ? 'Mais de um município encontrado. Informe o nome completo da cidade.' : 'Município não encontrado. Confira a grafia da cidade e a UF.' })
+      }
+    } catch {
+      if (!silencioso) notifications.show({ color: 'red', message: 'Não foi possível consultar o IBGE agora.' })
+    } finally {
+      setBuscandoIbge(false)
+    }
+  }
 
   // Popular form quando empresa carregar
   useEffect(() => {
@@ -311,15 +341,32 @@ export default function EmpresaPage() {
                     <TextInput label="Bairro" {...field} />
                   )} />
                   <Controller name="cidade" control={control} render={({ field }) => (
-                    <TextInput label="Cidade" {...field} />
+                    <TextInput label="Cidade" {...field} onBlur={() => { field.onBlur(); buscarCodigoIbge(true) }} />
                   )} />
                   <Controller name="uf" control={control} render={({ field }) => (
-                    <Select label="UF" data={UFS} searchable clearable value={field.value || null} onChange={(v) => field.onChange(v || '')} />
+                    <Select label="UF" data={UFS} searchable clearable value={field.value || null} onChange={(v) => { field.onChange(v || ''); setTimeout(() => buscarCodigoIbge(true), 0) }} />
                   )} />
                 </div>
-                <Controller name="cep" control={control} render={({ field }) => (
-                  <TextInput label="CEP" placeholder="00000-000" className="max-w-xs" {...field} />
-                )} />
+                <div className="grid grid-cols-3 gap-4">
+                  <Controller name="cep" control={control} render={({ field }) => (
+                    <TextInput label="CEP" placeholder="00000-000" {...field} />
+                  )} />
+                  <Controller name="codigoMunicipio" control={control} render={({ field }) => (
+                    <TextInput
+                      label="Código IBGE do município"
+                      placeholder="ex: 3304557"
+                      maxLength={7}
+                      {...field}
+                      value={field.value ?? ''}
+                      onChange={(e) => field.onChange(e.target.value.replace(/\D/g, ''))}
+                      rightSection={
+                        <ActionIcon variant="subtle" loading={buscandoIbge} onClick={() => buscarCodigoIbge(false)} title="Buscar código IBGE pela cidade e UF">
+                          <IconSearch size={16} />
+                        </ActionIcon>
+                      }
+                    />
+                  )} />
+                </div>
               </div>
             </Tabs.Panel>
 
@@ -338,11 +385,6 @@ export default function EmpresaPage() {
                       value={field.value || null}
                       onChange={(v) => field.onChange(v || '')}
                     />
-                  )} />
-                </div>
-                <div className="grid grid-cols-2 gap-4">
-                  <Controller name="codigoMunicipio" control={control} render={({ field }) => (
-                    <TextInput label="Cód. Município (IBGE)" placeholder="7 dígitos — ex: 3304557" maxLength={7} {...field} value={field.value ?? ''} />
                   )} />
                 </div>
                 <Text size="sm" fw={600} mt="sm">NF-e</Text>
