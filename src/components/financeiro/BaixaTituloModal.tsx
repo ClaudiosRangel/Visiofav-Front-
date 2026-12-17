@@ -46,11 +46,12 @@ export function BaixaTituloModal({ tipo, titulo, opened, onClose, onConfirm, loa
   const [desconto, setDesconto] = useState<number | ''>('')
   const [tarifa, setTarifa] = useState<number | ''>('')
   const [comprovante, setComprovante] = useState<{ nome: string; conteudo: string } | null>(null)
+  const [valorBaixa, setValorBaixa] = useState<number | ''>('')
 
   useEffect(() => {
     if (opened) {
       setData(new Date()); setContaId(null); setForma('PIX')
-      setJuros(''); setMulta(''); setDesconto(''); setTarifa(''); setComprovante(null)
+      setJuros(''); setMulta(''); setDesconto(''); setTarifa(''); setComprovante(null); setValorBaixa('')
     }
   }, [opened, titulo?.id])
 
@@ -61,7 +62,10 @@ export function BaixaTituloModal({ tipo, titulo, opened, onClose, onConfirm, loa
   })
   const contas: any[] = Array.isArray(contasData) ? contasData : (contasData as any)?.data ?? []
 
-  const valor = titulo ? Number(titulo.valor) : 0
+  const valorTitulo = titulo ? Number(titulo.valor) : 0
+  // Baixa parcial: valor (principal) menor que o título → o restante vira um título de saldo
+  const valor = valorBaixa === '' || Number(valorBaixa) <= 0 ? valorTitulo : Math.min(Number(valorBaixa), valorTitulo)
+  const parcial = valor > 0 && valor < valorTitulo - 0.004
   const resumo = useMemo(() => calcularLiquidoBaixa(tipo, {
     valor,
     juros: Number(juros) || 0,
@@ -87,6 +91,7 @@ export function BaixaTituloModal({ tipo, titulo, opened, onClose, onConfirm, loa
       tarifa: Number(tarifa) || undefined,
       comprovanteNome: comprovante?.nome,
       comprovanteConteudo: comprovante?.conteudo,
+      ...(parcial ? { parcial: true } : {}),
     }
     if (ehPagar) {
       base.valorPago = valor
@@ -107,8 +112,27 @@ export function BaixaTituloModal({ tipo, titulo, opened, onClose, onConfirm, loa
             <Stack>
               <Card withBorder padding="sm">
                 <Text fw={600}>{titulo.descricao}</Text>
-                <Text size="sm" c="dimmed">Valor do título: {formatarBRL(valor)}</Text>
+                <Text size="sm" c="dimmed">Valor do título: {formatarBRL(valorTitulo)}</Text>
               </Card>
+
+              <NumberInput
+                label={ehPagar ? 'Valor a pagar agora (principal)' : 'Valor recebido agora (principal)'}
+                description="Deixe em branco para baixar o título inteiro. Valor menor faz baixa parcial: o restante fica num novo título com o mesmo vencimento."
+                placeholder={formatarBRL(valorTitulo)}
+                value={valorBaixa}
+                onChange={(v) => setValorBaixa(v === '' ? '' : Number(v))}
+                decimalScale={2}
+                thousandSeparator="."
+                decimalSeparator=","
+                min={0}
+                max={valorTitulo}
+                prefix="R$ "
+              />
+              {parcial && (
+                <Alert color="yellow" variant="light">
+                  Baixa parcial de {formatarBRL(valor)}. Saldo de {formatarBRL(valorTitulo - valor)} fica em aberto.
+                </Alert>
+              )}
 
               <Text fw={600} size="sm">Dados de Liquidação</Text>
               <Group grow>

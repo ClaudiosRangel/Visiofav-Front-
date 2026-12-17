@@ -8,6 +8,7 @@ import { ThemeProvider } from '@/providers/ThemeProvider'
 import { PreferencesProvider } from '@/providers/PreferencesProvider'
 import BackendAtualizandoAviso from '@/components/BackendAtualizandoAviso'
 import ReloginModal from '@/components/ReloginModal'
+import AutorizacaoFinanceiraModal from '@/components/AutorizacaoFinanceiraModal'
 
 /**
  * Providers do ERP Vizor (tema, modais, notificações, React Query, empresa
@@ -34,6 +35,8 @@ export function ErpProviders({ children }: { children: React.ReactNode }) {
         <BackendAtualizandoAviso />
         {/* Sessão expirada: pede a senha por cima da tela, sem perder o que foi digitado. */}
         <ReloginModal />
+        {/* Financeiro: motivo / autorização de responsável / possível duplicidade, e refaz a requisição. */}
+        <AutorizacaoFinanceiraModal />
         <QueryProvider>
           <EmpresaProvider>
             <PreferencesProvider>{children}</PreferencesProvider>

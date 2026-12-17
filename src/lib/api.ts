@@ -1,6 +1,7 @@
 import axios, { AxiosError } from 'axios'
 import { instalarTratamentoAtualizacao } from './backend-status'
 import { podeRelogar, solicitarRelogin } from './relogin'
+import { instalarAutorizacaoFinanceira } from './autorizacao-financeira'
 import {
   getAuthToken,
   setAuthToken,
@@ -223,6 +224,9 @@ api.interceptors.response.use(
     return Promise.reject(error)
   }
 )
+
+// Financeiro: motivo / autorização de responsável / duplicidade → modal global e refaz a requisição.
+instalarAutorizacaoFinanceira(api)
 
 // Deploy do backend: em vez de erro, mostra "Aguarde, atualizando versão…" e repete as consultas (GET)
 // quando o backend voltar. Registrado DEPOIS do interceptor de 401/refresh acima.

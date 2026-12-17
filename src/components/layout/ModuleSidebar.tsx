@@ -150,6 +150,9 @@ const MODULE_MENUS: Record<string, ModuleConfig> = {
       { icon: IconFileInvoice, label: 'Boletos', href: '/financeiro/boletos' },
       { icon: IconQrcode, label: 'PIX', href: '/financeiro/pix' },
       { icon: IconMail, label: 'Régua de Cobrança', href: '/financeiro/regua' },
+      { icon: IconWallet, label: 'Adiantamentos', href: '/financeiro/adiantamentos' },
+      { icon: IconLock, label: 'Controles e Auditoria', href: '/financeiro/controles' },
+      { icon: IconFileDescription, label: 'Importar Títulos em Aberto', href: '/financeiro/importar-titulos' },
     ],
   },
   fiscal: {
@@ -162,6 +165,7 @@ const MODULE_MENUS: Record<string, ModuleConfig> = {
           { icon: IconReceipt, label: 'NFC-e', href: '/fiscal/nfce' },
           { icon: IconTruck, label: 'CT-e', href: '/fiscal/cte' },
           { icon: IconTruck, label: 'MDF-e', href: '/fiscal/mdfe' },
+          { icon: IconTruck, label: 'MDF-e: Veículos e Motoristas', href: '/fiscal/mdfe/cadastros' },
           { icon: IconFileText, label: 'NFS-e', href: '/fiscal/nfse' },
         ],
       },

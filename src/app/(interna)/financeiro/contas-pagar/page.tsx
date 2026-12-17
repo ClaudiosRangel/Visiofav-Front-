@@ -20,6 +20,9 @@ import { DocumentoFinanceiroForm } from '@/components/financeiro/DocumentoFinanc
 import { BaixaTituloModal, type TituloBaixa } from '@/components/financeiro/BaixaTituloModal'
 import { BaixaLoteModal } from '@/components/financeiro/BaixaLoteModal'
 import { EditarTituloModal } from '@/components/financeiro/EditarTituloModal'
+import { HistoricoTituloModal } from '@/components/financeiro/HistoricoTituloModal'
+import { AgruparTitulosModal } from '@/components/financeiro/AgruparTitulosModal'
+import { IconHistory, IconStack2, IconLayersOff } from '@tabler/icons-react'
 
 const FORMAS = [
   { value: 'DINHEIRO', label: 'Dinheiro' }, { value: 'BOLETO', label: 'Boleto' },
@@ -28,7 +31,7 @@ const FORMAS = [
   { value: 'DEBITO_AUTOMATICO', label: 'Débito Automático' },
 ]
 
-const statusColors: Record<string, string> = { ABERTA: 'blue', PAGA: 'green', VENCIDA: 'red' }
+const statusColors: Record<string, string> = { ABERTA: 'blue', PAGA: 'green', VENCIDA: 'red', SUBSTITUIDA: 'violet', CANCELADA: 'gray' }
 
 const criarSchema = z.object({
   descricao: z.string().min(1, 'Obrigatório').max(300),
@@ -52,6 +55,8 @@ export default function ContasPagarPage() {
   const [selecionados, setSelecionados] = useState<string[]>([])
   const [loteModal, setLoteModal] = useState(false)
   const [editar, setEditar] = useState<any | null>(null)
+  const [historico, setHistorico] = useState<string | null>(null)
+  const [agrupar, setAgrupar] = useState(false)
   // Filtros
   const [fDescricao, setFDescricao] = useState('')
   const [fFornecedor, setFFornecedor] = useState('')
@@ -120,6 +125,11 @@ export default function ContasPagarPage() {
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['contas-pagar'] }); notifications.show({ color: 'green', message: 'Pagamento estornado' }) },
     onError: (e: any) => notifications.show({ color: 'red', message: e?.response?.data?.message || 'Falha' }),
   })
+  const desagrupar = useMutation({
+    mutationFn: async (id: string) => { await api.post(`/financeiro/controle/agrupamento/PAGAR/${id}/desfazer`, {}) },
+    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['contas-pagar'] }); notifications.show({ color: 'green', message: 'Agrupamento desfeito' }) },
+    onError: (e: any) => notifications.show({ color: 'red', message: e?.response?.data?.message || 'Falha' }),
+  })
   const baixarLote = useMutation({
     mutationFn: (payload: any) => titulosApi.baixarLotePagar({ ids: selecionados, ...payload }),
     onSuccess: (r: any) => {
@@ -149,6 +159,9 @@ export default function ContasPagarPage() {
           <Group>
             {selecionados.length > 0 && (
               <Button color="green" leftSection={<IconChecks size={16} />} onClick={() => setLoteModal(true)}>Pagar {selecionados.length} selecionado(s)</Button>
+            )}
+            {selecionados.length > 1 && (
+              <Button variant="light" leftSection={<IconStack2 size={16} />} onClick={() => setAgrupar(true)}>Agrupar em fatura</Button>
             )}
             <Button variant="default" leftSection={<IconRefresh size={16} />} onClick={() => refetch()}>Atualizar</Button>
             <Button leftSection={<IconPlus size={16} />} onClick={() => setDocFormOpen(true)}>Nova Conta</Button>
@@ -229,7 +242,19 @@ export default function ContasPagarPage() {
                 <Table.Td><Badge color={cancelado ? 'gray' : (statusColors[item.statusCalculado] || 'gray')}>{cancelado ? 'CANCELADA' : item.statusCalculado}</Badge></Table.Td>
                 <Table.Td>
                   <Group gap={4}>
-                    {!pago && !cancelado && (
+                    <Tooltip label="Histórico">
+                      <ActionIcon variant="subtle" color="gray" onClick={() => setHistorico(item.id)}>
+                        <IconHistory size={18} />
+                      </ActionIcon>
+                    </Tooltip>
+                    {aberto && item.origemLancamento === 'AGRUPAMENTO' && (
+                      <Tooltip label="Desfazer agrupamento">
+                        <ActionIcon variant="subtle" color="violet" onClick={() => modals.openConfirmModal({ title: 'Desfazer agrupamento', children: <Text size="sm">Os títulos originais voltam a ficar em aberto e esta fatura é cancelada.</Text>, labels: { confirm: 'Desfazer', cancel: 'Voltar' }, onConfirm: () => desagrupar.mutate(item.id) })}>
+                          <IconLayersOff size={18} />
+                        </ActionIcon>
+                      </Tooltip>
+                    )}
+                    {item.status === 'SUBSTITUIDA' ? null : !pago && !cancelado && (
                       <Tooltip label="Registrar pagamento">
                         <ActionIcon variant="subtle" color="green" onClick={() => setBaixaTitulo({ id: item.id, descricao: item.descricao, valor: Number(item.valor), dataVencimento: item.dataVencimento })}>
                           <IconCash size={18} />
@@ -307,6 +332,15 @@ export default function ContasPagarPage() {
         loading={baixarLote.isPending}
         titulos={items.filter((i: any) => selecionados.includes(i.id)).map((i: any) => ({ id: i.id, descricao: i.descricao, valor: Number(i.valor), dataVencimento: i.dataVencimento }))}
         onConfirm={(payload) => baixarLote.mutate(payload)}
+      />
+
+      <HistoricoTituloModal tipo="PAGAR" tituloId={historico} onClose={() => setHistorico(null)} />
+      <AgruparTitulosModal
+        tipo="PAGAR"
+        opened={agrupar}
+        onClose={() => setAgrupar(false)}
+        titulos={items.filter((i: any) => selecionados.includes(i.id)).map((i: any) => ({ id: i.id, descricao: i.descricao, valor: Number(i.valor), dataVencimento: i.dataVencimento }))}
+        onSaved={() => { setSelecionados([]); queryClient.invalidateQueries({ queryKey: ['contas-pagar'] }) }}
       />
 
       {/* Modal Editar título aberto (rico) */}

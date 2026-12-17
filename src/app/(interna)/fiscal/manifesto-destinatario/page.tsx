@@ -12,6 +12,51 @@ import {
 import { notifications } from '@mantine/notifications'
 import { useManifesto, type NfeRecebida, type EventoManifesto } from '@/data/hooks/fiscal/useManifesto'
 import { useModuloGuard } from '@/hooks/useModuloGuard'
+import { useQueryClient } from '@tanstack/react-query'
+import { api } from '@/lib/api'
+
+/** Busca a NF-e de fornecedor pela chave na SEFAZ (registra a ciência se necessário) e baixa o XML. */
+function BuscaPorChave() {
+  const qc = useQueryClient()
+  const [chave, setChave] = useState('')
+  const [carregando, setCarregando] = useState(false)
+  const buscar = async () => {
+    setCarregando(true)
+    try {
+      const { data } = await api.post(`/fiscal/manifesto/consultar-chave/${chave}`)
+      if (data?.xml) {
+        const href = URL.createObjectURL(new Blob([data.xml], { type: 'application/xml' }))
+        const a = document.createElement('a')
+        a.href = href
+        a.download = `${chave}-nfe.xml`
+        a.click()
+        setTimeout(() => URL.revokeObjectURL(href), 60000)
+        notifications.show({ color: 'green', message: `XML obtido${data.cienciaRegistrada ? ' (ciência registrada)' : ''}. Importe em Compras → Importar XML.` })
+        qc.invalidateQueries({ queryKey: ['fiscal', 'manifesto'] })
+      } else {
+        notifications.show({ color: 'yellow', message: data?.message ?? 'A SEFAZ ainda não liberou o XML completo' })
+      }
+    } catch (e: any) {
+      notifications.show({ color: e?.response?.status === 202 ? 'yellow' : 'red', message: e?.response?.data?.message ?? 'Falha na consulta' })
+    } finally {
+      setCarregando(false)
+    }
+  }
+  return (
+    <Card withBorder p="md">
+      <Group align="end">
+        <TextInput
+          label="Buscar NF-e de fornecedor pela chave de acesso"
+          description="Só aparecem notas emitidas contra o CNPJ da empresa"
+          value={chave}
+          onChange={(e) => setChave(e.currentTarget.value.replace(/\D/g, '').slice(0, 44))}
+          w={480}
+        />
+        <Button onClick={buscar} loading={carregando} disabled={chave.length !== 44}>Buscar XML</Button>
+      </Group>
+    </Card>
+  )
+}
 
 const SITUACAO_COLORS: Record<string, string> = {
   SEM_MANIFESTO: 'gray',
@@ -150,6 +195,7 @@ export default function ManifestoDestinatarioPage() {
       <Text size="sm" c="dimmed">Início / Fiscal / Manifesto Destinatário</Text>
       <Title order={3}>Manifesto do Destinatário</Title>
 
+      <BuscaPorChave />
       {/* Filtros */}
       <Card withBorder p="md">
         <Group gap="md" align="end">
