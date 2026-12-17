@@ -46,6 +46,8 @@ interface PedidoProposta {
   rodada?: number | null
   tipoPedidoDerivado?: string | null
   classificacaoAConfirmar?: boolean | null
+  /** Orçamento vinculado concluído (e não recusado) em pedido ativo: libera "Conferir cálculo". */
+  podeConferirCalculo?: boolean
 }
 
 const STATUS_MACRO_CONFIG: Record<string, { color: string; label: string }> = {
@@ -102,11 +104,6 @@ const ORIGEM_CONFIG: Record<string, { color: string; label: string }> = {
 
 const TIPO_LABEL: Record<string, string> = {
   REPETICAO: 'Repetição', MOSTRUARIO: 'Mostruário', NOVO: 'Novo',
-}
-
-function EstadoBadge({ estado }: { estado: string }) {
-  const c = ESTADO_CONFIG[estado] || { color: 'gray', label: estado }
-  return <Badge color={c.color}>{c.label}</Badge>
 }
 
 function formatDate(d?: string | null): string {
@@ -166,7 +163,6 @@ export default function PedidosPropostasPage() {
   const [preImp, setPreImp] = useState<Record<string, ResumoPreImpressao>>({})
   const [loading, setLoading] = useState(true)
   const [busca, setBusca] = useState('')
-  const [estadoFiltro, setEstadoFiltro] = useState<string | null>(null)
   const [origemFiltro, setOrigemFiltro] = useState<string | null>(null)
   const [tipoFiltro, setTipoFiltro] = useState<string | null>(null)
   const [statusMacroFiltro, setStatusMacroFiltro] = useState<string | null>(null)
@@ -187,8 +183,7 @@ export default function PedidosPropostasPage() {
     try {
       const params: Record<string, string> = {}
       if (busca.trim()) params.busca = busca.trim()
-      if (estadoFiltro) params.estado = estadoFiltro
-      if (origemFiltro) params.origem = origemFiltro
+        if (origemFiltro) params.origem = origemFiltro
       if (tipoFiltro) params.tipoPedido = tipoFiltro
       if (statusMacroFiltro) params.statusMacro = statusMacroFiltro
       if (setorFiltro) params.setorResponsavel = setorFiltro
@@ -208,7 +203,7 @@ export default function PedidosPropostasPage() {
     } finally {
       setLoading(false)
     }
-  }, [busca, estadoFiltro, origemFiltro, tipoFiltro, statusMacroFiltro, setorFiltro, ordTempoParado])
+  }, [busca, origemFiltro, tipoFiltro, statusMacroFiltro, setorFiltro, ordTempoParado])
 
   useEffect(() => { carregar() }, [carregar])
 
@@ -325,12 +320,7 @@ export default function PedidosPropostasPage() {
             style={{ flex: 1, minWidth: 220 }}
           />
           <Select
-            placeholder="Estado" leftSection={<IconFilter size={16} />} clearable w={190}
-            data={Object.entries(ESTADO_CONFIG).map(([value, c]) => ({ value, label: c.label }))}
-            value={estadoFiltro} onChange={setEstadoFiltro}
-          />
-          <Select
-            placeholder="Origem" clearable w={160}
+            placeholder="Origem" leftSection={<IconFilter size={16} />} clearable w={160}
             data={Object.entries(ORIGEM_CONFIG).map(([value, c]) => ({ value, label: c.label }))}
             value={origemFiltro} onChange={setOrigemFiltro}
           />
@@ -393,8 +383,7 @@ export default function PedidosPropostasPage() {
                 <Table.Th>Produto</Table.Th>
                 <Table.Th>Origem</Table.Th>
                 <Table.Th>Tipo</Table.Th>
-                <Table.Th>Estado</Table.Th>
-                <Table.Th>Status macro</Table.Th>
+                <Table.Th>Status</Table.Th>
                 <Table.Th>Setor / tempo</Table.Th>
                 <Table.Th>Rodada</Table.Th>
                 <Table.Th>Amostra</Table.Th>
@@ -414,7 +403,6 @@ export default function PedidosPropostasPage() {
                     </Badge>
                   </Table.Td>
                   <Table.Td>{TIPO_LABEL[p.tipoPedido] || p.tipoPedido}</Table.Td>
-                  <Table.Td><EstadoBadge estado={p.estado} /></Table.Td>
                   <Table.Td>
                     {p.statusMacro ? (
                       <Group gap={4} wrap="nowrap">
@@ -463,14 +451,6 @@ export default function PedidosPropostasPage() {
                           </Button>
                         </Tooltip>
                       )}
-                      {(p.estado === 'ENVIADO_ORCAMENTO' || p.estado === 'ORCADO') && p.orcamentoGraficoId && (
-                        <Tooltip label="Abrir o orçamento para conferir o cálculo">
-                          <Button size="compact-sm" color="cyan" leftSection={<IconCalculator size={15} />}
-                            onClick={() => router.push(`/orcamento-grafico/${p.orcamentoGraficoId}`)}>
-                            Conferir cálculo
-                          </Button>
-                        </Tooltip>
-                      )}
                       {p.estado === 'ACEITO' && (
                         <Tooltip label="Liberar para produção/faturamento">
                           <Button size="compact-sm" color="teal" leftSection={<IconRocket size={15} />}
@@ -504,6 +484,21 @@ export default function PedidosPropostasPage() {
                               onClick={() => router.push(`/orcamento-grafico/${p.orcamentoGraficoId}`)}>
                               Abrir orçamento vinculado
                             </Menu.Item>
+                          )}
+                          {p.orcamentoGraficoId && (
+                            <Tooltip
+                              label="Disponível quando o orçamento for concluído"
+                              disabled={!!p.podeConferirCalculo}
+                              position="left" withinPortal
+                            >
+                              <div>
+                                <Menu.Item color="cyan" leftSection={<IconCalculator size={15} />}
+                                  disabled={!p.podeConferirCalculo}
+                                  onClick={() => router.push(`/orcamento-grafico/${p.orcamentoGraficoId}`)}>
+                                  Conferir cálculo
+                                </Menu.Item>
+                              </div>
+                            </Tooltip>
                           )}
                           {/* Atalho de workflow quando a ação principal não é a do estado */}
                           {p.estado === 'NOVO' && (
@@ -550,7 +545,7 @@ export default function PedidosPropostasPage() {
               ))}
               {data.length === 0 && (
                 <Table.Tr>
-                  <Table.Td colSpan={12}>
+                  <Table.Td colSpan={11}>
                     <Text ta="center" c="dimmed" py="md">Nenhum pedido/proposta encontrado</Text>
                   </Table.Td>
                 </Table.Tr>
