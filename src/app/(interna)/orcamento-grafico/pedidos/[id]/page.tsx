@@ -1,31 +1,29 @@
 'use client'
 
 /**
- * Detalhe do Pedido/Proposta — status fiel (spec comercial-pedido-status-fiel).
- * Linha do tempo + ações: transições permitidas, devolver para setor, correção
- * de tipo, registro manual de aprovação de arte, edição das Respostas_Pedido.
- * Tudo aditivo: consome as rotas /pedidos-proposta/:id/* novas; degrada sem erro
- * quando a API não traz os campos novos.
+ * Andamento do Pedido/Proposta — status fiel (spec comercial-pedido-status-fiel).
+ * Tela enxuta: cabeçalho com fases, pré-impressão como cartão central, conversa com o
+ * representante em ícone, e o histórico completo na aba Log. As transições (avançar,
+ * perdido, cancelar, devolver) ficam no menu ⋮.
  */
 import { useCallback, useEffect, useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import {
   Title, Stack, Group, Paper, Text, Badge, Button, Loader, Center, Timeline,
-  Select, Textarea, Modal, Divider, Tooltip, Alert, Tabs, SimpleGrid,
+  Select, Textarea, Modal, Tooltip, Alert, Tabs, Menu, ActionIcon, Stepper,
 } from '@mantine/core'
 import PedidoPropostaForm from '../PedidoPropostaForm'
-import AprovacaoEtapaPanel from '@/components/comercial/AprovacaoEtapaPanel'
-import ConclusaoEtapasPreImpressao from '@/components/comercial/ConclusaoEtapasPreImpressao'
+import PreImpressaoCard from '@/components/comercial/PreImpressaoCard'
 import AlteracaoRepBanner from '@/components/comercial/AlteracaoRepBanner'
-import PainelChatRepresentante from '@/components/comercial/PainelChatRepresentante'
+import { BotaoChatDocumento } from '@/components/comercial/PainelChatRepresentante'
 import FluxoPedidoBanner from '@/components/comercial/FluxoPedidoBanner'
 import MenuPropostaComercial from '@/components/comercial/MenuPropostaComercial'
 import FichaMasterPedidoPanel from '@/components/comercial/FichaMasterPedidoPanel'
 import MateriaisPedidoPanel from '@/components/comercial/MateriaisPedidoPanel'
 import { usePedidoFluxo } from '@/components/comercial/usePedidoFluxo'
 import {
-  IconArrowBack, IconArrowRight, IconArrowBackUp, IconHistory, IconEdit,
-  IconCircleCheck, IconAlertTriangle, IconLink,
+  IconArrowBack, IconArrowRight, IconArrowBackUp, IconCircleCheck, IconAlertTriangle,
+  IconDots, IconCalculator, IconExternalLink, IconBan, IconThumbDown,
 } from '@tabler/icons-react'
 import { api } from '@/lib/api'
 import { notifications } from '@mantine/notifications'
@@ -64,6 +62,39 @@ const SETOR_LABEL: Record<string, string> = {
 
 const TIPO_DERIVADO_LABEL: Record<string, string> = {
   REPETICAO: 'Repetição', ALTERACAO: 'Alteração', PRODUTO_NOVO: 'Produto novo',
+}
+
+const ORCAMENTO_STATUS_LABEL: Record<string, { label: string; color: string }> = {
+  RASCUNHO: { label: 'Em cálculo', color: 'gray' },
+  ENVIADO: { label: 'Enviado', color: 'blue' },
+  APROVADO: { label: 'Aprovado', color: 'teal' },
+  CONVERTIDO: { label: 'Convertido em pedido', color: 'green' },
+  RECUSADO: { label: 'Recusado', color: 'red' },
+}
+
+/** Fases exibidas na barra, em ordem. APROVADO conta como Aprovação concluída. */
+const FASES: { macro: string; label: string }[] = [
+  { macro: 'RECEBIDO', label: 'Recebido' },
+  { macro: 'EM_PRE_IMPRESSAO', label: 'Pré-impressão' },
+  { macro: 'EM_ORCAMENTO', label: 'Orçamento' },
+  { macro: 'EM_APROVACAO', label: 'Aprovação' },
+  { macro: 'EM_PRODUCAO', label: 'Produção' },
+]
+
+function indiceFase(macro?: string): number {
+  if (!macro) return 0
+  if (macro === 'APROVADO') return 4
+  if (macro === 'FATURADO') return FASES.length
+  const i = FASES.findIndex((f) => f.macro === macro)
+  return i < 0 ? 0 : i
+}
+
+function fmtTempo(min?: number | null): string {
+  if (min == null) return ''
+  if (min < 60) return `${min} min`
+  const h = Math.floor(min / 60)
+  if (h < 24) return `${h} h ${min % 60} min`
+  return `${Math.floor(h / 24)} d ${h % 24} h`
 }
 
 interface Evento {
@@ -121,7 +152,6 @@ export default function DetalhePedidoStatusPage() {
   const [devolverMotivo, setDevolverMotivo] = useState('')
   const [modalDevolver, setModalDevolver] = useState(false)
 
-
   const carregar = useCallback(async () => {
     setLoading(true)
     try {
@@ -145,7 +175,6 @@ export default function DetalhePedidoStatusPage() {
   useEffect(() => { carregar() }, [carregar])
   useEffect(() => { document.title = `Pedido ${pedido?.numero ?? ''}` }, [pedido])
 
-
   async function transicionar(destino: string, motivo?: string) {
     setAcao(true)
     try {
@@ -157,6 +186,11 @@ export default function DetalhePedidoStatusPage() {
     } finally {
       setAcao(false)
     }
+  }
+
+  function encerrar(dest: string) {
+    const motivo = window.prompt(`Motivo para ${SITUACAO_LABEL[dest]} (mín. 5 caracteres):`) || ''
+    if (motivo.trim().length >= 5) void transicionar(dest, motivo.trim())
   }
 
   async function devolver() {
@@ -176,38 +210,112 @@ export default function DetalhePedidoStatusPage() {
     }
   }
 
-  if (loading) return <Center py="xl"><Loader /></Center>
+  if (loading && !pedido) return <Center py="xl"><Loader /></Center>
 
   const temStatusFiel = !!situacao?.statusMacro
   const macro = situacao?.statusMacro
   const macroCfg = macro ? STATUS_MACRO_CONFIG[macro] : null
+  const encerrado = macro === 'PERDIDO' || macro === 'CANCELADO'
+  const faseAtual = indiceFase(macro)
+  const podeConferir = !!pedido?.podeConferirCalculo && !!pedido?.orcamentoGraficoId
+  const avancos = (transicoes?.avanco ?? []).filter((d) => d !== 'PERDIDO' && d !== 'CANCELADO')
+  const podePerdido = transicoes?.avanco.includes('PERDIDO')
+  const podeCancelar = transicoes?.avanco.includes('CANCELADO')
+  const temRetorno = (transicoes?.retorno.length ?? 0) > 0
+  const orcStatus = pedido?.orcamentoStatus ? (ORCAMENTO_STATUS_LABEL[pedido.orcamentoStatus] ?? { label: pedido.orcamentoStatus, color: 'gray' }) : null
+  const comQuem = situacao?.setorResponsavel ? (SETOR_LABEL[situacao.setorResponsavel] || situacao.setorResponsavel) : null
+  const tempo = fmtTempo(situacao?.tempoParadoMinutos)
 
   return (
     <Stack gap="md">
-      <Group justify="space-between">
-        <Group gap="xs">
+      <Group justify="space-between" align="flex-start" wrap="wrap">
+        <Group gap="xs" align="center">
           <Button variant="subtle" leftSection={<IconArrowBack size={16} />} onClick={() => router.push('/orcamento-grafico/pedidos')}>
             Voltar
           </Button>
           <Title order={3}>Pedido / Proposta nº {pedido?.numero ?? '—'}</Title>
+          {macroCfg && <Badge color={macroCfg.color} size="lg">{macroCfg.label}</Badge>}
+          {pedido?.origem === 'REPRESENTANTE' && <Badge variant="light" color="grape">Representante</Badge>}
+          {pedido?.tipoPedidoDerivado && (
+            <Badge variant="light" color="gray">{TIPO_DERIVADO_LABEL[pedido.tipoPedidoDerivado] || pedido.tipoPedidoDerivado}</Badge>
+          )}
+          {pedido?.classificacaoAConfirmar && <Badge variant="light" color="yellow">revisar classificação</Badge>}
+          {pedido?.tipoPedidoDivergente && <Badge variant="light" color="orange">tipo divergente</Badge>}
+          {situacao && situacao.rodada > 1 && <Badge variant="light" color="orange">{situacao.rodada}ª rodada</Badge>}
         </Group>
-        {pedido?.orcamentoGraficoId && (
-          <Group gap="xs">
-            <MenuPropostaComercial orcamentoId={pedido.orcamentoGraficoId} rotulo="Proposta" />
-            <Button variant="light" leftSection={<IconEdit size={16} />} onClick={() => router.push(`/orcamento-grafico/${pedido.orcamentoGraficoId}`)}>
-              Abrir orçamento vinculado
-            </Button>
-          </Group>
-        )}
+        <Group gap="xs">
+          {pedido?.origem === 'REPRESENTANTE' && <BotaoChatDocumento origem={{ tipo: 'pedido', id }} soIcone />}
+          <Tooltip label={podeConferir ? 'Conferir e validar o cálculo do orçamento' : 'Disponível quando o orçamento for concluído'}>
+            <span>
+              <Button variant="light" color="cyan" leftSection={<IconCalculator size={16} />} disabled={!podeConferir}
+                onClick={() => router.push(`/orcamento-grafico/${pedido.orcamentoGraficoId}`)}>
+                Conferir cálculo
+              </Button>
+            </span>
+          </Tooltip>
+          {pedido?.orcamentoGraficoId && <MenuPropostaComercial orcamentoId={pedido.orcamentoGraficoId} rotulo="Proposta" />}
+          {!encerrado && (avancos.length > 0 || podePerdido || podeCancelar || temRetorno) && (
+            <Menu position="bottom-end" withinPortal>
+              <Menu.Target>
+                <ActionIcon variant="default" size="lg" aria-label="Mais ações" loading={acao}><IconDots size={18} /></ActionIcon>
+              </Menu.Target>
+              <Menu.Dropdown>
+                {avancos.map((d) => (
+                  <Menu.Item key={d} leftSection={<IconArrowRight size={14} />} onClick={() => transicionar(d)}>
+                    {SITUACAO_LABEL[d] || d}
+                  </Menu.Item>
+                ))}
+                {temRetorno && (
+                  <Menu.Item leftSection={<IconArrowBackUp size={14} />} onClick={() => setModalDevolver(true)}>
+                    Devolver para…
+                  </Menu.Item>
+                )}
+                {(podePerdido || podeCancelar) && (avancos.length > 0 || temRetorno) && <Menu.Divider />}
+                {podePerdido && (
+                  <Menu.Item color="orange" leftSection={<IconThumbDown size={14} />} onClick={() => encerrar('PERDIDO')}>Marcar como perdido</Menu.Item>
+                )}
+                {podeCancelar && (
+                  <Menu.Item color="red" leftSection={<IconBan size={14} />} onClick={() => encerrar('CANCELADO')}>Cancelar pedido</Menu.Item>
+                )}
+              </Menu.Dropdown>
+            </Menu>
+          )}
+        </Group>
       </Group>
 
-      <FluxoPedidoBanner pedidoId={id} onChanged={() => { void carregar(); void fluxo.recarregar() }} />
+      {temStatusFiel && !encerrado && (
+        <Paper p="md" withBorder radius="md">
+          <Stepper active={faseAtual} size="sm" allowNextStepsSelect={false}>
+            {FASES.map((f, i) => (
+              <Stepper.Step
+                key={f.macro}
+                label={f.label}
+                description={i === faseAtual && comQuem ? `Com: ${comQuem}${tempo ? ` · ${tempo}` : ''}` : undefined}
+              />
+            ))}
+          </Stepper>
+          {situacao && (
+            <Text size="xs" c="dimmed" mt="sm">
+              Situação: {SITUACAO_LABEL[situacao.situacaoInterna] || situacao.situacaoInterna}
+            </Text>
+          )}
+        </Paper>
+      )}
+
+      {encerrado && (
+        <Alert color={macro === 'PERDIDO' ? 'orange' : 'red'} icon={<IconBan size={16} />}
+          title={macro === 'PERDIDO' ? 'Pedido perdido' : 'Pedido cancelado'}>
+          Este pedido foi encerrado. O histórico está na aba Log.
+        </Alert>
+      )}
+
       <Tabs value={aba} onChange={(v) => setAba(v || 'andamento')} keepMounted={false}>
         <Tabs.List>
           <Tabs.Tab value="andamento">Andamento</Tabs.Tab>
-          <Tabs.Tab value="dados" leftSection={<IconEdit size={14} />}>Dados do pedido (editar)</Tabs.Tab>
+          <Tabs.Tab value="dados">Dados do pedido</Tabs.Tab>
           <Tabs.Tab value="ficha">Ficha Master e Sigla</Tabs.Tab>
           <Tabs.Tab value="materiais">Imagens e envios</Tabs.Tab>
+          <Tabs.Tab value="log">Log</Tabs.Tab>
         </Tabs.List>
 
         <Tabs.Panel value="dados" pt="md">
@@ -223,172 +331,71 @@ export default function DetalhePedidoStatusPage() {
         </Tabs.Panel>
 
         <Tabs.Panel value="andamento" pt="md">
-      <Stack gap="md">
-      {!temStatusFiel && (
-        <Alert color="gray" icon={<IconAlertTriangle size={16} />}>
-          Este pedido ainda não tem o status detalhado disponível.
-        </Alert>
-      )}
+          <Stack gap="md">
+            {!temStatusFiel && (
+              <Alert color="gray" icon={<IconAlertTriangle size={16} />}>
+                Este pedido ainda não tem o status detalhado disponível.
+              </Alert>
+            )}
 
-      {temStatusFiel && (
-        <Paper p="md" withBorder>
-          <Group gap="xl" wrap="wrap">
-            <div>
-              <Text size="xs" c="dimmed">Status macro</Text>
-              <Badge size="lg" color={macroCfg?.color || 'gray'}>{macroCfg?.label || macro}</Badge>
-            </div>
-            <div>
-              <Text size="xs" c="dimmed">Situação interna</Text>
-              <Text fw={500}>{SITUACAO_LABEL[situacao!.situacaoInterna] || situacao!.situacaoInterna}</Text>
-            </div>
-            <div>
-              <Text size="xs" c="dimmed">Com quem está</Text>
-              <Text fw={500}>{situacao?.setorResponsavel ? (SETOR_LABEL[situacao.setorResponsavel] || situacao.setorResponsavel) : '—'}</Text>
-            </div>
-            <div>
-              <Text size="xs" c="dimmed">Tempo parado</Text>
-              <Text fw={500}>{situacao?.tempoParadoMinutos == null ? '—' : `${situacao.tempoParadoMinutos} min`}</Text>
-            </div>
-            <div>
-              <Text size="xs" c="dimmed">Rodada</Text>
-              <Badge variant="light" color={situacao!.rodada > 1 ? 'orange' : 'gray'}>{situacao!.rodada}ª</Badge>
-            </div>
-            {pedido?.tipoPedidoDerivado && (
-              <div>
-                <Text size="xs" c="dimmed">Classificação</Text>
-                <Group gap={4}>
-                  <Text fw={500}>{TIPO_DERIVADO_LABEL[pedido.tipoPedidoDerivado] || pedido.tipoPedidoDerivado}</Text>
-                  {pedido.classificacaoAConfirmar && <Badge variant="light" color="yellow">revisar</Badge>}
-                  {pedido.tipoPedidoDivergente && <Badge variant="light" color="orange">divergente</Badge>}
+            <FluxoPedidoBanner pedidoId={id} onChanged={() => { void carregar(); void fluxo.recarregar() }} />
+            {pedido?.origem === 'REPRESENTANTE' && <AlteracaoRepBanner pedidoId={id} onDecidido={carregar} />}
+
+            <PreImpressaoCard pedidoId={id} onChanged={carregar} />
+
+            <Paper p="md" withBorder radius="md">
+              <Group justify="space-between" wrap="nowrap">
+                <Group gap="sm">
+                  <Text fw={600}>Orçamento</Text>
+                  {pedido?.orcamentoGraficoId ? (
+                    orcStatus && <Badge variant="light" color={orcStatus.color}>{orcStatus.label}</Badge>
+                  ) : (
+                    <Text size="sm" c="dimmed">Ainda não encaminhado ao Orçamento</Text>
+                  )}
+                  {pedido?.quemEnviaProposta && (
+                    <Badge variant="outline" color={pedido.quemEnviaProposta === 'REPRESENTANTE' ? 'grape' : 'teal'}>
+                      {pedido.quemEnviaProposta === 'REPRESENTANTE' ? 'Representante envia ao cliente' : 'Orçamento envia ao cliente'}
+                    </Badge>
+                  )}
                 </Group>
-              </div>
-            )}
-          </Group>
-        </Paper>
-      )}
-
-      {temStatusFiel && transicoes && (
-        <Paper p="md" withBorder>
-          <Text fw={600} mb="xs">Ações</Text>
-          <Group gap="xs" wrap="wrap">
-            {transicoes.avanco.map((dest) => {
-              const encerrar = dest === 'PERDIDO' || dest === 'CANCELADO'
-              return (
-                <Button
-                  key={dest}
-                  size="compact-sm"
-                  color={encerrar ? (dest === 'PERDIDO' ? 'orange' : 'red') : 'blue'}
-                  variant={encerrar ? 'light' : 'filled'}
-                  leftSection={<IconArrowRight size={14} />}
-                  loading={acao}
-                  onClick={() => {
-                    if (encerrar) {
-                      const motivo = window.prompt(`Motivo para ${SITUACAO_LABEL[dest]} (mín. 5 caracteres):`) || ''
-                      if (motivo.trim().length >= 5) transicionar(dest, motivo.trim())
-                    } else {
-                      transicionar(dest)
-                    }
-                  }}
-                >
-                  {SITUACAO_LABEL[dest] || dest}
-                </Button>
-              )
-            })}
-            {transicoes.retorno.length > 0 && (
-              <Tooltip label="Devolver para um setor anterior">
-                <Button size="compact-sm" variant="light" color="grape" leftSection={<IconArrowBackUp size={14} />}
-                  onClick={() => setModalDevolver(true)}>
-                  Devolver para…
-                </Button>
-              </Tooltip>
-            )}
-            {transicoes.avanco.length === 0 && transicoes.retorno.length === 0 && (
-              <Text size="sm" c="dimmed">Nenhuma ação disponível (pedido finalizado).</Text>
-            )}
-          </Group>
-        </Paper>
-      )}
-
-      {/* Pós-aprovação da arte: se há cálculo/orçamento, direciona para validar/conferir */}
-      {pedido?.aprovacaoArteEm && pedido?.orcamentoGraficoId && (
-        <Alert color="cyan" icon={<IconCircleCheck size={16} />}
-          title="Arte aprovada — conferir/validar o cálculo">
-          <Group justify="space-between" wrap="nowrap">
-            <Text size="sm">
-              A arte foi aprovada pelo cliente e existe um orçamento vinculado. Prossiga para conferir e validar o cálculo.
-            </Text>
-            <Button size="compact-sm" color="cyan"
-              onClick={() => router.push(`/orcamento-grafico/${pedido.orcamentoGraficoId}`)}>
-              Conferir / validar cálculo
-            </Button>
-          </Group>
-        </Alert>
-      )}
-
-      {/* Aprovação de Mockup e Arte (link do cliente ou registro manual) */}
-      <Paper p="md" withBorder>
-        <Group gap="xs" mb="xs"><IconLink size={18} /><Text fw={600}>Aprovação de Mockup e Arte</Text></Group>
-        <Text size="xs" c="dimmed" mb="sm">
-          Cada estágio tem o seu link e os seus arquivos. O cliente aprova, pede alteração (com descrição e imagens) ou cancela com motivo. Você também pode registrar o resultado manualmente.
-        </Text>
-        <SimpleGrid cols={{ base: 1, md: 2 }} spacing="md">
-          <Paper p="sm" withBorder>
-            <Text fw={600} size="sm">Mockup</Text>
-            <AprovacaoEtapaPanel pedidoId={id} etapa="MOCKUP" mode="PEDIDO" onChanged={carregar} />
-          </Paper>
-          <Paper p="sm" withBorder>
-            <Text fw={600} size="sm">Arte</Text>
-            <AprovacaoEtapaPanel pedidoId={id} etapa="ARTE" mode="PEDIDO" onChanged={carregar} />
-          </Paper>
-        </SimpleGrid>
-      </Paper>
-
-      {pedido?.quemEnviaProposta && (
-        <Paper p="sm" withBorder>
-          <Group gap="xs">
-            <Text size="sm" fw={600}>Envio do orçamento ao cliente:</Text>
-            <Badge color={pedido.quemEnviaProposta === 'REPRESENTANTE' ? 'grape' : 'teal'} variant="light">
-              {pedido.quemEnviaProposta === 'REPRESENTANTE' ? 'O representante envia ao cliente' : 'O Setor de Orçamento envia direto ao cliente'}
-            </Badge>
-          </Group>
-        </Paper>
-      )}
-
-      <ConclusaoEtapasPreImpressao pedidoId={id} onChanged={carregar} />
-
-      {pedido?.origem === 'REPRESENTANTE' && <AlteracaoRepBanner pedidoId={id} onDecidido={carregar} />}
-      {pedido?.origem === 'REPRESENTANTE' && (
-        <PainelChatRepresentante origem={{ tipo: 'pedido', id }} abertoInicial />
-      )}
-
-      <Paper p="md" withBorder>
-        <Group gap="xs" mb="sm"><IconHistory size={18} /><Text fw={600}>Linha do tempo</Text></Group>
-        {eventos.length === 0 ? (
-          <Text size="sm" c="dimmed">Sem eventos registrados.</Text>
-        ) : (
-          <Timeline active={eventos.length} bulletSize={18} lineWidth={2}>
-            {eventos.map((e) => (
-              <Timeline.Item key={e.id} bullet={<IconCircleCheck size={12} />} title={e.tipoEvento || `${e.estadoAnterior} → ${e.estadoNovo}`}>
-                <Text size="xs" c="dimmed">{fmt(e.criadoEm)} · {e.origem || e.usuarioId || 'sistema'}</Text>
-                {(e.situacaoAnterior || e.situacaoNova) && (
-                  <Text size="sm">
-                    {SITUACAO_LABEL[e.situacaoAnterior || ''] || e.situacaoAnterior || '—'}
-                    {' → '}
-                    {SITUACAO_LABEL[e.situacaoNova || ''] || e.situacaoNova || '—'}
-                  </Text>
+                {pedido?.orcamentoGraficoId && (
+                  <Button variant="light" leftSection={<IconExternalLink size={16} />}
+                    onClick={() => router.push(`/orcamento-grafico/${pedido.orcamentoGraficoId}`)}>
+                    Abrir
+                  </Button>
                 )}
-                {(e.setorOrigem || e.setorDestino) && (
-                  <Text size="xs" c="dimmed">
-                    {SETOR_LABEL[e.setorOrigem || ''] || e.setorOrigem || '—'} → {SETOR_LABEL[e.setorDestino || ''] || e.setorDestino || '—'}
-                  </Text>
-                )}
-                {e.motivo && <Text size="sm" fs="italic">“{e.motivo}”</Text>}
-              </Timeline.Item>
-            ))}
-          </Timeline>
-        )}
-      </Paper>
-      </Stack>
+              </Group>
+            </Paper>
+          </Stack>
+        </Tabs.Panel>
+
+        <Tabs.Panel value="log" pt="md">
+          <Paper p="md" withBorder radius="md">
+            {eventos.length === 0 ? (
+              <Text size="sm" c="dimmed">Sem eventos registrados.</Text>
+            ) : (
+              <Timeline active={eventos.length} bulletSize={18} lineWidth={2}>
+                {eventos.map((e) => (
+                  <Timeline.Item key={e.id} bullet={<IconCircleCheck size={12} />} title={e.tipoEvento || `${e.estadoAnterior} → ${e.estadoNovo}`}>
+                    <Text size="xs" c="dimmed">{fmt(e.criadoEm)} · {e.origem || e.usuarioId || 'sistema'}</Text>
+                    {(e.situacaoAnterior || e.situacaoNova) && (
+                      <Text size="sm">
+                        {SITUACAO_LABEL[e.situacaoAnterior || ''] || e.situacaoAnterior || '—'}
+                        {' → '}
+                        {SITUACAO_LABEL[e.situacaoNova || ''] || e.situacaoNova || '—'}
+                      </Text>
+                    )}
+                    {(e.setorOrigem || e.setorDestino) && (
+                      <Text size="xs" c="dimmed">
+                        {SETOR_LABEL[e.setorOrigem || ''] || e.setorOrigem || '—'} → {SETOR_LABEL[e.setorDestino || ''] || e.setorDestino || '—'}
+                      </Text>
+                    )}
+                    {e.motivo && <Text size="sm" fs="italic">“{e.motivo}”</Text>}
+                  </Timeline.Item>
+                ))}
+              </Timeline>
+            )}
+          </Paper>
         </Tabs.Panel>
       </Tabs>
 

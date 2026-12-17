@@ -7,7 +7,7 @@
  */
 import { useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Badge, Button, Collapse, Group, Indicator, Modal, Paper, Text } from '@mantine/core'
+import { ActionIcon, Badge, Button, Collapse, Group, Indicator, Modal, Paper, Text, Tooltip } from '@mantine/core'
 import { IconChevronDown, IconChevronUp, IconMessageCircle } from '@tabler/icons-react'
 import { api } from '@/lib/api'
 import ChatRepresentante from './ChatRepresentante'
@@ -17,7 +17,7 @@ import { apiConversaComercial } from './ConversasComercial'
  * Botão compacto (barra de ações do orçamento) com o contador de não lidas; abre o chat numa janela.
  * Não aparece quando o orçamento não veio do Portal do Representante.
  */
-export function BotaoChatDocumento({ origem }: { origem: { tipo: 'orcamento' | 'pedido'; id: string } }) {
+export function BotaoChatDocumento({ origem, soIcone = false }: { origem: { tipo: 'orcamento' | 'pedido'; id: string }; soIcone?: boolean }) {
   const qc = useQueryClient()
   const [aberto, setAberto] = useState(false)
   const url = origem.tipo === 'orcamento'
@@ -44,10 +44,19 @@ export function BotaoChatDocumento({ origem }: { origem: { tipo: 'orcamento' | '
       <style>{`@keyframes vizorChatPulsoBadge { 0%,100% { transform: scale(1) } 50% { transform: scale(1.12) } }`}</style>
       <Indicator label={naoLidas > 99 ? '99+' : naoLidas} size={18} color="red" disabled={naoLidas === 0} offset={4}
         styles={{ indicator: { animation: naoLidas > 0 ? 'vizorChatPulsoBadge 1.6s infinite' : undefined, fontWeight: 700 } }}>
-        <Button variant={naoLidas > 0 ? 'filled' : 'light'} color={naoLidas > 0 ? 'red' : 'blue'}
-          leftSection={<IconMessageCircle size={16} />} onClick={() => setAberto(true)}>
-          Representante
-        </Button>
+        {soIcone ? (
+          <Tooltip label={naoLidas > 0 ? 'Mensagens novas do representante' : 'Conversa com o representante'}>
+            <ActionIcon variant={naoLidas > 0 ? 'filled' : 'light'} color={naoLidas > 0 ? 'red' : 'blue'} size="lg"
+              aria-label="Conversa com o representante" onClick={() => setAberto(true)}>
+              <IconMessageCircle size={18} />
+            </ActionIcon>
+          </Tooltip>
+        ) : (
+          <Button variant={naoLidas > 0 ? 'filled' : 'light'} color={naoLidas > 0 ? 'red' : 'blue'}
+            leftSection={<IconMessageCircle size={16} />} onClick={() => setAberto(true)}>
+            Representante
+          </Button>
+        )}
       </Indicator>
       <Modal opened={aberto} onClose={() => { setAberto(false); atualizar() }} size="lg" radius="md"
         title={<Group gap="xs"><IconMessageCircle size={20} /><Text fw={700}>Conversa com o representante</Text></Group>}>
