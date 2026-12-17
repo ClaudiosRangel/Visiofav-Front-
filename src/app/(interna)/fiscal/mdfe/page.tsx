@@ -13,7 +13,7 @@ import {
 } from '@mantine/core'
 import { notifications } from '@mantine/notifications'
 import {
-  IconDots, IconFileTypePdf, IconFileCode, IconFlag, IconPlus, IconRefresh, IconSearch, IconSteeringWheel, IconTruck, IconX, IconFilePlus, IconSettings,
+  IconDots, IconPrinter, IconFileTypePdf, IconFileCode, IconFlag, IconPlus, IconRefresh, IconSearch, IconSteeringWheel, IconTruck, IconX, IconFilePlus, IconSettings,
 } from '@tabler/icons-react'
 import { useModuloGuard } from '@/hooks/useModuloGuard'
 import { api } from '@/lib/api'
@@ -45,17 +45,22 @@ const COR: Record<string, string> = {
 const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 const erroMsg = (e: any) => e?.response?.data?.message ?? e?.message ?? 'Erro'
 
-async function abrirArquivo(url: string, nome: string, tipo: string) {
-  const { data } = await api.get(url, { responseType: 'blob' })
-  const blob = new Blob([data], { type: tipo })
-  const href = URL.createObjectURL(blob)
-  if (tipo === 'application/pdf') window.open(href, '_blank')
-  else {
-    const a = document.createElement('a')
-    a.href = href
-    a.download = nome
-    a.click()
+/** Erro de resposta blob vem como Blob: converte para ler a mensagem do backend. */
+async function erroDeBlob(e: any): Promise<string> {
+  const d = e?.response?.data
+  if (d instanceof Blob) {
+    try { return JSON.parse(await d.text())?.message ?? 'Erro ao gerar arquivo' } catch { return 'Erro ao gerar arquivo' }
   }
+  return erroMsg(e)
+}
+
+async function baixarArquivo(url: string, nome: string, tipo: string) {
+  const { data } = await api.get(url, { responseType: 'blob' })
+  const href = URL.createObjectURL(new Blob([data], { type: tipo }))
+  const a = document.createElement('a')
+  a.href = href
+  a.download = nome
+  a.click()
   setTimeout(() => URL.revokeObjectURL(href), 60000)
 }
 
@@ -68,6 +73,33 @@ export default function MdfePage() {
   const [acao, setAcao] = useState<{ tipo: 'encerrar' | 'cancelar' | 'condutor' | 'nfe'; m: MdfeLinha } | null>(null)
   const [carregando, setCarregando] = useState(false)
   const [naoEnc, setNaoEnc] = useState<any | null>(null)
+  const [pdf, setPdf] = useState<{ url: string; titulo: string; nome: string } | null>(null)
+  const [abrindoPdf, setAbrindoPdf] = useState<string | null>(null)
+
+  const verDamdfe = async (m: MdfeLinha) => {
+    setAbrindoPdf(m.id)
+    try {
+      const { data } = await api.get(`/fiscal/mdfe/${m.id}/damdfe`, { responseType: 'blob' })
+      const url = URL.createObjectURL(new Blob([data], { type: 'application/pdf' }))
+      setPdf({ url, titulo: `DAMDFE nº ${m.numero}/${m.serie}`, nome: `DAMDFE-${m.numero}.pdf` })
+    } catch (e) {
+      notifications.show({ color: 'red', message: await erroDeBlob(e) })
+    } finally {
+      setAbrindoPdf(null)
+    }
+  }
+  const fecharPdf = () => {
+    if (pdf) URL.revokeObjectURL(pdf.url)
+    setPdf(null)
+  }
+  const imprimirPdf = () => {
+    const frame = document.getElementById('damdfe-frame') as HTMLIFrameElement | null
+    frame?.contentWindow?.focus()
+    frame?.contentWindow?.print()
+  }
+  const baixarXml = (m: MdfeLinha) =>
+    baixarArquivo(`/fiscal/mdfe/${m.id}/xml`, `${m.chaveAcesso ?? m.id}-mdfe.xml`, 'application/xml')
+      .catch(async (e) => notifications.show({ color: 'red', message: await erroDeBlob(e) }))
 
   const lista = useQuery<{ data: MdfeLinha[]; total: number }>({
     queryKey: ['fiscal', 'mdfe', page, status],
@@ -172,7 +204,7 @@ export default function MdfePage() {
               <Table.Th ta="right">Docs</Table.Th>
               <Table.Th ta="right">Valor carga</Table.Th>
               <Table.Th>Status</Table.Th>
-              <Table.Th />
+              <Table.Th ta="right">Ações</Table.Th>
             </Table.Tr>
           </Table.Thead>
           <Table.Tbody>
@@ -194,16 +226,38 @@ export default function MdfePage() {
                   </Tooltip>
                 </Table.Td>
                 <Table.Td>
+                  <Group gap={4} wrap="nowrap" justify="flex-end">
+                  {['AUTORIZADO', 'ENCERRADO', 'CANCELADO'].includes(m.status) && (
+                    <Tooltip label="Visualizar / imprimir DAMDFE">
+                      <ActionIcon variant="light" color="blue" loading={abrindoPdf === m.id} onClick={() => verDamdfe(m)}>
+                        <IconFileTypePdf size={16} />
+                      </ActionIcon>
+                    </Tooltip>
+                  )}
+                  <Tooltip label="Baixar XML">
+                    <ActionIcon variant="light" color="gray" onClick={() => baixarXml(m)}>
+                      <IconFileCode size={16} />
+                    </ActionIcon>
+                  </Tooltip>
+                  {m.status === 'AUTORIZADO' && (
+                    <Tooltip label="Encerrar MDF-e (fim da viagem)">
+                      <ActionIcon variant="light" color="teal" onClick={() => setAcao({ tipo: 'encerrar', m })}>
+                        <IconFlag size={16} />
+                      </ActionIcon>
+                    </Tooltip>
+                  )}
                   <Menu withinPortal position="bottom-end">
-                    <Menu.Target><ActionIcon variant="subtle"><IconDots size={16} /></ActionIcon></Menu.Target>
+                    <Menu.Target>
+                      <Button size="compact-xs" variant="default" rightSection={<IconDots size={14} />}>Ações</Button>
+                    </Menu.Target>
                     <Menu.Dropdown>
-                      {['AUTORIZADO', 'ENCERRADO'].includes(m.status) && (
-                        <Menu.Item leftSection={<IconFileTypePdf size={14} />} onClick={() => abrirArquivo(`/fiscal/mdfe/${m.id}/damdfe`, `DAMDFE-${m.numero}.pdf`, 'application/pdf').catch((e) => notifications.show({ color: 'red', message: erroMsg(e) }))}>
-                          DAMDFE
+                      {['AUTORIZADO', 'ENCERRADO', 'CANCELADO'].includes(m.status) && (
+                        <Menu.Item leftSection={<IconFileTypePdf size={14} />} onClick={() => verDamdfe(m)}>
+                          Visualizar / imprimir DAMDFE
                         </Menu.Item>
                       )}
-                      <Menu.Item leftSection={<IconFileCode size={14} />} onClick={() => abrirArquivo(`/fiscal/mdfe/${m.id}/xml`, `${m.chaveAcesso ?? m.id}-mdfe.xml`, 'application/xml')}>
-                        XML
+                      <Menu.Item leftSection={<IconFileCode size={14} />} onClick={() => baixarXml(m)}>
+                        Baixar XML
                       </Menu.Item>
                       <Menu.Item leftSection={<IconRefresh size={14} />} onClick={() => executar(() => api.get(`/fiscal/mdfe/${m.id}/consultar`), 'Situação consultada')}>
                         Consultar na SEFAZ
@@ -224,6 +278,7 @@ export default function MdfePage() {
                       )}
                     </Menu.Dropdown>
                   </Menu>
+                  </Group>
                 </Table.Td>
               </Table.Tr>
             ))}
@@ -240,6 +295,19 @@ export default function MdfePage() {
       </Card>
 
       <ModalAcao acao={acao} onClose={() => setAcao(null)} carregando={carregando} executar={executar} />
+
+      <Modal opened={!!pdf} onClose={fecharPdf} title={pdf?.titulo} size="xl" fullScreen={false} styles={{ body: { padding: 0 } }}>
+        {pdf && (
+          <Stack gap={0}>
+            <Group justify="flex-end" p="xs" gap="xs">
+              <Button size="xs" leftSection={<IconPrinter size={14} />} onClick={imprimirPdf}>Imprimir</Button>
+              <Button size="xs" variant="default" component="a" href={pdf.url} download={pdf.nome}>Baixar PDF</Button>
+              <Button size="xs" variant="default" component="a" href={pdf.url} target="_blank" rel="noreferrer">Abrir em nova aba</Button>
+            </Group>
+            <iframe id="damdfe-frame" src={pdf.url} title={pdf.titulo} style={{ width: '100%', height: '75vh', border: 0 }} />
+          </Stack>
+        )}
+      </Modal>
 
       <Modal opened={!!naoEnc} onClose={() => setNaoEnc(null)} title="MDF-e sem encerramento na SEFAZ" size="lg">
         {naoEnc && (
