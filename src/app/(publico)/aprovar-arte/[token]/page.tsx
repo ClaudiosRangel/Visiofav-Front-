@@ -14,13 +14,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useParams } from 'next/navigation'
 import {
   Alert, Avatar, Badge, Box, Button, Center, Checkbox, Collapse, Container, Divider, Group, Image, Loader, Paper,
-  Select, SimpleGrid, Stack, Text, TextInput, Textarea, ThemeIcon, Title, ActionIcon,
+  Modal, Select, SimpleGrid, Stack, Text, TextInput, Textarea, ThemeIcon, Title, ActionIcon,
 } from '@mantine/core'
 import {
-  IconAlertTriangle, IconBan, IconCheck, IconClock, IconFileTypePdf, IconHeadset, IconPlus, IconSend,
+  IconAlertTriangle, IconBan, IconCheck, IconClock, IconZoomIn, IconHeadset, IconPlus, IconSend,
   IconEdit, IconPhoto, IconShieldCheck, IconThumbUp, IconTrash, IconUpload, IconUser, IconX,
 } from '@tabler/icons-react'
 import LogoEmpresa from '@/components/comercial/LogoEmpresa'
+import PdfComoImagem from '@/components/comercial/PdfComoImagem'
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3333/api'
 const MAX_IMAGENS_POR_ENVIO = 4
@@ -98,6 +99,50 @@ const cartao: React.CSSProperties = {
 }
 
 type Modo = 'DECIDIR' | 'REPROVAR'
+
+const FUNDO_XADREZ: React.CSSProperties = {
+  backgroundImage: 'linear-gradient(45deg,#eceff3 25%,transparent 25%),linear-gradient(-45deg,#eceff3 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#eceff3 75%),linear-gradient(-45deg,transparent 75%,#eceff3 75%)',
+  backgroundSize: '16px 16px',
+  backgroundPosition: '0 0,0 8px,8px -8px,-8px 0',
+  backgroundColor: '#fff',
+}
+
+/** PDF do cliente como imagem (pdf.js), com ampliação em janela e atalho para abrir o arquivo original. */
+function PdfMiniatura({ id, nome, src }: { id: string; nome: string; src: string }) {
+  const [aberto, setAberto] = useState(false)
+  const carregar = useCallback(async () => {
+    const r = await fetch(src)
+    if (!r.ok) throw new Error('falha ao baixar o PDF')
+    return r.arrayBuffer()
+  }, [src])
+  const chave = `aprovar-${id}`
+  return (
+    <>
+      <Box
+        component="button" type="button" onClick={() => setAberto(true)} title={`${nome} (clique para ampliar)`}
+        style={{
+          ...FUNDO_XADREZ, position: 'relative', width: '100%', height: 300, padding: 6, cursor: 'zoom-in',
+          borderRadius: 12, border: `1px solid ${BORDA}`, overflow: 'hidden',
+        }}
+      >
+        <PdfComoImagem chave={chave} carregar={carregar} nome={nome} larguraMax={600} altura="100%"
+          style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+        <Badge size="sm" color="red" variant="filled" style={{ position: 'absolute', left: 8, top: 8 }}>PDF</Badge>
+        <Box style={{ position: 'absolute', right: 8, bottom: 8, background: 'rgba(0,0,0,.55)', color: '#fff', borderRadius: 999, padding: 6, display: 'flex' }}>
+          <IconZoomIn size={16} />
+        </Box>
+      </Box>
+      <Modal opened={aberto} onClose={() => setAberto(false)} size="auto" centered radius="md"
+        title={<Group gap="xs"><Text fw={600} size="sm" maw={420} truncate="end">{nome}</Text>
+          <Button component="a" href={src} target="_blank" rel="noreferrer" size="compact-xs" variant="light">Abrir PDF</Button></Group>}>
+        {aberto && (
+          <PdfComoImagem chave={chave} carregar={carregar} nome={nome} larguraMax={1400} altura={400}
+            style={{ maxWidth: '100%', height: 'auto' }} />
+        )}
+      </Modal>
+    </>
+  )
+}
 
 export default function AprovarArtePublicaPage() {
   const params = useParams()
@@ -348,13 +393,7 @@ export default function AprovarArtePublicaPage() {
                       style={{ border: `1px solid ${BORDA}`, background: '#fafbfc' }} />
                   </a>
                 ) : (
-                  <a key={img.id} href={src} target="_blank" rel="noreferrer"
-                    style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: 150,
-                      border: `1px solid ${BORDA}`, borderRadius: 12, textDecoration: 'none', padding: 10, background: '#fafbfc' }}>
-                    <IconFileTypePdf size={44} color="var(--mantine-color-red-6)" />
-                    <Text size="sm" ta="center" mt={6} lineClamp={2} c="dark">{img.nome}</Text>
-                    <Text size="xs" c="cyan.8" fw={600}>Abrir PDF</Text>
-                  </a>
+                  <PdfMiniatura key={img.id} id={img.id} nome={img.nome} src={src} />
                 )
               })}
             </SimpleGrid>
