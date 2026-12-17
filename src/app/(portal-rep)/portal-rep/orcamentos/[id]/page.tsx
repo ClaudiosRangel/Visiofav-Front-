@@ -251,6 +251,12 @@ export default function OrcamentoDetalhePage() {
             </div>
           )}
 
+          {solicitacao.numeroCompraCliente?.trim() && (
+            <div>
+              <Text size="xs" c="dimmed">Nº de compra do cliente</Text>
+              <Text size="sm" fw={600}>{solicitacao.numeroCompraCliente}</Text>
+            </div>
+          )}
           {(solicitacao.programacaoEntrega || solicitacao.dataEntrega) && (
             <div>
               <Text size="xs" c="dimmed">{solicitacao.entregasProgramadas?.length ? 'Entregas programadas' : 'Data de entrega'}</Text>

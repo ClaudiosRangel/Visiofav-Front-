@@ -291,6 +291,7 @@ export default function NovaSolicitacaoPage() {
       })
       notifications.show({ message: 'Cliente cadastrado e selecionado.', color: 'green' })
       setClienteId(criado.id)
+      preencherOrigemDoCliente(criado as { uf?: string | null; cidade?: string | null })
       setMostrarNovoCliente(false)
     } catch (err: any) {
       notifications.show({
@@ -328,7 +329,7 @@ export default function NovaSolicitacaoPage() {
   // Anexos da solicitação: PDF e imagens (JPG, PNG, WebP, HEIC do celular, TIFF, BMP...). SVG não.
   const [pdfs, setPdfs] = useState<File[]>([])
   const [w, setWega] = useState({
-    mercado: '', ufOrigem: '', cidade: '', produtoNome: '',
+    mercado: '', ufOrigem: '', cidade: '', produtoNome: '', numeroCompraCliente: '',
     tipoEntrega: 'UNICA' as 'UNICA' | 'FRACIONADA', entregaFracionadaDias: '', dataEntrega: '',
     prazoPagamentoId: '', variacoesArte: '', cartaoFsc: false, corteInternoVerso: false, passtime: false,
     numeroMatriz: '', acondicionamento: '', quantidadePorVolume: '', quemEnviaProposta: 'REPRESENTANTE' as '' | 'REPRESENTANTE' | 'EMPRESA',
@@ -349,6 +350,12 @@ export default function NovaSolicitacaoPage() {
   const semProdutosParaRepetir = repeticao && !!clienteId && !carregandoProdutos && (meusProdutos ?? []).length === 0
 
   // Preenche o formulário com os dados do pedido escolhido (tudo é mantido na repetição).
+  /** UF e cidade de origem seguem o cadastro do cliente (o representante ainda pode ajustar). */
+  function preencherOrigemDoCliente(c: { uf?: string | null; cidade?: string | null } | undefined | null) {
+    if (!c) return
+    if (c.uf) setW('ufOrigem', c.uf)
+    if (c.cidade) setW('cidade', c.cidade)
+  }
   function aplicarPedidoOrigem(p: PedidoOrigem) {
     setPedidoOrigemChave(p.chave)
     const d = p.dados
@@ -501,6 +508,7 @@ export default function NovaSolicitacaoPage() {
         cidade: w.cidade.trim(),
         ...(w.produtoNome.trim() ? { produtoNome: w.produtoNome.trim() } : {}),
         tipoEntrega: w.tipoEntrega,
+        ...(w.numeroCompraCliente.trim() ? { numeroCompraCliente: w.numeroCompraCliente.trim() } : {}),
         ...(w.tipoEntrega === 'FRACIONADA' ? { entregasProgramadas: entregasOk } : {}),
         ...(w.tipoEntrega !== 'FRACIONADA' && w.dataEntrega ? { dataEntrega: w.dataEntrega } : {}),
         entregaMesmoEndereco,
@@ -631,6 +639,7 @@ export default function NovaSolicitacaoPage() {
               value={clienteId}
               onChange={(v) => {
                 setClienteId(v); setProdutoId(null); setPedidoOrigemChave(null); setAcabamentosRep([])
+                  preencherOrigemDoCliente((clientes ?? []).find((c) => c.id === v))
                 // Prazo padrão = o mais usado pelo cliente (só quando ainda não há prazo escolhido).
                 if (v && !w.prazoPagamentoId) {
                   portalRepApi
@@ -942,6 +951,8 @@ export default function NovaSolicitacaoPage() {
                     data={[{ label: 'Única', value: 'UNICA' }, { label: 'Fracionada', value: 'FRACIONADA' }]} />
                 </div>
               </SimpleGrid>
+              <TextInput label="Nº da compra do cliente" description="Número do pedido de compra emitido pelo cliente (opcional)" maxLength={60}
+                value={w.numeroCompraCliente} onChange={(e) => setW('numeroCompraCliente', e.currentTarget.value)} />
               {w.tipoEntrega === 'FRACIONADA' ? (
                 <EntregasFracionadas value={entregas} onChange={setEntregas} quantidadeTotal={tiragensValidas[0] ?? null} />
               ) : (

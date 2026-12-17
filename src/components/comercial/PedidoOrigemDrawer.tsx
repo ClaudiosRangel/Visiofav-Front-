@@ -31,7 +31,7 @@ function Dados({ p }: { p: Proposta }) {
     ['Cartão', p.cartao], ['Gramatura', p.gramatura], ['Medidas (C x L x A)', p.medidasTexto],
     ['Variações de arte', p.variacoesArte], ['Exportação', p.exportacao], ['Matriz', p.matriz],
     ['Qtd. por volume', p.quantidadePorVolume], ['Acondicionamento', p.acondicionamento],
-    ['Validade', p.dataValidade], ['Alteração na impressão', p.alteracaoImpressao],
+    ['Validade', p.dataValidade], ['Nº compra do cliente', p.numeroCompraCliente], ['Alteração na impressão', p.alteracaoImpressao],
     ['FSC', sim(p.cartaoFsc)], ['Corte interno', sim(p.corteInternoVerso)],
     ['Passtime', sim(p.passtime)], ['Acabamento manual', sim(p.acabamentoManual)],
   ]

@@ -25,6 +25,7 @@ interface Item {
   descricao: string | null
   quantidade: number | null
   numeroOrcamento: number | null
+  numeroPedidoProposta?: number | null
   pedidoVendaId: string | null
   fluxo: {
     estagios: Estagio[]
@@ -129,7 +130,7 @@ export default function AcompanhamentoPage() {
               <Paper key={i.id} withBorder p="md">
                 <Group justify="space-between" align="flex-start" wrap="nowrap">
                   <div style={{ minWidth: 0 }}>
-                    <Text fw={600} truncate="end">{i.clienteNome || 'Cliente'}{i.numeroOrcamento ? ` · Orçamento ${i.numeroOrcamento}` : ''}</Text>
+                    <Text fw={600} truncate="end">{i.clienteNome || 'Cliente'}{i.numeroPedidoProposta ? ` · Proposta ${i.numeroPedidoProposta}` : ''}{i.numeroOrcamento ? ` · Orçamento ${i.numeroOrcamento}` : ''}</Text>
                     <Text size="xs" c="dimmed">{i.descricao}{i.quantidade ? ` · ${i.quantidade.toLocaleString('pt-BR')} un` : ''} · {formatarData(i.criadoEm)}</Text>
                   </div>
                   <Stack gap={2} align="flex-end">

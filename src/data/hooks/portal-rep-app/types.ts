@@ -120,6 +120,7 @@ export interface SolicitacaoOrcamento {
   dataEntrega?: string | null
   /** Números para citar ao Comercial (existem depois que o Comercial inicia o orçamento / gera o pedido). */
   numeroOrcamento?: number | null
+  numeroCompraCliente?: string | null
   numeroPedidoProposta?: number | null
   numeroPedidoVenda?: number | null
   tipoEntrega?: string | null
@@ -166,6 +167,7 @@ export interface CriarSolicitacaoPayload {
   tipoEntrega?: 'UNICA' | 'FRACIONADA'
   entregaFracionadaDias?: string
   entregasProgramadas?: Array<{ data: string; quantidade: number }>
+  numeroCompraCliente?: string
   prazoPagamento?: string
   produtoNome?: string
   dataValidade?: string

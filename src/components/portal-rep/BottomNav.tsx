@@ -36,7 +36,7 @@ const NAV_ITEMS: NavItem[] = [
 ]
 
 const SECONDARY_ITEMS: NavItem[] = [
-  { icon: IconCash, label: 'Comissões', href: '/portal-rep/comissoes' },
+  { icon: IconCash, label: 'Faturamento', href: '/portal-rep/comissoes' },
   { icon: IconBell, label: 'Notificações', href: '/portal-rep/notificacoes' },
   { icon: IconUser, label: 'Perfil', href: '/portal-rep/perfil' },
 ]

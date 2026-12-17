@@ -12,6 +12,7 @@ import {
   TextInput,
   } from '@mantine/core'
 import { IconChevronLeft, IconChevronRight, IconSearch } from '@tabler/icons-react'
+import { MOSTRAR_COMISSAO } from '@/lib/portal-rep-flags'
 import {
   usePortalRepComissoes,
   usePortalRepComissoesDetalhe,
@@ -67,7 +68,7 @@ export default function ComissoesPage() {
   // Totalizador
   const totalComissao = useMemo(() => {
     if (!detalheQuery.data) return 0
-    return detalheQuery.data.reduce((acc, item) => acc + item.comissaoValor, 0)
+    return detalheQuery.data.reduce((acc, item) => acc + (MOSTRAR_COMISSAO ? item.comissaoValor : item.precoVenda), 0)
   }, [detalheQuery.data])
 
   // Pull to refresh
@@ -112,7 +113,7 @@ export default function ComissoesPage() {
                 </ActionIcon>
               </Group>
 
-              {/* Valores grandes de comissão */}
+              {MOSTRAR_COMISSAO ? (
               <Group justify="center" gap="xl" mt="sm">
                 <Stack gap={0} align="center">
                   <Text size="xs" c="dimmed">
@@ -131,6 +132,12 @@ export default function ComissoesPage() {
                   </Text>
                 </Stack>
               </Group>
+              ) : (
+                <Stack gap={0} align="center" mt="sm">
+                  <Text size="xs" c="dimmed">Total faturado</Text>
+                  <Text fw={700} size="xl" c="green">{formatarMoeda(totalComissao)}</Text>
+                </Stack>
+              )}
             </Stack>
           </Card>
         )}
@@ -164,8 +171,8 @@ export default function ComissoesPage() {
           <SkeletonCard lines={5} />
         ) : !detalheQuery.data || detalheQuery.data.length === 0 ? (
           <EmptyState
-            title="Nenhuma comissão encontrada"
-            description="Não há comissões para o período selecionado."
+            title="Nenhum faturamento encontrado"
+            description="Não há vendas para o período selecionado."
           />
         ) : (
           <Card p={0} style={{ overflow: 'auto' }}>
@@ -175,8 +182,8 @@ export default function ComissoesPage() {
                   <Table.Th>Pedido</Table.Th>
                   <Table.Th>Cliente</Table.Th>
                   <Table.Th style={{ textAlign: 'right' }}>Valor Venda</Table.Th>
-                  <Table.Th style={{ textAlign: 'right' }}>%</Table.Th>
-                  <Table.Th style={{ textAlign: 'right' }}>Comissão</Table.Th>
+                  {MOSTRAR_COMISSAO && <Table.Th style={{ textAlign: 'right' }}>%</Table.Th>}
+                  {MOSTRAR_COMISSAO && <Table.Th style={{ textAlign: 'right' }}>Comissão</Table.Th>}
                 </Table.Tr>
               </Table.Thead>
               <Table.Tbody>
@@ -187,19 +194,15 @@ export default function ComissoesPage() {
                     <Table.Td style={{ textAlign: 'right' }}>
                       {formatarMoeda(item.precoVenda)}
                     </Table.Td>
-                    <Table.Td style={{ textAlign: 'right' }}>
-                      {item.comissaoPercentual.toFixed(1)}%
-                    </Table.Td>
-                    <Table.Td style={{ textAlign: 'right' }}>
-                      {formatarMoeda(item.comissaoValor)}
-                    </Table.Td>
+                    {MOSTRAR_COMISSAO && <Table.Td style={{ textAlign: 'right' }}>{item.comissaoPercentual.toFixed(1)}%</Table.Td>}
+                    {MOSTRAR_COMISSAO && <Table.Td style={{ textAlign: 'right' }}>{formatarMoeda(item.comissaoValor)}</Table.Td>}
                   </Table.Tr>
                 ))}
               </Table.Tbody>
               {/* Totalizador */}
               <Table.Tfoot>
                 <Table.Tr>
-                  <Table.Td colSpan={4}>
+                  <Table.Td colSpan={MOSTRAR_COMISSAO ? 4 : 2}>
                     <Text fw={700}>Total</Text>
                   </Table.Td>
                   <Table.Td style={{ textAlign: 'right' }}>

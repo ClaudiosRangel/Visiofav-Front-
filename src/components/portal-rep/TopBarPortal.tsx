@@ -34,7 +34,7 @@ export function tituloDaTela(pathname: string, nome?: string): TituloTela {
   if (p.startsWith('/portal-rep/acompanhamento')) return { titulo: 'Acompanhamento', subtitulo: 'Em que etapa está cada orçamento' }
   if (p.startsWith('/portal-rep/pipeline/')) return { titulo: 'Pipeline', subtitulo: 'Linha do tempo do pedido' }
   if (p.startsWith('/portal-rep/pipeline')) return { titulo: 'Pipeline', subtitulo: 'Pedidos do orçamento à entrega' }
-  if (p.startsWith('/portal-rep/comissoes')) return { titulo: 'Comissões', subtitulo: 'Comissões projetadas e realizadas' }
+  if (p.startsWith('/portal-rep/comissoes')) return { titulo: 'Faturamento', subtitulo: 'Vendas faturadas no período' }
   if (p.startsWith('/portal-rep/notificacoes')) return { titulo: 'Notificações', subtitulo: 'Avisos do Comercial e do sistema' }
   if (p.startsWith('/portal-rep/perfil')) return { titulo: 'Perfil', subtitulo: 'Seus dados e senha' }
   return { titulo: 'Portal do Representante', subtitulo: '' }

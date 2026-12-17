@@ -77,6 +77,7 @@ interface FormState {
   entregaEndereco: string
   alteracaoImpressao: string
   explicacaoArte: string
+  numeroCompraCliente: string
   acondicionamento: string
   // Imagem da faca (dataURL/base64). '' = sem imagem.
   imagemFaca: string
@@ -132,7 +133,7 @@ const VAZIO: FormState = {
   acabamentoManual: false, quantidadePorVolume: '', variacoesArte: '', exportacao: '', dataValidade: '',
   discriminacao: '', observacoes: '', exigeAmostra: false, solicitaAlteracao: false,
   clienteId: null, produtoId: null, prazoPagamentoId: null, acabamentosSelecionados: [], tiragensTexto: '',
-  materiaPrimaCamadas: [], entregaMesmoEndereco: true, entregaEndereco: '', alteracaoImpressao: '', explicacaoArte: '', acondicionamento: '',
+  materiaPrimaCamadas: [], entregaMesmoEndereco: true, entregaEndereco: '', alteracaoImpressao: '', explicacaoArte: '', numeroCompraCliente: '', acondicionamento: '',
   imagemFaca: '',
   situacaoCliente: '', situacaoFaca: '', numeroMatriz: '', situacaoArte: '', exigeProva: false,
   referenciaOrigemTipo: '', referenciaOrigemNumero: '',
@@ -528,6 +529,7 @@ export default function PedidoPropostaForm({ pedidoId }: { pedidoId?: string }) 
     p.entregaEndereco = form.entregaMesmoEndereco ? null : (form.entregaEndereco.trim() || null)
     p.alteracaoImpressao = form.alteracaoImpressao.trim() || null
     p.explicacaoArte = form.explicacaoArte.trim() || null
+    p.numeroCompraCliente = form.numeroCompraCliente.trim() || null
     p.acondicionamento = form.acondicionamento.trim() || null
     // Imagem da faca: '' → null (não gravar string vazia).
     p.imagemFaca = form.imagemFaca ? form.imagemFaca : null
@@ -785,6 +787,8 @@ export default function PedidoPropostaForm({ pedidoId }: { pedidoId?: string }) 
               description="Somente a impressão pode ser alterada na repetição."
               value={form.alteracaoImpressao} onChange={(e) => set('alteracaoImpressao', e.currentTarget.value)} />
           )}
+          <TextInput label="Nº da compra do cliente" maxLength={60}
+            value={form.numeroCompraCliente} onChange={(e) => set('numeroCompraCliente', e.currentTarget.value)} />
           <Textarea label="Explicação da arte" autosize minRows={2} maxLength={4000}
             description="Nova arte ou alteração: o que o cliente quer. O áudio do representante aparece no resumo do pedido."
             value={form.explicacaoArte} onChange={(e) => set('explicacaoArte', e.currentTarget.value)} />

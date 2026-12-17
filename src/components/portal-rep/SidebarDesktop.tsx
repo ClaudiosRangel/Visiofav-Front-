@@ -32,7 +32,7 @@ export const NAV_ITEMS: NavItem[] = [
   { icon: IconFileInvoice, label: 'Orçamentos', href: '/portal-rep/orcamentos' },
   { icon: IconChecklist, label: 'Acompanhamento', href: '/portal-rep/acompanhamento' },
   { icon: IconTimeline, label: 'Pipeline', href: '/portal-rep/pipeline' },
-  { icon: IconCash, label: 'Comissões', href: '/portal-rep/comissoes' },
+  { icon: IconCash, label: 'Faturamento', href: '/portal-rep/comissoes' },
   { icon: IconBell, label: 'Notificações', href: '/portal-rep/notificacoes', badge: true },
   { icon: IconUser, label: 'Perfil', href: '/portal-rep/perfil' },
 ]

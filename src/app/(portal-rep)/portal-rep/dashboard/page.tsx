@@ -5,6 +5,7 @@
  * últimos orçamentos, atividades recentes e visão geral de desempenho.
  */
 import { useCallback } from 'react'
+import { MOSTRAR_COMISSAO } from '@/lib/portal-rep-flags'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useQuery } from '@tanstack/react-query'
@@ -154,7 +155,7 @@ export default function DashboardPage() {
 
         <SimpleGrid cols={{ base: 1, lg: 2 }} spacing="md">
           {/* Comissões */}
-          {comissaoQuery.isLoading ? <SkeletonCard lines={3} /> : (
+          {!MOSTRAR_COMISSAO ? null : comissaoQuery.isLoading ? <SkeletonCard lines={3} /> : (
             <CartaoSecao titulo="Comissões do Mês"
               acao={<Badge component={Link} href="/portal-rep/comissoes" variant="light" style={{ cursor: 'pointer' }}>Detalhes</Badge>}>
               <SimpleGrid cols={2} spacing="sm">

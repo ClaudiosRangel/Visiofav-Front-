@@ -18,6 +18,7 @@ const CAMPOS_TEXTO: Array<{ chave: string; rotulo: string; area?: boolean; dica?
   { chave: 'produtoNome', rotulo: 'Produto' },
   { chave: 'tipoEmbalagem', rotulo: 'Tipo de embalagem' },
   { chave: 'quantidade', rotulo: 'Quantidade' },
+  { chave: 'numeroCompraCliente', rotulo: 'Nº de compra do cliente' },
   { chave: 'tiragensTexto', rotulo: 'Tiragens', dica: 'Ex.: 10000, 15000, 25000' },
   { chave: 'medidasTexto', rotulo: 'Medidas (C x L x A)' },
   { chave: 'cartao', rotulo: 'Cartão' },
@@ -56,7 +57,7 @@ export default function EditarSolicitacaoModal({
   const fracionada = String(solicitacao.tipoEntrega || '').toUpperCase() === 'FRACIONADA'
   // Na repetição o produto não muda: só impressão, quantidade e entrega.
   const repeticao = String(solicitacao.tipoPedido || '').toUpperCase() === 'REPETICAO'
-  const camposVisiveis = repeticao ? CAMPOS_TEXTO.filter((c) => ['quantidade', 'tiragensTexto', 'variacoesArte'].includes(c.chave)) : CAMPOS_TEXTO
+  const camposVisiveis = repeticao ? CAMPOS_TEXTO.filter((c) => ['quantidade', 'numeroCompraCliente', 'tiragensTexto', 'variacoesArte'].includes(c.chave)) : CAMPOS_TEXTO
   const entregasBase = useMemo<EntregaLinha[]>(
     () => (Array.isArray(solicitacao.entregasProgramadas) && solicitacao.entregasProgramadas.length
       ? solicitacao.entregasProgramadas.map((e: { data: string; quantidade: number }) => ({ data: String(e.data).slice(0, 10), quantidade: Number(e.quantidade) }))
