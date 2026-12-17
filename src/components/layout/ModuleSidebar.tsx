@@ -152,6 +152,7 @@ const MODULE_MENUS: Record<string, ModuleConfig> = {
       { icon: IconMail, label: 'Régua de Cobrança', href: '/financeiro/regua' },
       { icon: IconWallet, label: 'Adiantamentos', href: '/financeiro/adiantamentos' },
       { icon: IconLock, label: 'Controles e Auditoria', href: '/financeiro/controles' },
+      { icon: IconUsers, label: 'Permissões do Financeiro', href: '/financeiro/permissoes' },
       { icon: IconFileDescription, label: 'Importar Títulos em Aberto', href: '/financeiro/importar-titulos' },
     ],
   },
