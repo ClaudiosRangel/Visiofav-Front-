@@ -181,6 +181,14 @@ export default function OrcamentoDetalhePage() {
             </Badge>
           </Group>
 
+          {(solicitacao.numeroOrcamento != null || solicitacao.numeroPedidoProposta != null || solicitacao.numeroPedidoVenda != null) && (
+            <Group gap="xs">
+              {solicitacao.numeroOrcamento != null && <Badge variant="outline" color="gray">Orçamento nº {solicitacao.numeroOrcamento}</Badge>}
+              {solicitacao.numeroPedidoProposta != null && <Badge variant="outline" color="gray">Pedido/Proposta nº {solicitacao.numeroPedidoProposta}</Badge>}
+              {solicitacao.numeroPedidoVenda != null && <Badge variant="outline" color="teal">Pedido nº {solicitacao.numeroPedidoVenda}</Badge>}
+            </Group>
+          )}
+
           <div>
             <Text size="xs" c="dimmed">
               Data de Criação

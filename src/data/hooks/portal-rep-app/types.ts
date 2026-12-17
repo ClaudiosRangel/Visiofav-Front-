@@ -118,6 +118,10 @@ export interface SolicitacaoOrcamento {
   convertidaPedidoEm?: string | null
   motivoRecusa?: string | null
   dataEntrega?: string | null
+  /** Números para citar ao Comercial (existem depois que o Comercial inicia o orçamento / gera o pedido). */
+  numeroOrcamento?: number | null
+  numeroPedidoProposta?: number | null
+  numeroPedidoVenda?: number | null
   tipoEntrega?: string | null
   entregasProgramadas?: Array<{ data: string; quantidade: number }> | null
   entregaMesmoEndereco?: boolean | null

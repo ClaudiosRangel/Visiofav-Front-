@@ -243,6 +243,13 @@ export default function OrcamentosListagemPage() {
                     <Text fw={600} lineClamp={2}>
                       {solicitacao.produtoNome?.trim() || solicitacao.tipoEmbalagem}
                     </Text>
+                    {(solicitacao.numeroOrcamento != null || solicitacao.numeroPedidoProposta != null || solicitacao.numeroPedidoVenda != null) && (
+                      <Group gap={6}>
+                        {solicitacao.numeroOrcamento != null && <Badge size="sm" variant="outline" color="gray">Orçamento nº {solicitacao.numeroOrcamento}</Badge>}
+                        {solicitacao.numeroPedidoProposta != null && <Badge size="sm" variant="outline" color="gray">Pedido/Proposta nº {solicitacao.numeroPedidoProposta}</Badge>}
+                        {solicitacao.numeroPedidoVenda != null && <Badge size="sm" variant="outline" color="teal">Pedido nº {solicitacao.numeroPedidoVenda}</Badge>}
+                      </Group>
+                    )}
                     <Text size="sm" lineClamp={1}>
                       {solicitacao.clienteNome}
                     </Text>
