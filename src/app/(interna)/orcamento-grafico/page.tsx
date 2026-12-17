@@ -35,7 +35,27 @@ interface OrcamentoGrafico {
   status: string
   etapaCalculo?: string | null // AGUARDANDO | EM_CALCULO | VALIDAR | VALIDADO | null
   tipo?: string | null // NOVO | REPETICAO
+  /** Pedido/Proposta de origem (quando o orçamento nasceu de um). */
+  pedidoNumero?: number | null
+  pedidoOrigem?: string | null // REPRESENTANTE | VENDEDOR | INTERNA
   criadoEm: string
+}
+
+const ORIGEM_PEDIDO_LABEL: Record<string, string> = { REPRESENTANTE: 'Representante', VENDEDOR: 'Vendedor', INTERNA: 'Venda interna' }
+
+/** Nº do Pedido/Proposta + origem, como na tela de Pedidos/Propostas. */
+function CelulaPedido({ orc }: { orc: OrcamentoGrafico }) {
+  if (orc.pedidoNumero == null) return <Text size="sm" c="dimmed">—</Text>
+  return (
+    <Group gap={6} wrap="nowrap">
+      <Text size="sm" fw={600}>Nº {orc.pedidoNumero}</Text>
+      {orc.pedidoOrigem && (
+        <Badge size="xs" variant="light" color={orc.pedidoOrigem === 'REPRESENTANTE' ? 'teal' : 'gray'}>
+          {ORIGEM_PEDIDO_LABEL[orc.pedidoOrigem] ?? orc.pedidoOrigem}
+        </Badge>
+      )}
+    </Group>
+  )
 }
 
 interface PaginatedResponse {
@@ -336,6 +356,7 @@ export default function OrcamentosGraficoPage() {
               <Table.Thead>
                 <Table.Tr>
                   <Table.Th>Nº</Table.Th>
+                  <Table.Th>Pedido/Proposta</Table.Th>
                   <Table.Th>Cliente</Table.Th>
                   <Table.Th>Produto</Table.Th>
                   <Table.Th ta="right">Quantidade</Table.Th>
@@ -354,6 +375,7 @@ export default function OrcamentosGraficoPage() {
                         )}
                       </Group>
                     </Table.Td>
+                    <Table.Td><CelulaPedido orc={orc} /></Table.Td>
                     <Table.Td>{orc.clienteNome || '—'}</Table.Td>
                     <Table.Td><CelulaProduto orc={orc} /></Table.Td>
                     <Table.Td ta="right">{orc.quantidade?.toLocaleString('pt-BR') || '—'}</Table.Td>
@@ -410,6 +432,7 @@ export default function OrcamentosGraficoPage() {
               <Table.Thead>
                 <Table.Tr>
                   <Table.Th>Nº</Table.Th>
+                  <Table.Th>Pedido/Proposta</Table.Th>
                   <Table.Th>Cliente</Table.Th>
                   <Table.Th>Produto</Table.Th>
                   <Table.Th ta="right">Preço</Table.Th>
@@ -421,6 +444,7 @@ export default function OrcamentosGraficoPage() {
                 {emAndamento.map((orc) => (
                   <Table.Tr key={orc.id}>
                     <Table.Td fw={600}>{orc.numero}</Table.Td>
+                    <Table.Td><CelulaPedido orc={orc} /></Table.Td>
                     <Table.Td>{orc.clienteNome || '—'}</Table.Td>
                     <Table.Td><CelulaProduto orc={orc} /></Table.Td>
                     <Table.Td ta="right">{formatCurrency(orc.precoVenda)}</Table.Td>
@@ -524,6 +548,7 @@ export default function OrcamentosGraficoPage() {
               <Table.Thead>
                 <Table.Tr>
                   <Table.Th>Número</Table.Th>
+                  <Table.Th>Pedido/Proposta</Table.Th>
                   <Table.Th>Cliente</Table.Th>
                   <Table.Th>Produto</Table.Th>
                   <Table.Th ta="right">Quantidade</Table.Th>
@@ -548,6 +573,7 @@ export default function OrcamentosGraficoPage() {
                         )}
                       </Group>
                     </Table.Td>
+                    <Table.Td><CelulaPedido orc={orc} /></Table.Td>
                     <Table.Td>{orc.clienteNome || '—'}</Table.Td>
                     <Table.Td><CelulaProduto orc={orc} /></Table.Td>
                     <Table.Td ta="right">{orc.quantidade?.toLocaleString('pt-BR') || '—'}</Table.Td>
