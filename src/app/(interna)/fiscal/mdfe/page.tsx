@@ -94,6 +94,24 @@ export default function MdfePage() {
     }
   }
 
+  const testarSefaz = async () => {
+    setCarregando(true)
+    try {
+      const { data } = await api.get('/fiscal/mdfe/status-servico')
+      const ok = data.cStat === 107
+      notifications.show({
+        color: ok ? 'green' : 'orange',
+        title: `${data.ambiente === 1 ? 'Produção' : 'Homologação'} — ${data.cStat ?? 'sem código'}`,
+        message: data.motivo ?? (ok ? 'Serviço em operação' : 'Resposta inesperada'),
+        autoClose: 8000,
+      })
+    } catch (e) {
+      notifications.show({ color: 'red', message: erroMsg(e), autoClose: 10000 })
+    } finally {
+      setCarregando(false)
+    }
+  }
+
   const consultarNaoEncerrados = async () => {
     setCarregando(true)
     try {
@@ -115,6 +133,9 @@ export default function MdfePage() {
         <Group>
           <Button variant="default" leftSection={<IconSettings size={16} />} component={Link} href="/fiscal/mdfe/cadastros">
             Veículos e motoristas
+          </Button>
+          <Button variant="default" leftSection={<IconRefresh size={16} />} onClick={testarSefaz} loading={carregando}>
+            Testar comunicação SEFAZ
           </Button>
           <Button variant="default" leftSection={<IconSearch size={16} />} onClick={consultarNaoEncerrados} loading={carregando}>
             Não encerrados na SEFAZ

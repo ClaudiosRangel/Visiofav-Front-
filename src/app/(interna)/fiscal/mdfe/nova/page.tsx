@@ -37,6 +37,10 @@ export default function NovoMdfePage() {
   const notas = useQuery<any[]>({ queryKey: ['mdfe', 'notas', dias], queryFn: async () => (await api.get('/fiscal/mdfe/notas-disponiveis', { params: { dias } })).data })
   const veiculos = useQuery<any[]>({ queryKey: ['mdfe', 'veiculos'], queryFn: async () => (await api.get('/fiscal/mdfe/veiculos')).data })
   const motoristas = useQuery<any[]>({ queryKey: ['mdfe', 'motoristas'], queryFn: async () => (await api.get('/fiscal/mdfe/motoristas')).data })
+  const prontidao = useQuery<{ ambiente: number; pronto: boolean; itens: Array<{ item: string; ok: boolean; detalhe?: string }> }>({
+    queryKey: ['mdfe', 'prontidao'],
+    queryFn: async () => (await api.get('/fiscal/mdfe/prontidao')).data,
+  })
 
   const [selecionadas, setSelecionadas] = useState<string[]>([])
   const [tpEmit, setTpEmit] = useState<'2' | '1'>('2')
@@ -123,6 +127,20 @@ export default function NovoMdfePage() {
         <Text size="sm" c="dimmed">Início / Fiscal / MDF-e / Novo</Text>
         <Title order={3}>Novo MDF-e</Title>
       </div>
+
+      {prontidao.data && (
+        <Alert
+          color={prontidao.data.pronto ? (prontidao.data.ambiente === 2 ? 'grape' : 'green') : 'orange'}
+          icon={prontidao.data.pronto ? <IconCheck size={16} /> : <IconAlertTriangle size={16} />}
+          title={prontidao.data.pronto ? `Pronto para emitir em ${prontidao.data.ambiente === 1 ? 'produção' : 'homologação'}` : 'Antes do primeiro MDF-e, resolva os itens abaixo'}
+        >
+          <SimpleGrid cols={{ base: 1, md: 2 }} spacing={4}>
+            {prontidao.data.itens.map((i) => (
+              <Text key={i.item} size="sm">{i.ok ? '✅' : '❌'} {i.item}{i.detalhe ? `: ${i.detalhe}` : ''}</Text>
+            ))}
+          </SimpleGrid>
+        </Alert>
+      )}
 
       <Card withBorder>
         <Group justify="space-between" mb="sm">

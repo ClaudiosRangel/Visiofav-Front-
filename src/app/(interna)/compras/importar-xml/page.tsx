@@ -171,6 +171,63 @@ export default function ImportarXmlPage() {
             </Group>
           </Card>
 
+          {/* Conferência dos cálculos da nota do fornecedor */}
+          {preview.conferencia && (
+            <Card mb="md">
+              <Group justify="space-between" mb="sm">
+                <Text fw={600}>Conferência da nota</Text>
+                <Badge color={preview.conferencia.ok ? (preview.conferencia.divergencias.length ? 'yellow' : 'green') : 'red'}>
+                  {preview.conferencia.ok ? (preview.conferencia.divergencias.length ? 'Com avisos' : 'Cálculos conferem') : 'Divergências encontradas'}
+                </Badge>
+              </Group>
+              {preview.conferencia.divergencias.length === 0 ? (
+                <Text size="sm" c="dimmed">Impostos por item, totais, valor da nota, CFOP e duplicatas conferidos sem divergência.</Text>
+              ) : (
+                <Table striped fz="sm">
+                  <Table.Thead>
+                    <Table.Tr><Table.Th>Nível</Table.Th><Table.Th>Item</Table.Th><Table.Th>Campo</Table.Th><Table.Th>O que foi encontrado</Table.Th><Table.Th ta="right">Esperado</Table.Th><Table.Th ta="right">Na nota</Table.Th></Table.Tr>
+                  </Table.Thead>
+                  <Table.Tbody>
+                    {preview.conferencia.divergencias.map((d: any, i: number) => (
+                      <Table.Tr key={i}>
+                        <Table.Td><Badge size="sm" color={d.nivel === 'erro' ? 'red' : 'yellow'}>{d.nivel}</Badge></Table.Td>
+                        <Table.Td>{d.item ?? '—'}</Table.Td>
+                        <Table.Td className="font-mono">{d.campo}</Table.Td>
+                        <Table.Td>{d.mensagem}</Table.Td>
+                        <Table.Td ta="right">{d.esperado != null ? Number(d.esperado).toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : '—'}</Table.Td>
+                        <Table.Td ta="right">{d.informado != null ? Number(d.informado).toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : '—'}</Table.Td>
+                      </Table.Tr>
+                    ))}
+                  </Table.Tbody>
+                </Table>
+              )}
+              {!preview.conferencia.ok && (
+                <Text size="xs" c="red" mt="xs">Confira com o fornecedor antes de pagar. A importação continua permitida.</Text>
+              )}
+            </Card>
+          )}
+
+          {/* Duplicatas que viram contas a pagar */}
+          <Card mb="md">
+            <Text fw={600} mb="sm">Contas a pagar que serão geradas</Text>
+            {preview.duplicatas?.length ? (
+              <Table fz="sm">
+                <Table.Thead><Table.Tr><Table.Th>Duplicata</Table.Th><Table.Th>Vencimento</Table.Th><Table.Th ta="right">Valor</Table.Th></Table.Tr></Table.Thead>
+                <Table.Tbody>
+                  {preview.duplicatas.map((d: any) => (
+                    <Table.Tr key={d.numero}>
+                      <Table.Td>{d.numero}</Table.Td>
+                      <Table.Td>{new Date(d.vencimento).toLocaleDateString('pt-BR', { timeZone: 'UTC' })}</Table.Td>
+                      <Table.Td ta="right">{Number(d.valor).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</Table.Td>
+                    </Table.Tr>
+                  ))}
+                </Table.Tbody>
+              </Table>
+            ) : (
+              <Text size="sm" c="dimmed">A nota não traz duplicatas (pagamento à vista ou antecipado). Lance o pagamento no financeiro, se for o caso.</Text>
+            )}
+          </Card>
+
           {preview.resumo.fornecedorNovo && (
             <Alert icon={<IconAlertCircle size={16} />} color="blue" variant="light" mb="md">
               O fornecedor <strong>{preview.emitente.razaoSocial}</strong> (CNPJ: {preview.emitente.cnpj}) será cadastrado automaticamente.
