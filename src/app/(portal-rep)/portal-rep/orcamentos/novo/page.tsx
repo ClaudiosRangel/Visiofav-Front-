@@ -458,9 +458,9 @@ export default function NovaSolicitacaoPage() {
   if (!w.quemEnviaProposta) pendencias.push('Quem enviará o orçamento ao cliente')
   // Situação de cada etapa (só para o indicador visual; a validação é a de cima).
   const secaoCliente = !!clienteId
-  const secaoProduto = !!tipoEmbalagem && tiragensValidas.length > 0 &&
+  const secaoProduto = !!tipoEmbalagem && !!w.mercado.trim() && tiragensValidas.length > 0 &&
     (camadasPreenchidas || (repeticao && origemSemDados)) && (!repeticao || (!!produtoId && !!pedidoOrigemChave))
-  const secaoEntrega = !!w.mercado.trim() && cidadeInformada && !!w.quemEnviaProposta &&
+  const secaoEntrega = cidadeInformada && !!w.quemEnviaProposta &&
     (entregaMesmoEndereco || !!w.entregaEndereco.trim()) && (w.tipoEntrega !== 'FRACIONADA' || entregasOk.length > 0)
   const secaoAnexos = pdfs.length > 0 || !!explicacaoArte.trim() || !!gravadorArte.audio || !!w.anexo1Url.trim() || !!w.anexo2Url.trim() || !!w.discriminacao.trim()
   const etapasObrigatorias = [true, secaoCliente, secaoProduto, secaoEntrega]
@@ -778,6 +778,8 @@ export default function NovaSolicitacaoPage() {
                 />
               </SimpleGrid>
 
+              <Autocomplete label="Mercado atuante" withAsterisk placeholder="Ex.: Alimentício, Cosméticos"
+                data={SUG_MERCADO} value={w.mercado} onChange={(v) => setW('mercado', v)} />
               {/* Tiragens (mais de uma) */}
               <TextInput
                 label="Quantidade (tiragens)"
@@ -925,11 +927,9 @@ export default function NovaSolicitacaoPage() {
           </Secao>
 
           {/* 4. Entrega e pagamento */}
-          <Secao numero={4} icone={<IconTruckDelivery size={22} />} titulo="Entrega e pagamento" descricao="Mercado, prazo de pagamento e onde entregar." completo={secaoEntrega}>
+          <Secao numero={4} icone={<IconTruckDelivery size={22} />} titulo="Entrega e pagamento" descricao="Prazo de pagamento e onde entregar." completo={secaoEntrega}>
             <Stack gap="sm">
               <SimpleGrid cols={{ base: 1, sm: 2 }}>
-                <Autocomplete label="Mercado atuante" withAsterisk placeholder="Ex.: Alimentício, Cosméticos"
-                  data={SUG_MERCADO} value={w.mercado} onChange={(v) => setW('mercado', v)} />
                 <Group gap={6} align="flex-end" wrap="nowrap">
                   <Select label="Prazo de pagamento" placeholder={prazoOptions.length ? 'Selecione' : 'Nenhum prazo cadastrado'}
                     data={prazoOptions} value={w.prazoPagamentoId || null} clearable style={{ flex: 1 }}
