@@ -300,7 +300,7 @@ export default function StepAcabamentos({
     const padrao = materialPadraoDaAtividade(atividade?.materiais)
     if (!padrao) return
     const tipoParam = tipoParamDoMaterial(padrao)
-    const params = paramsPadraoMaterial(tipoParam)
+    const params = paramsPadraoMaterial(tipoParam, padrao as { percentualDefaultFrente?: number | string | null })
     void selecao.escolher({
       acabamentoId,
       materialId: padrao.id,

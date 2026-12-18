@@ -61,7 +61,7 @@ export function escolhaPadraoDaAtividade(
   const material = materialPadraoDaAtividade(atividade.materiais ?? [])
   if (!material) return null
   const tipoParam = tipoParamDoMaterial(material)
-  const params = paramsPadraoMaterial(tipoParam)
+  const params = paramsPadraoMaterial(tipoParam, material as { percentualDefaultFrente?: number | string | null })
   return {
     materialId: material.id,
     tipoParam,

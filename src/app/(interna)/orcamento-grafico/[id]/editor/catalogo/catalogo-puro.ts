@@ -421,9 +421,18 @@ export function camposParametroMaterial(tipoParam: number, unidadeCusto?: string
   }
 }
 
-/** Valores iniciais dos parâmetros ao escolher um material. */
-export function paramsPadraoMaterial(tipoParam: number): { param1: number | null; param2: number | null } {
-  if (tipoParam === 1) return { param1: 100, param2: 0 }
+/**
+ * Valores iniciais dos parâmetros ao escolher um material. Cobertura (tipo 1): o "% padrão frente" do
+ * cadastro do material quando informado (ex.: cola de acoplagem a 60%); senão 100%.
+ */
+export function paramsPadraoMaterial(
+  tipoParam: number,
+  material?: { percentualDefaultFrente?: number | string | null } | null,
+): { param1: number | null; param2: number | null } {
+  if (tipoParam === 1) {
+    const perc = Number(material?.percentualDefaultFrente)
+    return { param1: Number.isFinite(perc) && perc > 0 ? perc : 100, param2: 0 }
+  }
   if (tipoParam === 4) return { param1: 1, param2: null }
   return { param1: null, param2: null }
 }

@@ -142,7 +142,7 @@ export function escolhaInicial(
   restricaoId?: string | null,
 ): EscolhaMaterial {
   const tipoParam = tipoParamDoMaterial(material)
-  const padroes = paramsPadraoMaterial(tipoParam)
+  const padroes = paramsPadraoMaterial(tipoParam, material as { percentualDefaultFrente?: number | string | null })
   return {
     materialId: material.id,
     tipoParam,

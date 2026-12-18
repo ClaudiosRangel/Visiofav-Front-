@@ -100,7 +100,7 @@ export default function SeletorMaterialAtividade({
       return
     }
     const m = materiais.find((x) => x.id === id)
-    const padroes = paramsPadraoMaterial(tipoParamDoMaterial(m))
+    const padroes = paramsPadraoMaterial(tipoParamDoMaterial(m), m as { percentualDefaultFrente?: number | string | null } | undefined)
     setMaterialId(id)
     setParam1(padroes.param1 ?? '')
     setParam2(padroes.param2 ?? '')
