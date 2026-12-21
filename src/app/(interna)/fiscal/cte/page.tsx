@@ -40,6 +40,7 @@ import {
   IconSearch,
   IconHistory,
   IconCheck,
+  IconRestore,
 } from '@tabler/icons-react'
 import { useModuloGuard } from '@/hooks/useModuloGuard'
 import { StatusBadge } from '@/components/fiscal/StatusBadge'
@@ -92,11 +93,38 @@ function AcoesMenu({ item }: { item: CteItem }) {
   const [consultaSefazAberto, setConsultaSefazAberto] = useState(false)
   const [consultaSefazResult, setConsultaSefazResult] = useState<{ cStat: number; xMotivo: string; protocolo: string | null; dataRecebimento: string | null } | null>(null)
   const cartaCorrecaoMutation = useCte().useCartaCorrecao()
+  const queryClient = useQueryClient()
+  const [recuperando, setRecuperando] = useState(false)
+
+  async function handleRecuperar() {
+    setRecuperando(true)
+    try {
+      const { data } = await api.post(`/fiscal/cte/${item.id}/recuperar-autorizacao`)
+      notifications.show({ title: 'CT-e recuperado', message: data?.message || 'CT-e autorizado', color: 'green' })
+      queryClient.invalidateQueries({ queryKey: ['fiscal', 'cte'] })
+    } catch (err: any) {
+      notifications.show({
+        title: 'Não foi possível recuperar',
+        message: err?.response?.data?.message || 'Falha ao consultar a SEFAZ',
+        color: 'red',
+        autoClose: false,
+      })
+    } finally {
+      setRecuperando(false)
+    }
+  }
 
   function handleTransmitir(id: string) {
     transmitirMutation.mutate(id, {
       onSuccess: (response: any) => {
-        if (response?.sucesso) {
+        if (response?.sucesso && response?.recuperado) {
+          notifications.show({
+            title: 'CT-e já estava autorizado',
+            message: `A SEFAZ já tinha autorizado este CT-e. Protocolo ${response?.protocolo || 'N/A'} registrado sem nova emissão.`,
+            color: 'green',
+            autoClose: false,
+          })
+        } else if (response?.sucesso) {
           notifications.show({ title: 'CT-e Autorizado', message: `Protocolo: ${response?.protocolo || 'N/A'}`, color: 'green' })
         } else {
           notifications.show({ title: 'CT-e Rejeitado', message: response?.motivoRejeicao || response?.message || 'Rejeitado', color: 'red', autoClose: false })
@@ -212,6 +240,11 @@ function AcoesMenu({ item }: { item: CteItem }) {
           )}
           {['DIGITADA', 'PENDENTE', 'REJEITADO'].includes(item.status) && (
             <Menu.Item leftSection={<IconSend size={14} />} color="blue" onClick={() => handleTransmitir(item.id)}>Transmitir</Menu.Item>
+          )}
+          {['PENDENTE', 'REJEITADO'].includes(item.status) && item.chaveAcesso && (
+            <Menu.Item leftSection={<IconRestore size={14} />} color="green" onClick={handleRecuperar} disabled={recuperando}>
+              {recuperando ? 'Consultando SEFAZ...' : 'Recuperar autorização'}
+            </Menu.Item>
           )}
           {['DIGITADA', 'PENDENTE', 'REJEITADO'].includes(item.status) && (
             <Menu.Item leftSection={<IconFileCode size={14} />} onClick={() => handleVisualizarXml(item.id)}>Preview XML</Menu.Item>
