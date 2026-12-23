@@ -432,6 +432,10 @@ export default function NovaSolicitacaoPage() {
     .map((s) => Number(s.replace(/\D/g, '')))
     .filter((n) => Number.isFinite(n) && n > 0)
     .slice(0, 6)
+  // Quantidade total = soma das tiragens; a programação de entrega fracionada precisa fechar exatamente nela.
+  const quantidadeTotal = tiragensValidas.reduce((s, n) => s + n, 0)
+  const somaEntregas = entregasOk.reduce((s, e) => s + e.quantidade, 0)
+  const entregaFechaTotal = somaEntregas === quantidadeTotal
   const camadasPreenchidas = camadas.every((c) => c.suporte.trim())
 
   const cidadeInformada = !!w.cidade.trim()
@@ -439,7 +443,7 @@ export default function NovaSolicitacaoPage() {
     !!clienteId && !!tipoEmbalagem && tiragensValidas.length > 0 && cidadeInformada && !!w.mercado.trim() &&
     (!repeticao || (!!produtoId && !!pedidoOrigemChave)) &&
     (entregaMesmoEndereco || !!w.entregaEndereco.trim()) &&
-    (w.tipoEntrega !== 'FRACIONADA' || entregasOk.length > 0) &&
+    (w.tipoEntrega !== 'FRACIONADA' || (entregasOk.length > 0 && entregaFechaTotal)) &&
     !!w.quemEnviaProposta &&
     (camadasPreenchidas || (repeticao && origemSemDados))
 
@@ -454,6 +458,7 @@ export default function NovaSolicitacaoPage() {
   if (!w.mercado.trim()) pendencias.push('Mercado atuante')
   if (!cidadeInformada) pendencias.push(w.ufOrigem ? 'Cidade de origem' : 'UF e cidade de origem')
   if (w.tipoEntrega === 'FRACIONADA' && entregasOk.length === 0) pendencias.push('Datas e quantidades da entrega fracionada')
+  else if (w.tipoEntrega === 'FRACIONADA' && !entregaFechaTotal) pendencias.push(`Soma das entregas (${somaEntregas.toLocaleString('pt-BR')}) deve ser igual à quantidade total (${quantidadeTotal.toLocaleString('pt-BR')})`)
   if (!entregaMesmoEndereco && !w.entregaEndereco.trim()) pendencias.push('Endereço de entrega')
   if (!w.quemEnviaProposta) pendencias.push('Quem enviará o orçamento ao cliente')
   // Situação de cada etapa (só para o indicador visual; a validação é a de cima).
@@ -461,7 +466,7 @@ export default function NovaSolicitacaoPage() {
   const secaoProduto = !!tipoEmbalagem && !!w.mercado.trim() && tiragensValidas.length > 0 &&
     (camadasPreenchidas || (repeticao && origemSemDados)) && (!repeticao || (!!produtoId && !!pedidoOrigemChave))
   const secaoEntrega = cidadeInformada && !!w.quemEnviaProposta &&
-    (entregaMesmoEndereco || !!w.entregaEndereco.trim()) && (w.tipoEntrega !== 'FRACIONADA' || entregasOk.length > 0)
+    (entregaMesmoEndereco || !!w.entregaEndereco.trim()) && (w.tipoEntrega !== 'FRACIONADA' || (entregasOk.length > 0 && entregaFechaTotal))
   const secaoAnexos = pdfs.length > 0 || !!explicacaoArte.trim() || !!gravadorArte.audio || !!w.anexo1Url.trim() || !!w.anexo2Url.trim() || !!w.discriminacao.trim()
   const etapasObrigatorias = [true, secaoCliente, secaoProduto, secaoEntrega]
   const progresso = Math.round((etapasObrigatorias.filter(Boolean).length / etapasObrigatorias.length) * 100)
@@ -781,7 +786,8 @@ export default function NovaSolicitacaoPage() {
               <Autocomplete label="Mercado atuante" withAsterisk placeholder="Ex.: Alimentício, Cosméticos"
                 data={SUG_MERCADO} value={w.mercado} onChange={(v) => setW('mercado', v)} />
               {/* Tiragens (mais de uma) */}
-              <TextInput
+              <Group align="flex-start" grow wrap="nowrap">
+                <TextInput style={{ flex: 2 }}
                 label="Quantidade (tiragens)"
                 withAsterisk
                 description="Separe por vírgula: 1000, 5000, 8000"
@@ -789,6 +795,9 @@ export default function NovaSolicitacaoPage() {
                 value={tiragensTexto}
                 onChange={(e) => setTiragensTexto(e.currentTarget.value)}
               />
+                <NumberInput label="Quantidade total" description="Soma das tiragens" readOnly hideControls
+                  thousandSeparator="." decimalSeparator="," value={quantidadeTotal || ''} style={{ flex: 1 }} />
+              </Group>
 
               {repeticao ? (
                 <>
@@ -954,7 +963,7 @@ export default function NovaSolicitacaoPage() {
               <TextInput label="Nº da compra do cliente" description="Número do pedido de compra emitido pelo cliente (opcional)" maxLength={60}
                 value={w.numeroCompraCliente} onChange={(e) => setW('numeroCompraCliente', e.currentTarget.value)} />
               {w.tipoEntrega === 'FRACIONADA' ? (
-                <EntregasFracionadas value={entregas} onChange={setEntregas} quantidadeTotal={tiragensValidas[0] ?? null} />
+                <EntregasFracionadas value={entregas} onChange={setEntregas} quantidadeTotal={quantidadeTotal || null} />
               ) : (
                 <TextInput type="date" label="Data de entrega" description="Quando o cliente precisa receber"
                   min={new Date(Date.now() - 3 * 3600 * 1000).toISOString().slice(0, 10)}

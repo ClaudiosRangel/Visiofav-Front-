@@ -49,9 +49,11 @@ export default function EntregasFracionadas({
           onClick={() => onChange([...value, { ...LINHA_VAZIA }])}>
           Adicionar data
         </Button>
-        {soma > 0 && (
-          <Text size="xs" c={quantidadeTotal && soma !== quantidadeTotal ? 'orange' : 'dimmed'}>
+        {(soma > 0 || !!quantidadeTotal) && (
+          <Text size="xs" ta="right" c={quantidadeTotal && soma !== quantidadeTotal ? 'red' : 'dimmed'}>
             Soma das entregas: {soma.toLocaleString('pt-BR')}{quantidadeTotal ? ` de ${quantidadeTotal.toLocaleString('pt-BR')}` : ''}
+            {quantidadeTotal && soma < quantidadeTotal ? ` (faltam ${(quantidadeTotal - soma).toLocaleString('pt-BR')})` : ''}
+            {quantidadeTotal && soma > quantidadeTotal ? ` (excede em ${(soma - quantidadeTotal).toLocaleString('pt-BR')})` : ''}
           </Text>
         )}
       </Group>
