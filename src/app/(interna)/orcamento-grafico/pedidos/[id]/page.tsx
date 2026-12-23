@@ -283,6 +283,18 @@ export default function DetalhePedidoStatusPage() {
         </Group>
       </Group>
 
+      {pedido && (pedido.produtoNome || pedido.clienteNome) && (
+        <Paper px="md" py="xs" withBorder radius="md">
+          <Group gap="lg" wrap="wrap">
+            <Text size="sm"><Text span c="dimmed" size="xs">Produto </Text><Text span fw={700}>{pedido.produtoNome || '—'}</Text></Text>
+            {pedido.tipoEmbalagem && <Text size="sm"><Text span c="dimmed" size="xs">Tipo </Text>{pedido.tipoEmbalagem}</Text>}
+            {(pedido.tiragensTexto || pedido.quantidade) && (
+              <Text size="sm"><Text span c="dimmed" size="xs">Tiragens </Text>{pedido.tiragensTexto || pedido.quantidade}</Text>
+            )}
+            {pedido.clienteNome && <Text size="sm"><Text span c="dimmed" size="xs">Cliente </Text>{pedido.clienteNome}</Text>}
+          </Group>
+        </Paper>
+      )}
       {temStatusFiel && !encerrado && (
         <Paper p="md" withBorder radius="md">
           <Stepper active={faseAtual} size="sm" allowNextStepsSelect={false}>

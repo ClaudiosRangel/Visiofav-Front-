@@ -111,6 +111,8 @@ export default function AprovacaoEtapaPanel({
   // Arquivos do estágio (Arte inclui os anexos legados "GERAL").
   const arquivos = anexos.filter((a) =>
     etapa === 'MOCKUP' ? a.categoria === 'MOCKUP' : (a.categoria === 'ARTE' || a.categoria === 'GERAL'))
+  // Mesma regra do servidor: só imagem ou PDF conta como arquivo para o cliente.
+  const temArquivoParaCliente = arquivos.some((a) => (a.tipo || '').startsWith('image/') || a.tipo === 'application/pdf')
   const linkPendente = links.find((l) => l.estado === 'PENDENTE') ?? null
   const ultimoAjuste = links.find((l) => l.status === 'AJUSTE_SOLICITADO') ?? null
   const imagensCliente = anexos.filter((a) =>
@@ -255,23 +257,28 @@ export default function AprovacaoEtapaPanel({
         </div>
       )}
 
-      {/* Link do cliente */}
+      {/* Link do cliente (só com arquivo do estágio: sem ele o cliente abriria um link vazio) */}
       <Group gap={4}>
         {linkPendente ? (
           <>
-            <Button size="compact-xs" variant="light" leftSection={<IconCopy size={12} />} onClick={() => copiar(linkPendente.url)}>
+            <Button size="compact-xs" variant="light" leftSection={<IconCopy size={12} />} disabled={!temArquivoParaCliente}
+              onClick={() => copiar(linkPendente.url)}>
               Copiar link
             </Button>
-            <Button size="compact-xs" variant="subtle" color="gray" loading={busy} onClick={() => gerarLink(true)}>
+            <Button size="compact-xs" variant="subtle" color="gray" loading={busy} disabled={!temArquivoParaCliente} onClick={() => gerarLink(true)}>
               Novo link
             </Button>
           </>
         ) : (
-          <Button size="compact-xs" variant="light" leftSection={<IconLink size={12} />} loading={busy} onClick={() => gerarLink(false)}>
+          <Button size="compact-xs" variant="light" leftSection={<IconLink size={12} />} loading={busy} disabled={!temArquivoParaCliente}
+            onClick={() => gerarLink(false)}>
             Gerar link do cliente
           </Button>
         )}
       </Group>
+      {!temArquivoParaCliente && (
+        <Text size="xs" c="orange">Anexe ao menos uma imagem ou PDF {etapa === 'MOCKUP' ? 'do mockup' : 'da arte'} para gerar o link do cliente.</Text>
+      )}
       {linkPendente && <Text size="xs" c="dimmed">Expira em {fmtData(linkPendente.expiraEm)}</Text>}
 
       {/* Arquivos do estágio */}

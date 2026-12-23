@@ -269,6 +269,9 @@ export default function PedidoPropostaForm({ pedidoId }: { pedidoId?: string }) 
     for (const k of Object.keys(VAZIO) as (keyof FormState)[]) {
       if (d[k] !== undefined && d[k] !== null) out[k] = d[k]
     }
+    // Opcionais (fora do VAZIO): sem isso o representante/vendedor gravado não aparecia na edição.
+    if (d.representanteId) out.representanteId = d.representanteId
+    if (d.vendedorId) out.vendedorId = d.vendedorId
     if (Array.isArray(d.acabamentosSelecionados)) out.acabamentosSelecionados = d.acabamentosSelecionados
     if (Array.isArray(d.materiaPrimaCamadas)) {
       out.materiaPrimaCamadas = d.materiaPrimaCamadas.map((c: { funcao?: string; suporte?: string; gramatura?: string | null }) => ({
