@@ -78,6 +78,22 @@ export default function SiglaAcabadoField({ pedidoId, setor, valor, disabled, on
     }
   }
 
+  const [buscandoCodigo, setBuscandoCodigo] = useState(false)
+  /** Sugere a última sequência numérica válida + 1 (o usuário ainda pode alterar). */
+  async function sugerirCodigo() {
+    setBuscandoCodigo(true)
+    try {
+      const { data } = await api.get<{ codigo: string }>('/orcamento-grafico/acabados/proximo-codigo')
+      if (data?.codigo) setNovoCodigo(data.codigo)
+    } catch { /* sem sugestão: o usuário digita */ } finally { setBuscandoCodigo(false) }
+  }
+  function abrirNova() {
+    setNovoCodigo('')
+    setNovaDescricao('')
+    setNovaAberta(true)
+    void sugerirCodigo()
+  }
+
   async function criar() {
     setCriando(true)
     try {
@@ -88,8 +104,10 @@ export default function SiglaAcabadoField({ pedidoId, setor, valor, disabled, on
       setOpcoes((o) => [data, ...o])
       await gravar(data.codigo)
     } catch (e) {
-      const m = (e as { response?: { data?: { message?: string } } }).response?.data?.message
-      notifications.show({ color: 'red', title: 'Nova sigla', message: m || 'Não foi possível cadastrar a sigla.' })
+      const r = (e as { response?: { data?: { message?: string; code?: string } } }).response?.data
+      // Outro usuário usou o código ao mesmo tempo: sugere o próximo livre.
+      if (r?.code === 'SIGLA_DUPLICADA') void sugerirCodigo()
+      notifications.show({ color: 'red', title: 'Nova sigla', message: r?.message || 'Não foi possível cadastrar a sigla.' })
     } finally {
       setCriando(false)
     }
@@ -113,7 +131,7 @@ export default function SiglaAcabadoField({ pedidoId, setor, valor, disabled, on
           filter={({ options }) => options}
         />
         <Tooltip label="Cadastrar nova sigla">
-          <ActionIcon size="lg" variant="light" aria-label="Nova sigla" disabled={disabled} onClick={() => setNovaAberta(true)}>
+          <ActionIcon size="lg" variant="light" aria-label="Nova sigla" disabled={disabled} onClick={abrirNova}>
             <IconPlus size={18} />
           </ActionIcon>
         </Tooltip>
@@ -121,7 +139,10 @@ export default function SiglaAcabadoField({ pedidoId, setor, valor, disabled, on
 
       <Modal opened={novaAberta} onClose={() => setNovaAberta(false)} title="Nova sigla" centered>
         <Stack gap="sm">
-          <TextInput label="Código (sigla)" withAsterisk maxLength={60} value={novoCodigo} onChange={(e) => setNovoCodigo(e.currentTarget.value)} />
+          <TextInput label="Código (sigla)" withAsterisk maxLength={60} value={novoCodigo}
+            description="Sugerido: próximo número após o último código cadastrado."
+            placeholder={buscandoCodigo ? 'Buscando próximo código…' : undefined}
+            onChange={(e) => setNovoCodigo(e.currentTarget.value)} />
           <TextInput label="Descrição" withAsterisk maxLength={200} value={novaDescricao} onChange={(e) => setNovaDescricao(e.currentTarget.value)} />
           <Group justify="flex-end">
             <Button variant="default" onClick={() => setNovaAberta(false)}>Cancelar</Button>
