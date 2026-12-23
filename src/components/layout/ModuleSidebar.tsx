@@ -546,6 +546,7 @@ const MODULE_MENUS: Record<string, ModuleConfig> = {
           { icon: IconPhoto, label: 'Processos de Impressão', href: '/orcamento-grafico/cadastros/processos-impressao' },
           { icon: IconTool, label: 'Materiais de Acabamento', href: '/orcamento-grafico/cadastros/materiais-acabamento' },
           { icon: IconScissors, label: 'Modelos de Faca (GCad)', href: '/orcamento-grafico/cadastros/modelos-faca' },
+          { icon: IconScissors, label: 'Matrizes (Corte e Vinco)', href: '/orcamento-grafico/cadastros/matrizes-faca' },
           { icon: IconTool, label: 'Acabamentos', href: '/orcamento-grafico/cadastros/acabamentos' },
           { icon: IconChartBar, label: 'Parâmetros Perda', href: '/orcamento-grafico/cadastros/parametros-perda' },
           { icon: IconTags, label: 'Tabelas de Margem', href: '/orcamento-grafico/cadastros/tabelas-margem' },

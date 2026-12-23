@@ -21,6 +21,7 @@ import AprovacaoEtapaPanel from '@/components/comercial/AprovacaoEtapaPanel'
 import FluxoPedidoBanner from '@/components/comercial/FluxoPedidoBanner'
 import MateriaisPedidoPanel, { VisualizadorImagens } from '@/components/comercial/MateriaisPedidoPanel'
 import SiglaAcabadoField from '@/components/comercial/SiglaAcabadoField'
+import MatrizFacaSelect from '@/components/comercial/MatrizFacaSelect'
 import ResumoTecnicoCompacto from '@/components/comercial/ResumoTecnicoCompacto'
 
 
@@ -596,8 +597,8 @@ export default function PreImpressaoPage() {
                         <Button size="xs" variant="subtle" color="red" onClick={() => setFm({ ...fm, imagemFaca: null })}>Remover</Button>
                       )}
                     </Group>
-                    <TextInput label="Nº da matriz" placeholder="ex.: 2529B" style={{ flex: 1 }}
-                      value={fm.numeroMatriz} onChange={(e) => setFm({ ...fm, numeroMatriz: e.currentTarget.value })} />
+                    <MatrizFacaSelect style={{ flex: 1 }}
+                      value={fm.numeroMatriz} onChange={(v) => setFm({ ...fm, numeroMatriz: v ?? '' })} />
                   </Group>
     
                   <Text size="sm" fw={500} mt="sm" mb={4}>Dimensões (mm)</Text>

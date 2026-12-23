@@ -6,6 +6,7 @@
  * Usado por /pedidos/novo (criação) e /pedidos/[id] (edição).
  */
 import ExplicacaoArteBloco from '@/components/comercial/ExplicacaoArteBloco'
+import MatrizFacaSelect from '@/components/comercial/MatrizFacaSelect'
 import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import {
@@ -768,10 +769,11 @@ export default function PedidoPropostaForm({ pedidoId }: { pedidoId?: string }) 
             onChange={(v) => set('situacaoFaca', (v as FormState['situacaoFaca']) || '')}
             comboboxProps={{ withinPortal: true }}
           />
-          <TextInput label="Nº da matriz (se existente)" placeholder="Ex.: 2529B"
+          <MatrizFacaSelect label="Nº da matriz (se existente)"
             value={form.numeroMatriz}
             disabled={form.situacaoFaca !== 'EXISTENTE'}
-            onChange={(e) => set('numeroMatriz', e.currentTarget.value)}
+            onChange={(v) => set('numeroMatriz', v ?? '')}
+            comboboxProps={{ withinPortal: true }}
           />
           <Select label="Situação da arte" clearable
             data={[

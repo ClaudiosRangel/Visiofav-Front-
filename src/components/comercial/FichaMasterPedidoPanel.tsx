@@ -11,6 +11,7 @@ import { notifications } from '@mantine/notifications'
 import { IconLock } from '@tabler/icons-react'
 import { api } from '@/lib/api'
 import SiglaAcabadoField from './SiglaAcabadoField'
+import MatrizFacaSelect from './MatrizFacaSelect'
 import type { SetorFluxo } from './usePedidoFluxo'
 
 interface Dim { tipo: string; larguraMm: number | ''; alturaMm: number | ''; profundidadeMm: number | '' }
@@ -120,7 +121,7 @@ export default function FichaMasterPedidoPanel({ pedidoId, setor, somenteLeitura
       </SimpleGrid>
       <TextInput label="Cores (descrição)" value={form.coresDescricao} readOnly={ro} onChange={(e) => setForm({ ...form, coresDescricao: e.currentTarget.value })} />
       <Textarea label="Acabamentos" autosize minRows={2} value={form.acabamentos} readOnly={ro} onChange={(e) => setForm({ ...form, acabamentos: e.currentTarget.value })} />
-      <TextInput label="Nº da matriz" placeholder="ex.: 2529B" value={form.numeroMatriz} readOnly={ro} onChange={(e) => setForm({ ...form, numeroMatriz: e.currentTarget.value })} />
+      <MatrizFacaSelect value={form.numeroMatriz} readOnly={ro} onChange={(v) => setForm({ ...form, numeroMatriz: v ?? '' })} />
       <div>
         <Text size="sm" fw={500} mb={4}>Dimensões (mm)</Text>
         <Stack gap={6}>
