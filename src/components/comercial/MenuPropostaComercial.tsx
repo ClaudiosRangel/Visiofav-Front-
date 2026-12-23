@@ -6,12 +6,14 @@
  * e-mail, para ele encaminhar ao cliente). O modelo da proposta é escolhido no próprio menu.
  */
 import { useEffect, useState } from 'react'
+import { useRouter } from 'next/navigation'
 import {
-  Alert, Badge, Button, Checkbox, CopyButton, Group, Menu, Modal, Select, Stack, Text, Textarea, TextInput,
+  Alert, Badge, Button, Checkbox, CopyButton, Group, Menu, Modal, Select, Stack, Text, Textarea, TextInput, Tooltip,
 } from '@mantine/core'
 import { notifications } from '@mantine/notifications'
 import {
-  IconBrandWhatsapp, IconCheck, IconChevronDown, IconCopy, IconEye, IconFileTypePdf, IconMail, IconUserShare, IconUsers,
+  IconAlertTriangle, IconBrandWhatsapp, IconCheck, IconChevronDown, IconCopy, IconEdit, IconEye, IconFileTypePdf, IconMail, IconPlus,
+  IconUserShare, IconUsers,
 } from '@tabler/icons-react'
 import { api } from '@/lib/api'
 
@@ -25,6 +27,7 @@ interface EnvioInfo {
   liberadaPortalEm?: string | null
 }
 interface LinkInfo { url: string; texto: string; clienteEmail: string | null; numero: number }
+interface PropostaEditadaResumo { id: string; nome: string; ativa: boolean; desatualizada: boolean; atualizadoEm: string }
 
 const msgErro = (e: any, padrao: string) => e?.response?.data?.message || padrao
 
@@ -36,6 +39,9 @@ export default function MenuPropostaComercial({
   const [gerando, setGerando] = useState(false)
   const [envio, setEnvio] = useState<EnvioInfo | null>(null)
   const [link, setLink] = useState<LinkInfo | null>(null)
+  const router = useRouter()
+  const [editadas, setEditadas] = useState<PropostaEditadaResumo[]>([])
+  const [podeEditarProposta, setPodeEditarProposta] = useState(false)
 
   const [modalCliente, setModalCliente] = useState(false)
   const [emailCliente, setEmailCliente] = useState('')
@@ -58,6 +64,33 @@ export default function MenuPropostaComercial({
       .catch(() => setTemplates([]))
   }, [])
 
+  useEffect(() => {
+    api.get('/orcamento-grafico/comercial/permissoes/minha')
+      .then(({ data }) => setPodeEditarProposta(Boolean(data?.isAdmin || data?.podeEditarProposta)))
+      .catch(() => setPodeEditarProposta(false))
+  }, [])
+
+  const carregarEditadas = async () => {
+    try {
+      const { data } = await api.get<PropostaEditadaResumo[]>(`/orcamento-grafico/${orcamentoId}/propostas-editadas`)
+      setEditadas(Array.isArray(data) ? data : [])
+    } catch { setEditadas([]) }
+  }
+  const ativaEditada = editadas.find((p) => p.ativa) ?? null
+
+  /** Define qual proposta vai no envio: uma editada (id) ou a original (null). */
+  const usarNoEnvio = async (id: string | null) => {
+    if (!podeEditarProposta) return
+    try {
+      if (id) await api.put(`/orcamento-grafico/${orcamentoId}/propostas-editadas/${id}`, { ativa: true })
+      else if (ativaEditada) await api.put(`/orcamento-grafico/${orcamentoId}/propostas-editadas/${ativaEditada.id}`, { ativa: false })
+      await carregarEditadas()
+      notifications.show({ title: 'Proposta', message: id ? 'Esta proposta será a enviada.' : 'A proposta original será a enviada.', color: 'green' })
+    } catch (e: any) {
+      notifications.show({ title: 'Proposta', message: msgErro(e, 'Falha ao alterar a proposta de envio'), color: 'red' })
+    }
+  }
+
   const carregarEnvio = async () => {
     try {
       const { data } = await api.get<EnvioInfo>(`/orcamento-grafico/${orcamentoId}/proposta-envio`)
@@ -73,12 +106,14 @@ export default function MenuPropostaComercial({
     } catch { setLink(null); return null }
   }
 
-  const verPdf = async () => {
+  /** Sem argumento: o PDF que será enviado. 'ORIGINAL' ou um id: aquela versão. */
+  const verPdf = async (versao?: string) => {
     setGerando(true)
     try {
-      const { data } = await api.get(`/orcamento-grafico/${orcamentoId}/proposta-pdf`, {
-        responseType: 'blob', params: templateId ? { templateId } : {},
-      })
+      const params: Record<string, string> = {}
+      if (templateId) params.templateId = templateId
+      if (versao) params.propostaEditadaId = versao
+      const { data } = await api.get(`/orcamento-grafico/${orcamentoId}/proposta-pdf`, { responseType: 'blob', params })
       const url = URL.createObjectURL(new Blob([data], { type: 'application/pdf' }))
       window.open(url, '_blank')
       setTimeout(() => URL.revokeObjectURL(url), 60000)
@@ -143,7 +178,7 @@ export default function MenuPropostaComercial({
 
   return (
     <>
-      <Menu shadow="md" position="bottom-end" width={260} onOpen={() => { void carregarEnvio() }}>
+      <Menu shadow="md" position="bottom-end" width={320} onOpen={() => { void carregarEnvio(); void carregarEditadas() }}>
         <Menu.Target>
           <Button variant={variant} leftSection={<IconEye size={16} />} rightSection={<IconChevronDown size={14} />} loading={gerando}>
             {rotulo}
@@ -160,7 +195,50 @@ export default function MenuPropostaComercial({
               <Menu.Divider />
             </>
           )}
-          <Menu.Item leftSection={<IconFileTypePdf size={16} />} onClick={() => void verPdf()}>Ver PDF</Menu.Item>
+          <Menu.Item leftSection={<IconFileTypePdf size={16} />} onClick={() => void verPdf()}>
+            Ver PDF{ativaEditada ? <Text span size="xs" c="dimmed"> (editada: {ativaEditada.nome})</Text> : null}
+          </Menu.Item>
+          <Menu.Divider />
+          <Menu.Label>Proposta usada no envio</Menu.Label>
+          <Menu.Item closeMenuOnClick={false} onClick={() => void usarNoEnvio(null)}
+            rightSection={!ativaEditada ? <IconCheck size={14} color="var(--mantine-color-teal-6)" /> : undefined}>
+            <Group gap={6} wrap="nowrap" justify="space-between">
+              <Text size="sm">Original (do orçamento)</Text>
+              <Button size="compact-xs" variant="subtle" onClick={(e) => { e.stopPropagation(); void verPdf('ORIGINAL') }}>ver</Button>
+            </Group>
+          </Menu.Item>
+          {editadas.map((p) => (
+            <Menu.Item key={p.id} closeMenuOnClick={false} onClick={() => void usarNoEnvio(p.id)}
+              rightSection={p.ativa ? <IconCheck size={14} color="var(--mantine-color-teal-6)" /> : undefined}>
+              <Group gap={6} wrap="nowrap" justify="space-between">
+                <Group gap={4} wrap="nowrap" style={{ minWidth: 0 }}>
+                  {p.desatualizada && (
+                    <Tooltip label="Orçamento recalculado: valores desatualizados">
+                      <IconAlertTriangle size={14} color="var(--mantine-color-orange-6)" />
+                    </Tooltip>
+                  )}
+                  <Text size="sm" truncate>{p.nome}</Text>
+                </Group>
+                <Group gap={2} wrap="nowrap">
+                  <Button size="compact-xs" variant="subtle" onClick={(e) => { e.stopPropagation(); void verPdf(p.id) }}>ver</Button>
+                  {podeEditarProposta && (
+                    <Button size="compact-xs" variant="subtle" leftSection={<IconEdit size={12} />}
+                      onClick={(e) => { e.stopPropagation(); router.push(`/orcamento-grafico/${orcamentoId}/proposta-editada?editar=${p.id}`) }}>
+                      editar
+                    </Button>
+                  )}
+                </Group>
+              </Group>
+            </Menu.Item>
+          ))}
+          {podeEditarProposta && (
+            <Menu.Item leftSection={<IconPlus size={16} />} onClick={() => router.push(`/orcamento-grafico/${orcamentoId}/proposta-editada`)}>
+              Criar proposta a partir da original
+            </Menu.Item>
+          )}
+          {ativaEditada?.desatualizada && (
+            <Text size="xs" c="orange" px="sm" pb={4}>A proposta em uso tem valores desatualizados. Abra em “editar” para atualizar.</Text>
+          )}
           <Menu.Divider />
           <Menu.Label>
             Enviar proposta
