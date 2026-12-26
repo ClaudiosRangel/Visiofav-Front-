@@ -479,6 +479,9 @@ const MODULE_MENUS: Record<string, ModuleConfig> = {
         label: 'Cadastros', icon: IconDatabase, items: [
           { icon: IconTool, label: 'Centros de Produção', href: '/pcp/cadastros/centros' },
           { icon: IconCategory, label: 'Tipo de Processo', href: '/pcp/cadastros/tipos-processo' },
+          { icon: IconUserCheck, label: 'Perfis Operacionais', href: '/pcp/cadastros/perfis-operacionais' },
+          { icon: IconUsers, label: 'Operadores do Checkout', href: '/pcp/cadastros/operadores' },
+          { icon: IconPlugConnected, label: 'Dispositivos', href: '/pcp/cadastros/dispositivos' },
           { icon: IconTool, label: 'Recursos', href: '/pcp/cadastros/recursos' },
           { icon: IconClock, label: 'Turnos', href: '/pcp/cadastros/turnos' },
           { icon: IconClock, label: 'Exceções de Calendário', href: '/pcp/cadastros/excecoes-calendario' },
