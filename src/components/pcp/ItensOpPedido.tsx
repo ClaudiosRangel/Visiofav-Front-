@@ -6,6 +6,7 @@
  */
 import { useCallback, useEffect, useState } from 'react'
 import { Badge, Button, Group, Loader, Paper, Stack, Text } from '@mantine/core'
+import { notifications } from '@mantine/notifications'
 import { api } from '@/lib/api'
 import DadosOpModal from './DadosOpModal'
 
@@ -40,6 +41,14 @@ export default function ItensOpPedido({ pedidoId, onMudou }: { pedidoId: string;
 
   useEffect(() => { void carregar() }, [carregar])
 
+  async function imprimirOp(opId: string) {
+    try {
+      const res = await api.get(`/ordens-producao/${opId}/pdf-gerado`, { responseType: 'blob' })
+      window.open(URL.createObjectURL(new Blob([res.data], { type: 'application/pdf' })), '_blank')
+    } catch (e: any) {
+      notifications.show({ color: 'red', message: e?.response?.data?.message || 'Não foi possível gerar o PDF da OP.' })
+    }
+  }
   if (erro) return <Text size="sm" c="red">{erro}</Text>
   if (!itens) return <Loader size="sm" />
   if (semOrcamento) return <Text size="sm" c="dimmed">Este pedido ainda não tem orçamento. Gere o orçamento primeiro.</Text>
@@ -65,6 +74,9 @@ export default function ItensOpPedido({ pedidoId, onMudou }: { pedidoId: string;
                 : i.pendencias.length > 0
                   ? <Badge color="orange" variant="light">Faltam: {i.pendencias.join(', ')}</Badge>
                   : <Badge color="teal" variant="light">Dados prontos</Badge>}
+              {i.op && (
+                <Button size="compact-sm" variant="light" onClick={() => void imprimirOp(i.op!.id)}>Imprimir OP</Button>
+              )}
               <Button size="compact-sm" variant={i.op ? 'default' : 'filled'} onClick={() => setAberto(i.itemId)}>
                 {i.op ? 'Dados / Reemitir' : 'Dados e gerar OP'}
               </Button>

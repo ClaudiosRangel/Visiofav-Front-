@@ -32,6 +32,7 @@ interface Dados {
   excedentePerc: number | null
   opReserva: boolean
   tipoColagem: string | null
+  pasta?: string | null
   observacoes: string | null
 }
 interface Visao {
@@ -62,6 +63,9 @@ const PRIORIDADES = [
 const TIPOS_OP = [
   { value: 'NOVO', label: 'Novo' }, { value: 'REPETICAO', label: 'Repetição' },
   { value: 'ALTERACAO', label: 'Alteração' }, { value: 'PILOTO', label: 'Piloto' },
+]
+const PASTAS = [
+  { value: 'PADRAO', label: 'Padrão' }, { value: 'CONTRATUAL', label: 'Contratual' }, { value: 'AMOSTRA', label: 'Amostra' },
 ]
 const FACAS = [
   { value: 'NAO_INFORMADA', label: 'Não informada' }, { value: 'NOVA', label: 'Faca nova' }, { value: 'EXISTENTE', label: 'Faca existente' },
@@ -204,6 +208,8 @@ export default function DadosOpModal({
             <Select label="Prioridade" allowDeselect={false} data={PRIORIDADES} value={d.prioridade} onChange={(v) => v && set('prioridade', v)} />
             <Select label="Tipo da OP" clearable data={TIPOS_OP} value={d.tipoOp} onChange={(v) => set('tipoOp', v)}
               description={visao.sugestoes.tipoOp ? 'Sugerido pelo pedido' : undefined} />
+            <Select label="Pasta de impressão" clearable data={PASTAS} value={d.pasta ?? null} onChange={(v) => set('pasta', v)}
+              description="Vazio: amostra para mostruário e padrão nos demais. Sai impresso na OP." />
           </SimpleGrid>
           <div>
             <Group justify="space-between" mb={4}>
