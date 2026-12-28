@@ -31,7 +31,9 @@ interface Campo {
 }
 interface Alvo { escopo: Escopo; alvoId: string; nome: string; fixos: Campo[]; dinamicos: Campo[] }
 interface Visao {
-  op: { id: string; numero: number; status: string }
+  itemId: string
+  itens: Array<{ id: string; sequencia: number; descricao: string | null; opNumero: number | null }>
+  op: { id: string; numero: number; status: string } | null
   podeAjustar: boolean
   alvos: Alvo[]
   ajustesAtivos: Array<{ id: string }>
@@ -104,13 +106,12 @@ const chave = (e: Pick<Edicao, 'escopo' | 'alvoId' | 'campo'>) => `${e.escopo}|$
 
 interface Props {
   pedidoId: string
-  ops: Array<{ id: string; numero: number; status: string }>
   /** Chamado depois de aplicar/reverter, para a tela recarregar o pedido. */
   onMudou?: () => void
 }
 
-export default function AjusteProducaoPanel({ pedidoId, ops, onMudou }: Props) {
-  const [opId, setOpId] = useState<string | null>(ops[0]?.id ?? null)
+export default function AjusteProducaoPanel({ pedidoId, onMudou }: Props) {
+  const [itemId, setItemId] = useState<string | null>(null)
   const [visao, setVisao] = useState<Visao | null>(null)
   const [historico, setHistorico] = useState<Historico[]>([])
   const [carregando, setCarregando] = useState(true)
@@ -129,12 +130,11 @@ export default function AjusteProducaoPanel({ pedidoId, ops, onMudou }: Props) {
   const base = `/pcp/pedidos-andamento/${pedidoId}/producao`
 
   const carregar = useCallback(async () => {
-    if (!opId) return
     setCarregando(true)
     setErro(null)
     try {
       const [v, h] = await Promise.all([
-        api.get<Visao>(base, { params: { opId } }),
+        api.get<Visao>(base, { params: itemId ? { itemId } : undefined }),
         api.get<Historico[]>(`${base}/historico`),
       ])
       setVisao(v.data)
@@ -145,7 +145,7 @@ export default function AjusteProducaoPanel({ pedidoId, ops, onMudou }: Props) {
     } finally {
       setCarregando(false)
     }
-  }, [base, opId])
+  }, [base, itemId])
 
   useEffect(() => { void carregar() }, [carregar])
 
@@ -209,11 +209,11 @@ export default function AjusteProducaoPanel({ pedidoId, ops, onMudou }: Props) {
   }
 
   async function enviar(modo: 'simular' | 'aplicar', autorizacao?: { email: string; senha: string }) {
-    if (!opId || alteracoes.length === 0) return
+    if (!visao || alteracoes.length === 0) return
     setTrabalhando(true)
     try {
       const { data } = await api.post<Resultado>(`${base}/${modo}`, {
-        opId,
+        itemId: visao.itemId,
         alteracoes,
         justificativa: justificativa.trim() || undefined,
         autorizacao,
@@ -241,7 +241,7 @@ export default function AjusteProducaoPanel({ pedidoId, ops, onMudou }: Props) {
   }
 
   async function reverter(ajusteId: string | null) {
-    if (!opId) return
+    if (!visao) return
     if (justificativa.trim().length < 5) {
       notifications.show({ color: 'orange', message: 'Escreva a justificativa (mínimo 5 caracteres) antes de voltar ao orçado.' })
       return
@@ -249,7 +249,7 @@ export default function AjusteProducaoPanel({ pedidoId, ops, onMudou }: Props) {
     setTrabalhando(true)
     try {
       const { data } = await api.post<Resultado>(ajusteId ? `${base}/reverter` : `${base}/reverter-tudo`, {
-        opId, ajusteId: ajusteId ?? undefined, justificativa: justificativa.trim(),
+        itemId: visao.itemId, ajusteId: ajusteId ?? undefined, justificativa: justificativa.trim(),
       })
       notifications.show({ color: 'green', message: ajusteId ? 'Campo voltou ao orçado.' : 'OP voltou ao orçado.' })
       limpar()
@@ -300,10 +300,6 @@ export default function AjusteProducaoPanel({ pedidoId, ops, onMudou }: Props) {
     )
   }
 
-  if (ops.length === 0) {
-    return <Alert color="gray">Este pedido ainda não tem OP gerada. O ajuste de produção fica disponível depois da emissão da OP.</Alert>
-  }
-
   return (
     <Stack gap="md">
       <Alert color="blue" variant="light">
@@ -311,18 +307,30 @@ export default function AjusteProducaoPanel({ pedidoId, ops, onMudou }: Props) {
         Todo ajuste fica registrado no histórico.
       </Alert>
 
-      {ops.length > 1 && (
-        <Select label="OP" data={ops.map((o) => ({ value: o.id, label: `OP ${o.numero} (${o.status})` }))} value={opId}
-          onChange={(v) => { setOpId(v); limpar() }} style={{ maxWidth: 260 }} />
+      {visao && visao.itens.length > 1 && (
+        <Select
+          label="Item do pedido"
+          data={visao.itens.map((i) => ({
+            value: i.id,
+            label: `Item ${i.sequencia}${i.descricao ? ` — ${i.descricao}` : ''} (${i.opNumero != null ? `OP ${i.opNumero}` : 'OP ainda não gerada'})`,
+          }))}
+          value={visao.itemId}
+          onChange={(v) => { setItemId(v); limpar() }}
+          style={{ maxWidth: 420 }}
+        />
       )}
-
+      {visao && !visao.op && (
+        <Alert color="teal" variant="light">
+          A OP deste item ainda não foi gerada. O que você ajustar aqui já vale quando a OP for emitida, e continua podendo ser ajustado depois.
+        </Alert>
+      )}
       {carregando ? (
         <Center py="xl"><Loader /></Center>
       ) : erro ? (
         <Alert color="red">{erro}</Alert>
       ) : !visao ? null : (
         <>
-          {!visao.podeAjustar && <Alert color="orange">A OP {visao.op.numero} está {visao.op.status === 'CONCLUIDA' ? 'concluída' : 'cancelada'} e não pode mais ser ajustada.</Alert>}
+          {!visao.podeAjustar && visao.op && <Alert color="orange">A OP {visao.op.numero} está {visao.op.status === 'CONCLUIDA' ? 'concluída' : 'cancelada'} e não pode mais ser ajustada.</Alert>}
 
           <Accordion multiple defaultValue={visao.alvos.map((a) => `${a.escopo}|${a.alvoId}`)} variant="separated">
             {visao.alvos.map((a) => {
@@ -437,7 +445,7 @@ export default function AjusteProducaoPanel({ pedidoId, ops, onMudou }: Props) {
                 <Group>
                   <Button variant="default" loading={trabalhando} disabled={alteracoes.length === 0} onClick={() => void enviar('simular')}>Simular</Button>
                   <Button loading={trabalhando} disabled={alteracoes.length === 0 || justificativa.trim().length < 5} onClick={() => void enviar('aplicar')}>
-                    Aplicar na OP ({alteracoes.length})
+                    Aplicar {visao.op ? 'na OP' : 'no item'} ({alteracoes.length})
                   </Button>
                   {alteracoes.length > 0 && <Button variant="subtle" color="gray" onClick={limpar}>Descartar alterações</Button>}
                 </Group>

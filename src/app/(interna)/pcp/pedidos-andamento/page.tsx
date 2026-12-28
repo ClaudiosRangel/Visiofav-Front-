@@ -286,7 +286,7 @@ export default function PedidosAndamentoPage() {
               </Tabs.Panel>
 
               <Tabs.Panel value="ajuste">
-                <AjusteProducaoPanel pedidoId={detalhe.id} ops={detalhe.ops} onMudou={() => { void carregar(); void abrir(detalhe.id) }} />
+                <AjusteProducaoPanel pedidoId={detalhe.id} onMudou={() => { void carregar(); void abrir(detalhe.id) }} />
               </Tabs.Panel>
               <Tabs.Panel value="ficha">
                 <FichaMasterPedidoPanel
