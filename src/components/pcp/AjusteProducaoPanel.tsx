@@ -32,7 +32,7 @@ interface Campo {
 interface Alvo { escopo: Escopo; alvoId: string; nome: string; fixos: Campo[]; dinamicos: Campo[] }
 interface Visao {
   itemId: string
-  itens: Array<{ id: string; sequencia: number; descricao: string | null; opNumero: number | null }>
+  itens: Array<{ id: string; sequencia: number; descricao: string | null; opNumero: number | null; variacao?: boolean }>
   op: { id: string; numero: number; status: string } | null
   podeAjustar: boolean
   alvos: Alvo[]
@@ -312,7 +312,7 @@ export default function AjusteProducaoPanel({ pedidoId, onMudou }: Props) {
           label="Item do pedido"
           data={visao.itens.map((i) => ({
             value: i.id,
-            label: `Item ${i.sequencia}${i.descricao ? ` — ${i.descricao}` : ''} (${i.opNumero != null ? `OP ${i.opNumero}` : 'OP ainda não gerada'})`,
+            label: `${i.variacao ? 'Variação' : 'Item'} ${i.sequencia}${i.descricao ? ` — ${i.descricao}` : ''} (${i.opNumero != null ? `OP ${i.opNumero}` : 'OP ainda não gerada'})`,
           }))}
           value={visao.itemId}
           onChange={(v) => { setItemId(v); limpar() }}

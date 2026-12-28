@@ -17,6 +17,8 @@ interface ItemPedido {
   dadosInformados: boolean
   pendencias: string[]
   op: { id: string; numero: number; status: string } | null
+  variacao?: boolean
+  precisaCalcular?: boolean
 }
 
 export default function ItensOpPedido({ pedidoId, onMudou }: { pedidoId: string; onMudou?: () => void }) {
@@ -52,12 +54,14 @@ export default function ItensOpPedido({ pedidoId, onMudou }: { pedidoId: string;
         <Paper key={i.itemId} withBorder p="sm" radius="md">
           <Group justify="space-between" wrap="nowrap">
             <div style={{ minWidth: 0 }}>
-              <Text fw={600} size="sm" truncate="end">Item {i.sequencia}{i.descricao ? ` · ${i.descricao}` : ''}</Text>
+              <Text fw={600} size="sm" truncate="end">{i.variacao ? 'Variação' : 'Item'} {i.sequencia}{i.descricao ? ` · ${i.descricao}` : ''}</Text>
               <Text size="xs" c="dimmed">{i.quantidade.toLocaleString('pt-BR')} un</Text>
             </div>
             <Group gap="xs" wrap="nowrap">
               {i.op
                 ? <Badge color="green" variant="light">OP {i.op.numero} · {i.op.status}</Badge>
+                : i.precisaCalcular
+                  ? <Badge color="orange" variant="light">Recalcule a variação no editor</Badge>
                 : i.pendencias.length > 0
                   ? <Badge color="orange" variant="light">Faltam: {i.pendencias.join(', ')}</Badge>
                   : <Badge color="teal" variant="light">Dados prontos</Badge>}

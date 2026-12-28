@@ -28,7 +28,7 @@ const MENUS_PCP = [
 
 // Ações possíveis por menu
 const ACOES_POR_MENU: Record<string, string[]> = {
-  'pedidos-andamento': ['visualizar', 'observar', 'editar', 'ajustar-producao', 'reverter-producao', 'autorizar-falta-estoque'],
+  'pedidos-andamento': ['visualizar', 'observar', 'editar', 'ajustar-producao', 'reverter-producao', 'autorizar-falta-estoque', 'gerenciar-variacao'],
   'ordens-producao': ['visualizar', 'criar', 'editar', 'excluir', 'alterar-status', 'cancelar'],
   'importar-op': ['visualizar', 'importar', 'confirmar'],
   'programacao': ['visualizar', 'iniciar', 'finalizar', 'pausar', 'apontar', 'mover', 'desmembrar'],
@@ -56,6 +56,7 @@ const ACOES_LABELS: Record<string, string> = {
   'ajustar-producao': 'Ajustar produ\u00e7\u00e3o da OP',
   'reverter-producao': 'Voltar ao or\u00e7ado',
   'autorizar-falta-estoque': 'Autorizar falta de material',
+  'gerenciar-variacao': 'Criar e excluir varia\u00e7\u00f5es de produ\u00e7\u00e3o',
   separar: 'Separar',
   entregar: 'Entregar',
   observar: 'Registrar observações',
