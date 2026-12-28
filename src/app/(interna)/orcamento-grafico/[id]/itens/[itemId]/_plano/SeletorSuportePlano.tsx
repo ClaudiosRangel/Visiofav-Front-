@@ -44,6 +44,43 @@ interface PapelApi {
   suporteId?: string | null
 }
 
+/**
+ * Explica por que a busca não trouxe papel: não existe cadastro, existe sem preço, existe com outro tipo ou existe
+ * com preço mas fora das famílias de suporte permitidas pelo tipo de plano. Só consulta; não muda a lista.
+ */
+async function diagnosticarBusca(
+  termo: string,
+  restrito: boolean,
+  cancelado: () => boolean,
+  definir: (m: string | null) => void,
+): Promise<void> {
+  try {
+    const consultar = async (tipo?: string): Promise<PapelApi[]> => {
+      const { data } = await api.get('/orcamento-grafico/precos-mp', { params: { ...(tipo ? { tipo } : {}), busca: termo, limit: 20 } })
+      return Array.isArray(data?.data) ? data.data : Array.isArray(data) ? data : []
+    }
+    const papeis = await consultar('PAPEL')
+    if (cancelado()) return
+    if (papeis.length === 0) {
+      const outros = await consultar()
+      if (cancelado()) return
+      definir(
+        outros.length > 0
+          ? `Existe "${termo}" em Preços de Materiais, mas o tipo não é PAPEL. Corrija o tipo no cadastro.`
+          : `Nenhum papel "${termo}" cadastrado em Preços de Materiais.`,
+      )
+    } else if (!papeis.some((p) => Number(p.precoUnitario ?? 0) > 0)) {
+      definir(`Existe "${termo}", mas sem preço (R$/kg) em Preços de Materiais.`)
+    } else if (restrito) {
+      definir(`Existe "${termo}" com preço, mas fora das famílias de suporte permitidas para este tipo de plano.`)
+    } else {
+      definir(null)
+    }
+  } catch {
+    /* mantém a mensagem padrão */
+  }
+}
+
 /** "Stora Enzo Bobina" + 276 → "Stora Enzo Bobina 276" (não repete a gramatura já no nome). Puro. */
 export function rotuloPapel(p: Pick<PapelApi, 'descricao' | 'gramatura' | 'precoUnitario'>): string {
   const nome = (p.descricao ?? '').trim()
@@ -68,6 +105,8 @@ export default function SeletorSuportePlano({
   const [debounced] = useDebouncedValue(termo, 300)
   const [opcoes, setOpcoes] = useState<OpcaoSuporte[]>([])
   const [carregando, setCarregando] = useState(false)
+  // Por que a busca não achou nada (cadastro sem preço, tipo errado ou fora das famílias do tipo de plano).
+  const [motivo, setMotivo] = useState<string | null>(null)
   const familias = useMemo(() => (permitidos ?? []).map((p) => p.value), [permitidos])
   const restringe = familias.length > 0
 
@@ -123,6 +162,8 @@ export default function SeletorSuportePlano({
         }
         lista.sort((a, b) => a.label.localeCompare(b.label, 'pt-BR'))
         setOpcoes(lista)
+        setMotivo(null)
+        if (lista.length === 0 && t.length >= 2) void diagnosticarBusca(t, restringe, () => cancelado, setMotivo)
       })
       .catch(() => {
         if (!cancelado) setOpcoes([])
@@ -152,7 +193,7 @@ export default function SeletorSuportePlano({
       value={value}
       onChange={(id) => onChange(id, id ? (dados.find((o) => o.value === id)?.label.split(' · ')[0] ?? null) : null)}
       onSearchChange={setTermo}
-      nothingFoundMessage={carregando ? 'Carregando…' : 'Nenhum papel com preço encontrado'}
+      nothingFoundMessage={carregando ? 'Carregando…' : (motivo ?? 'Nenhum papel com preço encontrado')}
       filter={({ options, search }) => {
         const s = search.trim().toLowerCase()
         if (!s) return options
