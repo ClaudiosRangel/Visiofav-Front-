@@ -18,6 +18,8 @@ interface ConfiguracaoPcp {
   usaCoresStatusProgramacao: boolean
   integracaoWmsAutomatica: boolean
   checkoutModoLogin: boolean
+  ajusteProducaoAtivo: boolean
+  ajusteProducaoJustificativa: boolean
 }
 
 /** Descrição de cada flag, exibida abaixo do switch — mesmo texto explicativo
@@ -31,6 +33,8 @@ const DESCRICOES: Record<keyof ConfiguracaoPcp, string> = {
   usaControleUmidade: 'Habilita o controle de umidade de materiais sensíveis.',
   usaZonaSegregada: 'Habilita zonas segregadas de armazenagem para materiais específicos.',
   usaCoresStatusProgramacao: 'Habilita as cores de status (pendente, em andamento, pausada, concluída, atrasada) na fila do painel de Programação, nos dois layouts (Grid e Detalhado). A cor de OP Avulsa (rosa) é fixa e não é afetada por esta opção.',
+  ajusteProducaoAtivo: 'Permite ao PCP ajustar a OP (suporte, mãquina, tintas, etapas) em Pedidos em Andamento sem alterar o orçamento aprovado. Cada ação exige a permissão correspondente em Permissões > Acesso a menus.',
+  ajusteProducaoJustificativa: 'Quando ativo, todo ajuste de produção exige uma justificativa (ménimo de 5 caracteres), registrada no histõrico.',
   checkoutModoLogin: 'Quando ativo, o operador entra no Checkout com o próprio usuário e senha e vê só as máquinas e ações do Perfil Operacional ligado ao seu cadastro de funcionário. Desligado, o Checkout continua no modo terminal (supervisor autentica a máquina e o operador usa o PIN). Ligar ou desligar não encerra sessões nem altera etapas em andamento.',
   integracaoWmsAutomatica: 'Quando ativo, concluir a última etapa de uma Ordem de Produção cria automaticamente uma Nota de Entrada (tipo Produção) no WMS, seguindo o fluxo padrão de Conferência de Entrada → Endereçamento. Desative se preferir lançar a entrada de produção manualmente no WMS. Aplica-se apenas a empresas com o módulo WMS habilitado.',
 }
@@ -46,6 +50,8 @@ const LABELS: Record<keyof ConfiguracaoPcp, string> = {
   usaCoresStatusProgramacao: 'Cores de Status no Painel de Programação',
   integracaoWmsAutomatica: 'Integração Automática PCP → WMS',
   checkoutModoLogin: 'Login individual do operador no Checkout',
+  ajusteProducaoAtivo: 'Ajuste de produção da OP',
+  ajusteProducaoJustificativa: 'Justificativa obrigatõria no ajuste de produção',
 }
 
 export default function ConfiguracaoPcpPage() {
@@ -98,6 +104,7 @@ export default function ConfiguracaoPcpPage() {
   const camposDeCores: Array<keyof ConfiguracaoPcp> = ['usaCoresStatusProgramacao']
   const camposIntegracaoWms: Array<keyof ConfiguracaoPcp> = ['integracaoWmsAutomatica']
   const camposCheckout: Array<keyof ConfiguracaoPcp> = ['checkoutModoLogin']
+  const camposAjuste: Array<keyof ConfiguracaoPcp> = ['ajusteProducaoAtivo', 'ajusteProducaoJustificativa']
   const outrosCampos: Array<keyof ConfiguracaoPcp> = [
     'usaControleBobina', 'usaLoteCorrespondencia', 'usaEstoqueTerceiro',
     'usaPaletizacaoDinamica', 'usaControleApara', 'usaControleUmidade', 'usaZonaSegregada',
@@ -170,6 +177,18 @@ export default function ConfiguracaoPcpPage() {
               disabled={salvando === campo}
               size="md"
             />
+            <Text size="xs" c="dimmed" ml={44}>{DESCRICOES[campo]}</Text>
+          </Stack>
+        ))}
+      </Card>
+      <Card shadow="sm" padding="lg">
+        <Group gap="sm" mb="md">
+          <IconSettings size={20} />
+          <Text fw={600}>Ajuste de Produção da OP</Text>
+        </Group>
+        {config && camposAjuste.map((campo) => (
+          <Stack key={campo} gap={4} mb="md">
+            <Switch label={LABELS[campo]} checked={config[campo]} onChange={(e) => alterar(campo, e.currentTarget.checked)} disabled={salvando === campo} size="md" />
             <Text size="xs" c="dimmed" ml={44}>{DESCRICOES[campo]}</Text>
           </Stack>
         ))}

@@ -17,6 +17,7 @@ import { api } from '@/lib/api'
 import FichaMasterPedidoPanel from '@/components/comercial/FichaMasterPedidoPanel'
 import MateriaisPedidoPanel from '@/components/comercial/MateriaisPedidoPanel'
 import ItensOpPedido from '@/components/pcp/ItensOpPedido'
+import AjusteProducaoPanel from '@/components/pcp/AjusteProducaoPanel'
 
 interface Linha {
   id: string
@@ -257,6 +258,7 @@ export default function PedidosAndamentoPage() {
               <Tabs.List mb="md">
                 <Tabs.Tab value="resumo">Resumo</Tabs.Tab>
                 <Tabs.Tab value="op">Gerar OP</Tabs.Tab>
+                <Tabs.Tab value="ajuste">Ajuste de produção</Tabs.Tab>
                 <Tabs.Tab value="ficha">Ficha Master</Tabs.Tab>
                 <Tabs.Tab value="materiais">Imagens e envios</Tabs.Tab>
                 <Tabs.Tab value="obs">Observações ({detalhe.observacoes.length})</Tabs.Tab>
@@ -283,6 +285,9 @@ export default function PedidosAndamentoPage() {
                 <ItensOpPedido pedidoId={detalhe.id} onMudou={() => { void carregar(); void abrir(detalhe.id) }} />
               </Tabs.Panel>
 
+              <Tabs.Panel value="ajuste">
+                <AjusteProducaoPanel pedidoId={detalhe.id} ops={detalhe.ops} onMudou={() => { void carregar(); void abrir(detalhe.id) }} />
+              </Tabs.Panel>
               <Tabs.Panel value="ficha">
                 <FichaMasterPedidoPanel
                   pedidoId={detalhe.id}
