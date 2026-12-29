@@ -130,7 +130,10 @@ export default function PermissoesComercialPage() {
                               label={a.label}
                               size="sm"
                               checked={form[a.chave] ?? true}
-                              onChange={(e) => setForm((f) => ({ ...f, [a.chave]: e.currentTarget.checked }))}
+                              onChange={(e) => {
+                                const marcado = e.currentTarget.checked
+                                setForm((f) => ({ ...f, [a.chave]: marcado }))
+                              }}
                             />
                           ))}
                         </SimpleGrid>
