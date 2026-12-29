@@ -188,6 +188,18 @@ export default function DetalhePedidoStatusPage() {
     }
   }
 
+  async function solicitarConferencia() {
+    setAcao(true)
+    try {
+      await api.post(`/orcamento-grafico/comercial/pedidos-proposta/${id}/conferencia-calculo/solicitar`)
+      notifications.show({ title: 'Enviado para conferência', message: 'O orçamento foi avisado para conferir o cálculo.', color: 'green' })
+      carregar()
+    } catch (err: any) {
+      notifications.show({ title: 'Não foi possível', message: err?.response?.data?.message || 'Falha ao pedir a conferência', color: 'red' })
+    } finally {
+      setAcao(false)
+    }
+  }
   function encerrar(dest: string) {
     const motivo = window.prompt(`Motivo para ${SITUACAO_LABEL[dest]} (mín. 5 caracteres):`) || ''
     if (motivo.trim().length >= 5) void transicionar(dest, motivo.trim())
@@ -242,17 +254,26 @@ export default function DetalhePedidoStatusPage() {
           {pedido?.classificacaoAConfirmar && <Badge variant="light" color="yellow">revisar classificação</Badge>}
           {pedido?.tipoPedidoDivergente && <Badge variant="light" color="orange">tipo divergente</Badge>}
           {situacao && situacao.rodada > 1 && <Badge variant="light" color="orange">{situacao.rodada}ª rodada</Badge>}
+          {pedido?.conferenciaCalculo === 'EM_CONFERENCIA' && (
+            <Badge color="yellow" variant="light" size="lg">{pedido.conferenciaInvalidada ? 'Conferência de cálculo a refazer' : 'Em conferência de cálculo'}</Badge>
+          )}
+          {pedido?.conferenciaCalculo === 'CONCLUIDA' && <Badge color="green" variant="light" size="lg">Conferência de cálculo concluída</Badge>}
         </Group>
         <Group gap="xs">
           {pedido?.origem === 'REPRESENTANTE' && <BotaoChatDocumento origem={{ tipo: 'pedido', id }} soIcone />}
-          <Tooltip label={podeConferir ? 'Conferir e validar o cálculo do orçamento' : 'Disponível quando o orçamento for concluído'}>
+          <Tooltip label={podeConferir ? 'Abrir o orçamento e ver o cálculo' : 'Disponível quando o orçamento for concluído'}>
             <span>
               <Button variant="light" color="cyan" leftSection={<IconCalculator size={16} />} disabled={!podeConferir}
                 onClick={() => router.push(`/orcamento-grafico/${pedido.orcamentoGraficoId}`)}>
-                Conferir cálculo
+                Ver cálculo
               </Button>
             </span>
           </Tooltip>
+          {pedido?.podeSolicitarConferencia && (
+            <Button color="cyan" leftSection={<IconCalculator size={16} />} loading={acao} onClick={() => void solicitarConferencia()}>
+              Enviar para conferência de cálculo
+            </Button>
+          )}
           {pedido?.orcamentoGraficoId && <MenuPropostaComercial orcamentoId={pedido.orcamentoGraficoId} rotulo="Proposta" />}
           {!encerrado && (avancos.length > 0 || podePerdido || podeCancelar || temRetorno) && (
             <Menu position="bottom-end" withinPortal>

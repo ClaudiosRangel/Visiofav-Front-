@@ -6,7 +6,8 @@ import {
   Tooltip, Modal, Select, LoadingOverlay, Switch, Checkbox, Pagination, Stack,
   Avatar, FileButton,
 } from '@mantine/core'
-import { IconPlus, IconSearch, IconEdit, IconTrash, IconRefresh } from '@tabler/icons-react'
+import { IconPlus, IconSearch, IconEdit, IconTrash, IconRefresh, IconKey } from '@tabler/icons-react'
+import PinAprovacaoModal from '@/components/comercial/PinAprovacaoModal'
 import { useForm, Controller } from 'react-hook-form'
 import { z } from 'zod'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -102,6 +103,7 @@ export default function UsuariosPage() {
   usePerfilGuard(['ADMIN', 'SUPERVISOR'])
 
   const [modalOpen, setModalOpen] = useState(false)
+  const [pinAlvo, setPinAlvo] = useState<{ id: string; nome: string } | null>(null)
   const [editItem, setEditItem] = useState<UsuarioDetalhado | null>(null)
   const [search, setSearch] = useState('')
   const [debouncedSearch, setDebouncedSearch] = useState('')
@@ -222,6 +224,11 @@ export default function UsuariosPage() {
                 </Table.Td>
                 <Table.Td>
                   <Group gap={4}>
+                    <Tooltip label="PIN de aprovação (conferência de cálculo)">
+                      <ActionIcon variant="subtle" color="blue" onClick={() => setPinAlvo({ id: item.id, nome: item.nome })}>
+                        <IconKey size={18} />
+                      </ActionIcon>
+                    </Tooltip>
                     <Tooltip label="Editar">
                       <ActionIcon variant="subtle" color="gray" onClick={() => handleEdit(item)}>
                         <IconEdit size={18} />
@@ -253,6 +260,7 @@ export default function UsuariosPage() {
         )}
       </Card>
 
+      <PinAprovacaoModal opened={!!pinAlvo} onClose={() => setPinAlvo(null)} usuarioId={pinAlvo?.id} nomeUsuario={pinAlvo?.nome} />
       <UserFormModal
         opened={modalOpen}
         onClose={handleCloseModal}

@@ -48,6 +48,10 @@ interface PedidoProposta {
   classificacaoAConfirmar?: boolean | null
   /** Orçamento vinculado concluído (e não recusado) em pedido ativo: libera "Conferir cálculo". */
   podeConferirCalculo?: boolean
+  /** Conferência do cálculo após o aceite: EM_CONFERENCIA | CONCLUIDA | null. */
+  conferenciaCalculo?: 'EM_CONFERENCIA' | 'CONCLUIDA' | null
+  conferenciaInvalidada?: boolean
+  podeSolicitarConferencia?: boolean
 }
 
 const STATUS_MACRO_CONFIG: Record<string, { color: string; label: string }> = {
@@ -223,6 +227,18 @@ export default function PedidosPropostasPage() {
   }
 
   // Transição genérica de estado (ex.: NOVO→EM_ANALISE "iniciar análise").
+  async function solicitarConferencia(p: PedidoProposta) {
+    setAcaoLoading(p.id)
+    try {
+      await api.post(`/orcamento-grafico/comercial/pedidos-proposta/${p.id}/conferencia-calculo/solicitar`)
+      notifications.show({ title: 'Enviado para conferência', message: `Nº ${p.numero}: o orçamento foi avisado para conferir o cálculo.`, color: 'green' })
+      carregar()
+    } catch (err: any) {
+      notifications.show({ title: 'Não foi possível', message: err?.response?.data?.message || 'Falha ao pedir a conferência.', color: 'red' })
+    } finally {
+      setAcaoLoading(null)
+    }
+  }
   async function transicionar(p: PedidoProposta, estado: string, motivoTxt?: string) {
     setAcaoLoading(p.id)
     try {
@@ -411,6 +427,16 @@ export default function PedidosPropostasPage() {
                           resumo={preImp[p.id]}
                           onAbrirPreImpressao={() => router.push(`/orcamento-grafico/pre-impressao?pedido=${p.id}`)}
                         />
+                        {p.conferenciaCalculo === 'EM_CONFERENCIA' && (
+                          <Tooltip label={p.conferenciaInvalidada ? 'O orçamento mudou depois de conferido: conferir de novo' : 'Aguardando o orçamentista conferir o cálculo'}>
+                            <Badge variant="light" color="yellow">em conferência</Badge>
+                          </Tooltip>
+                        )}
+                        {p.conferenciaCalculo === 'CONCLUIDA' && (
+                          <Tooltip label="Cálculo conferido: o pedido pode ser efetivado">
+                            <Badge variant="light" color="green">conferido</Badge>
+                          </Tooltip>
+                        )}
                         {p.classificacaoAConfirmar && (
                           <Tooltip label="Classificação a confirmar pelo comercial">
                             <Badge variant="light" color="yellow">revisar</Badge>
@@ -495,10 +521,15 @@ export default function PedidosPropostasPage() {
                                 <Menu.Item color="cyan" leftSection={<IconCalculator size={15} />}
                                   disabled={!p.podeConferirCalculo}
                                   onClick={() => router.push(`/orcamento-grafico/${p.orcamentoGraficoId}`)}>
-                                  Conferir cálculo
+                                  Ver cálculo
                                 </Menu.Item>
                               </div>
                             </Tooltip>
+                          )}
+                          {p.podeSolicitarConferencia && (
+                            <Menu.Item color="cyan" leftSection={<IconCalculator size={15} />} onClick={() => void solicitarConferencia(p)}>
+                              Enviar para conferência de cálculo
+                            </Menu.Item>
                           )}
                           {/* Atalho de workflow quando a ação principal não é a do estado */}
                           {p.estado === 'NOVO' && (

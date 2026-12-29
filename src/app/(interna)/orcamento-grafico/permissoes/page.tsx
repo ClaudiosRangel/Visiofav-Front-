@@ -26,6 +26,7 @@ interface PermissoesComercial {
   podeConcluirEtapas?: boolean
   podeAlterarValorUnitario?: boolean
   podeEditarProposta?: boolean
+  podeConferirCalculo?: boolean
 }
 interface UsuarioPerm {
   usuarioId: string
@@ -48,6 +49,7 @@ const ACOES: Array<{ chave: keyof PermissoesComercial; label: string }> = [
   { chave: 'podeConcluirEtapas', label: 'Concluir etapas do fluxo' },
   { chave: 'podeAlterarValorUnitario', label: 'Alterar valor unitário' },
   { chave: 'podeEditarProposta', label: 'Editar proposta (PDF)' },
+  { chave: 'podeConferirCalculo', label: 'Conferir cálculo (orçamentista)' },
 ]
 
 export default function PermissoesComercialPage() {

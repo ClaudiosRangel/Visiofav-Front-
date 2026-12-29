@@ -1,7 +1,7 @@
 'use client'
 
 import { Group, Text, Badge, ActionIcon, Menu, Indicator, Popover, Stack, Box, Button, Divider, ScrollArea } from '@mantine/core'
-import { IconBell, IconUser, IconLogout, IconBuildingSkyscraper, IconArrowsExchange, IconMenu2, IconCheck, IconAlertCircle, IconInfoCircle, IconSparkles, IconMessage, IconQuestionMark } from '@tabler/icons-react'
+import { IconBell, IconUser, IconLogout, IconBuildingSkyscraper, IconArrowsExchange, IconMenu2, IconCheck, IconAlertCircle, IconInfoCircle, IconSparkles, IconMessage, IconQuestionMark, IconKey } from '@tabler/icons-react'
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { useDisclosure } from '@mantine/hooks'
@@ -14,6 +14,7 @@ import { useMobileMenuStore } from '@/lib/moduleSidebarStore'
 import { useNotificacoes, type Notificacao } from '@/data/hooks/useNotificacoes'
 import { NotificacaoModal } from '@/components/notificacoes/NotificacaoModal'
 import ConversasComercial from '@/components/comercial/ConversasComercial'
+import PinAprovacaoModal from '@/components/comercial/PinAprovacaoModal'
 
 function getIconeTipo(tipo: string) {
   switch (tipo) {
@@ -49,6 +50,7 @@ export default function Header() {
   const [popoverOpened, { toggle: togglePopover, close: closePopover }] = useDisclosure(false)
   const [notificacaoSelecionada, setNotificacaoSelecionada] = useState<Notificacao | null>(null)
   const [modalAberta, { open: abrirModal, close: fecharModal }] = useDisclosure(false)
+  const [pinAberto, { open: abrirPin, close: fecharPin }] = useDisclosure(false)
 
   const { useContagem, useListar, useMarcarLida, useMarcarTodasLidas } = useNotificacoes()
   const { data: contagem } = useContagem()
@@ -232,12 +234,14 @@ export default function Header() {
               {empresa && podeTrocarEmpresa && (
                 <Menu.Item leftSection={<IconArrowsExchange size={14} />} onClick={trocarEmpresa}>Trocar Empresa</Menu.Item>
               )}
+              <Menu.Item leftSection={<IconKey size={14} />} onClick={abrirPin}>PIN de aprovação</Menu.Item>
               <Menu.Item leftSection={<IconLogout size={14} />} color="red" onClick={logout}>Sair</Menu.Item>
             </Menu.Dropdown>
           </Menu>
         </Group>
       </header>
 
+      <PinAprovacaoModal opened={pinAberto} onClose={fecharPin} />
       {/* Modal de visualização completa */}
       <NotificacaoModal
         notificacao={notificacaoSelecionada}

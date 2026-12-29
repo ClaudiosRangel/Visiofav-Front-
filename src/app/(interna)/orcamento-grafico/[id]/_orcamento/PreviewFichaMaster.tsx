@@ -11,8 +11,10 @@
  */
 
 import { useState } from 'react'
-import { Alert, Badge, Button, Divider, Drawer, Group, Loader, Paper, Stack, Text } from '@mantine/core'
-import { IconAlertCircle, IconPhoto } from '@tabler/icons-react'
+import { Alert, Badge, Button, Divider, Drawer, FileButton, Group, Loader, Paper, Stack, Text } from '@mantine/core'
+import { notifications } from '@mantine/notifications'
+import { api } from '@/lib/api'
+import { IconAlertCircle, IconPhoto, IconTrash, IconUpload } from '@tabler/icons-react'
 
 import PainelPreview from '../editor/PainelPreview'
 import { origemDaArte, useFichaMaster } from '../_hooks/useFichaMaster'
@@ -56,6 +58,68 @@ function Linha({ rotulo, valor }: { rotulo: string; valor: string | number | nul
   )
 }
 
+/**
+ * Imagem da faca: o Orçamento pode inserir, trocar ou retirar (a Pré-impressão também pode, pelo pedido).
+ * Grava no orçamento e no pedido, para as duas telas verem a mesma imagem. Quando a ficha do produto já tem
+ * a faca definitiva, ela prevalece e a troca é feita na ficha do produto.
+ */
+function ControleFaca({
+  orcamentoId, temFaca, bloqueadoPorProduto, onAlterado,
+}: { orcamentoId: string; temFaca: boolean; bloqueadoPorProduto: boolean; onAlterado: () => void }) {
+  const [enviando, setEnviando] = useState(false)
+  async function gravar(valor: string | null) {
+    setEnviando(true)
+    try {
+      await api.patch(`/orcamento-grafico/${orcamentoId}/imagem-faca`, { imagemFaca: valor })
+      notifications.show({ color: 'green', message: valor ? 'Imagem da faca salva.' : 'Imagem da faca retirada.' })
+      onAlterado()
+    } catch (e) {
+      const m = (e as { response?: { data?: { message?: string } } }).response?.data?.message
+      notifications.show({ color: 'red', message: m || 'Não foi possível salvar a imagem da faca.' })
+    } finally {
+      setEnviando(false)
+    }
+  }
+  function aoEscolher(arquivo: File | null) {
+    if (!arquivo) return
+    if (!arquivo.type.startsWith('image/')) {
+      notifications.show({ color: 'red', message: 'Escolha um arquivo de imagem (PNG, JPG ou WEBP).' })
+      return
+    }
+    if (arquivo.size > 7 * 1024 * 1024) {
+      notifications.show({ color: 'red', message: 'A imagem passa de 7 MB. Reduza o arquivo e tente de novo.' })
+      return
+    }
+    const leitor = new FileReader()
+    leitor.onload = () => { void gravar(String(leitor.result)) }
+    leitor.readAsDataURL(arquivo)
+  }
+  return (
+    <Paper withBorder p="md" radius="md" mt="md">
+      <Stack gap="xs">
+        <Text fw={600}>Imagem da faca</Text>
+        {bloqueadoPorProduto ? (
+          <Text size="sm" c="dimmed">Esta faca vem da ficha do produto. Para trocar, altere a ficha do produto.</Text>
+        ) : (
+          <Group gap="xs">
+            <FileButton onChange={aoEscolher} accept="image/png,image/jpeg,image/webp">
+              {(props) => (
+                <Button {...props} variant="light" leftSection={<IconUpload size={16} />} loading={enviando}>
+                  {temFaca ? 'Trocar imagem' : 'Inserir imagem'}
+                </Button>
+              )}
+            </FileButton>
+            {temFaca && (
+              <Button variant="subtle" color="red" leftSection={<IconTrash size={16} />} disabled={enviando} onClick={() => void gravar(null)}>
+                Retirar
+              </Button>
+            )}
+          </Group>
+        )}
+      </Stack>
+    </Paper>
+  )
+}
 export default function PreviewFichaMaster({
   orcamentoId,
   abertoInicialmente = false,
@@ -137,6 +201,14 @@ export default function PreviewFichaMaster({
         closeButtonProps={{ 'aria-label': 'Fechar' }}
       >
         {corpo}
+        {dados && (
+          <ControleFaca
+            orcamentoId={orcamentoId}
+            temFaca={!!dados.imagemFaca}
+            bloqueadoPorProduto={dados.origem === 'PRODUTO'}
+            onAlterado={recarregar}
+          />
+        )}
       </Drawer>
     </>
   )

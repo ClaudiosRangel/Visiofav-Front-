@@ -51,6 +51,7 @@ import AbaComissoes from './_orcamento/AbaComissoes'
 import AcoesOrcamento, { ExigeAmostraOrcamento } from './_orcamento/AcoesOrcamento'
 import DetalheLegadoOrcamento from './_orcamento/DetalheLegadoOrcamento'
 import FluxoPedidoBanner from '@/components/comercial/FluxoPedidoBanner'
+import ConferenciaCalculoOrcamento from '@/components/comercial/ConferenciaCalculoOrcamento'
 import { BotaoChatDocumento } from '@/components/comercial/PainelChatRepresentante'
 import AlteracaoRepBanner from '@/components/comercial/AlteracaoRepBanner'
 import { formatarMoeda } from './_orcamento/formatadores'
@@ -412,6 +413,11 @@ function OrcamentoDetalheConteudo() {
   return (
     <Stack gap="md">
       <FluxoPedidoBanner orcamentoId={id} onChanged={atualizarTudo} />
+      <ConferenciaCalculoOrcamento
+        orcamentoId={id}
+        refreshKey={orcamento.valorTotalConsolidado == null ? null : String(orcamento.valorTotalConsolidado)}
+        onChanged={atualizarTudo}
+      />
       <CabecalhoOrcamento
         numero={orcamento.numero}
         serie={orcamento.serie}
