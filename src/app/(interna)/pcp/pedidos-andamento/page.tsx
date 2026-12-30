@@ -296,7 +296,7 @@ export default function PedidosAndamentoPage() {
               <Tabs.Panel value="ficha">
                 <FichaMasterPedidoPanel
                   pedidoId={detalhe.id}
-                  setor="COMERCIAL"
+                  setor="PCP"
                   somenteLeitura={!detalhe.podeAlterar}
                   salvarEm={`/pcp/pedidos-andamento/${detalhe.id}/ficha`}
                 />

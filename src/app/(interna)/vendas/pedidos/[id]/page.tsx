@@ -204,14 +204,9 @@ export default function DetalhePedidoVendaPage() {
           {/* Hand-off comercial: pedido vindo de orçamento gráfico pode ser
               liberado direto para o PCP (confirma + gera OPs com engenharia). */}
           {pedido.origemPedido === 'ORCAMENTO_GRAFICO' && ['RASCUNHO', 'CONFIRMADO'].includes(pedido.status) && (
-            <Button
-              color="teal"
-              leftSection={<IconPackage size={16} />}
-              onClick={() => { if (confirm('Liberar este pedido para o PCP? Serão geradas as Ordens de Produção com a engenharia do orçamento.')) liberarPcp.mutate() }}
-              loading={liberarPcp.isPending}
-            >
-              Liberar para PCP
-            </Button>
+            <Tooltip label="A liberação para o PCP (geração da OP) é feita pelo Comercial, em Pedidos/Propostas.">
+              <Badge variant="light" color="gray" leftSection={<IconPackage size={12} />}>OP liberada pelo Comercial</Badge>
+            </Tooltip>
           )}
           {pedido.status === 'CONFIRMADO' && (
             <>

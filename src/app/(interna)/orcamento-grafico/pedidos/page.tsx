@@ -52,6 +52,8 @@ interface PedidoProposta {
   conferenciaCalculo?: 'EM_CONFERENCIA' | 'CONCLUIDA' | null
   conferenciaInvalidada?: boolean
   podeSolicitarConferencia?: boolean
+  liberadoPcpEm?: string | null
+  preImpressaoVerificadaEm?: string | null
 }
 
 const STATUS_MACRO_CONFIG: Record<string, { color: string; label: string }> = {
@@ -287,7 +289,7 @@ export default function PedidosPropostasPage() {
       const { data } = await api.post(`/orcamento-grafico/pedidos-proposta/${liberarAlvo.id}/liberar`, {
         senha: senhaLiberar || undefined,
       })
-      notifications.show({ title: 'Liberado para produção', message: `Pedido ${data?.numeroPedido ?? ''} gerado.`, color: 'green' })
+      notifications.show({ title: 'Liberado para o PCP', message: `OP(s): ${(data?.opsEmitidas ?? []).filter((o: any) => o.status === 'ok').map((o: any) => o.numero).join(', ') || 'nenhuma nova'}.`, color: 'green' })
       setLiberarAlvo(null)
       setSenhaLiberar('')
       carregar()
@@ -477,11 +479,11 @@ export default function PedidosPropostasPage() {
                           </Button>
                         </Tooltip>
                       )}
-                      {p.estado === 'ACEITO' && (
-                        <Tooltip label="Liberar para produção/faturamento">
+                      {p.estado === 'ACEITO' && !p.liberadoPcpEm && (
+                        <Tooltip label="Gera as OPs e libera o PCP (diferente de efetivar a venda)">
                           <Button size="compact-sm" color="teal" leftSection={<IconRocket size={15} />}
                             onClick={() => { setLiberarAlvo(p); setSenhaLiberar('') }}>
-                            Liberar
+                            Liberar PCP
                           </Button>
                         </Tooltip>
                       )}

@@ -23,6 +23,8 @@ import MateriaisPedidoPanel, { VisualizadorImagens } from '@/components/comercia
 import SiglaAcabadoField from '@/components/comercial/SiglaAcabadoField'
 import MatrizFacaSelect from '@/components/comercial/MatrizFacaSelect'
 import ResumoTecnicoCompacto from '@/components/comercial/ResumoTecnicoCompacto'
+import PreImpressaoVerificacaoPanel from '@/components/comercial/PreImpressaoVerificacaoPanel'
+import FichaMasterPedidoPanel from '@/components/comercial/FichaMasterPedidoPanel'
 
 
 interface FichaForm {
@@ -64,6 +66,7 @@ interface ResumoPedido {
   orcamentoNumero?: number | null
   etapaCalculo?: string | null
   notasRepresentante?: Array<{ rotulo: string; texto: string }>
+  preImpressaoVerificada?: boolean
 }
 
 interface EtapaView {
@@ -341,6 +344,9 @@ export default function PreImpressaoPage() {
                   </Stack>
                   <Group gap="md" wrap="nowrap" align="center">
                     <Badge variant="light" color="grape">{CAMINHO_LABEL[p.caminho] || p.caminho}</Badge>
+                    {p.preImpressaoVerificada
+                      ? <Badge variant="light" color="green">Verificada</Badge>
+                      : <Badge variant="light" color="yellow">Verificar faca e arte</Badge>}
                     <div style={{ width: 140 }}>
                       <Text size="xs" c="dimmed" ta="right">{p.concluidas}/{p.totalRelevantes} etapas · {fmtTempo(p.tempoParadoMinutos)}</Text>
                       <Progress value={pct} color={pct === 100 ? 'teal' : 'blue'} />
@@ -448,13 +454,15 @@ export default function PreImpressaoPage() {
 
             <ResumoTecnicoCompacto pedidoId={aberto.pedidoId} />
 
+            <PreImpressaoVerificacaoPanel pedidoId={aberto.pedidoId} editavel onChanged={() => { void carregar() }} />
+
             {/* Linha do tempo das etapas */}
             <Paper p="md" radius="md" withBorder>
               <Group justify="space-between" mb="sm">
                 <Text fw={700}>Etapas</Text>
                 <Text size="xs" c="dimmed">A Pré-Impressão inicia; a conclusão é feita pelo Pedido/Proposta.</Text>
               </Group>
-              <SimpleGrid cols={{ base: 1, sm: 2, lg: 4 }} spacing="md">
+              <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="md">
                 {etapas.map((e, i) => {
                   const cfg = STATUS_CFG[e.status]
                   const corBorda = e.status === 'CONCLUIDA' ? 'teal' : e.status === 'EM_ANDAMENTO' ? 'blue' : 'gray'
@@ -508,9 +516,6 @@ export default function PreImpressaoPage() {
                   <Text fw={700} mb="sm">Imagens e envios do pedido</Text>
                   <MateriaisPedidoPanel pedidoId={aberto.pedidoId} atualizarEm={materiaisTick} destaque />
                 </Paper>
-                <Paper p="md" radius="md" withBorder>
-                  <SiglaAcabadoField pedidoId={aberto.pedidoId} setor="PRE_IMPRESSAO" valor={siglaPedido} onChanged={setSiglaPedido} />
-                </Paper>
                 {(preOrcamentoVisivel || preCalc.status === 'SOLICITADO') && (
                 <Paper p="sm" withBorder>
                   <Group justify="space-between" mb={2}>
@@ -543,106 +548,9 @@ export default function PreImpressaoPage() {
     
                   </Stack>
               <Stack gap="md">
-                <Paper p="sm" withBorder>
-                  <Group justify="space-between" mb={2}>
-                    <Text fw={600} size="sm">Ficha Master do produto (rascunho)</Text>
-                    {fmInfo.publicadaEm ? (
-                      <Badge color="teal" variant="light">Produto definitivo</Badge>
-                    ) : fmInfo.provisorio ? (
-                      <Badge color="orange" variant="light">Produto provisório (aguarda aprovação)</Badge>
-                    ) : (
-                      <Badge color="yellow" variant="light">Rascunho</Badge>
-                    )}
-                  </Group>
-                  <Text size="xs" c="dimmed" mb="sm">
-                    Preencha a ficha técnica aqui. Ao salvar, o produto é criado como PROVISÓRIO e fica registrado (histórico preservado), mas inativo e fora do uso normal. Quando o cliente aprovar a arte, ele vira DEFINITIVO e entra no cadastro.
-                  </Text>
-    
-                  <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="xs">
-                    <TextInput label="Cartão" value={fm.cartao} onChange={(e) => setFm({ ...fm, cartao: e.currentTarget.value })} />
-                    <TextInput label="Gramatura" value={fm.gramatura} onChange={(e) => setFm({ ...fm, gramatura: e.currentTarget.value })} />
-                    <NumberInput label="Nº de cores" min={0} max={20} value={fm.numCores}
-                      onChange={(v) => setFm({ ...fm, numCores: typeof v === 'number' ? v : '' })} />
-                  </SimpleGrid>
-                  <TextInput mt="xs" label="Cores (descrição)" value={fm.coresDescricao}
-                    onChange={(e) => setFm({ ...fm, coresDescricao: e.currentTarget.value })} />
-                  <Textarea mt="xs" label="Acabamentos" autosize minRows={2} value={fm.acabamentos}
-                    onChange={(e) => setFm({ ...fm, acabamentos: e.currentTarget.value })} />
-    
-                  <Text size="sm" fw={500} mt="sm" mb={4}>Faca / matriz</Text>
-                  {fm.imagemFaca ? (
-                    <Tooltip label="Clique para ampliar" withArrow>
-                      <Image src={fm.imagemFaca} alt="Faca" h={240} w="100%" fit="contain" radius="md" p={6}
-                        style={{ cursor: 'zoom-in', border: '1px solid var(--mantine-color-default-border)', background: 'var(--mantine-color-default)' }}
-                        onClick={() => setImgAmpliada(true)} />
-                    </Tooltip>
-                  ) : (
-                    <Center h={140} style={{ border: '1px dashed var(--mantine-color-default-border)', borderRadius: 8 }}>
-                      <Stack gap={4} align="center">
-                        <IconPhotoOff size={28} opacity={0.5} />
-                        <Text size="xs" c="dimmed">Sem imagem da faca</Text>
-                      </Stack>
-                    </Center>
-                  )}
-                  <Group align="flex-end" gap="md" wrap="nowrap" mt="xs">
-                    <Group gap={6}>
-                      <FileButton accept="image/*" onChange={escolherImagem}>
-                        {(props) => (
-                          <Button {...props} size="xs" variant="light" leftSection={<IconUpload size={14} />}>
-                            {fm.imagemFaca ? 'Trocar imagem' : 'Anexar imagem'}
-                          </Button>
-                        )}
-                      </FileButton>
-                      {fm.imagemFaca && (
-                        <Button size="xs" variant="subtle" color="red" onClick={() => setFm({ ...fm, imagemFaca: null })}>Remover</Button>
-                      )}
-                    </Group>
-                    <MatrizFacaSelect style={{ flex: 1 }}
-                      value={fm.numeroMatriz} onChange={(v) => setFm({ ...fm, numeroMatriz: v ?? '' })} />
-                  </Group>
-    
-                  <Text size="sm" fw={500} mt="sm" mb={4}>Dimensões (mm)</Text>
-                  <Stack gap={6}>
-                    {fm.dimensoes.map((d, i) => (
-                      <Group key={i} gap="xs" wrap="nowrap" align="flex-end">
-                        <Select w={150} size="xs" data={TIPOS_DIM} value={d.tipo} allowDeselect={false}
-                          onChange={(v) => setFm({ ...fm, dimensoes: fm.dimensoes.map((x, j) => j === i ? { ...x, tipo: v || 'PRODUTO_FINAL' } : x) })} />
-                        <NumberInput w={90} size="xs" placeholder="Larg." min={0} value={d.larguraMm}
-                          onChange={(v) => setFm({ ...fm, dimensoes: fm.dimensoes.map((x, j) => j === i ? { ...x, larguraMm: typeof v === 'number' ? v : '' } : x) })} />
-                        <NumberInput w={90} size="xs" placeholder="Alt." min={0} value={d.alturaMm}
-                          onChange={(v) => setFm({ ...fm, dimensoes: fm.dimensoes.map((x, j) => j === i ? { ...x, alturaMm: typeof v === 'number' ? v : '' } : x) })} />
-                        <NumberInput w={90} size="xs" placeholder="Prof." min={0} value={d.profundidadeMm}
-                          onChange={(v) => setFm({ ...fm, dimensoes: fm.dimensoes.map((x, j) => j === i ? { ...x, profundidadeMm: typeof v === 'number' ? v : '' } : x) })} />
-                        <Button size="compact-xs" variant="subtle" color="red"
-                          onClick={() => setFm({ ...fm, dimensoes: fm.dimensoes.filter((_, j) => j !== i) })}>Remover</Button>
-                      </Group>
-                    ))}
-                    {fm.dimensoes.length < 10 && (
-                      <div>
-                        <Button size="compact-xs" variant="light"
-                          onClick={() => setFm({ ...fm, dimensoes: [...fm.dimensoes, { tipo: 'PRODUTO_FINAL', larguraMm: '', alturaMm: '', profundidadeMm: '' }] })}>
-                          + Adicionar dimensão
-                        </Button>
-                      </div>
-                    )}
-                  </Stack>
-    
-                  <Textarea mt="sm" label="Observações técnicas" autosize minRows={2} value={fm.observacoes}
-                    onChange={(e) => setFm({ ...fm, observacoes: e.currentTarget.value })} />
-    
-                  <Group justify="space-between" mt="md">
-                    <Text size="xs" c="dimmed">
-                      {fmInfo.aprovada ? 'Arte aprovada pelo cliente.' : 'Aguardando aprovação da arte pelo cliente.'}
-                    </Text>
-                    <Group gap="xs">
-                      {fmInfo.aprovada && !fmInfo.publicadaEm && fmInfo.produtoId && (
-                        <Button size="xs" color="teal" variant="light" loading={publicando} onClick={publicarFicha}>
-                          Tornar produto definitivo
-                        </Button>
-                      )}
-                      <Button size="xs" loading={salvandoFaca} onClick={() => salvarFaca(fm)}>Salvar rascunho</Button>
-                    </Group>
-                  </Group>
+                <Paper p="md" radius="md" withBorder>
+                  <Text fw={700} mb="sm">Ficha Master</Text>
+                  <FichaMasterPedidoPanel pedidoId={aberto.pedidoId} setor="PRE_IMPRESSAO" mostrarPublicacao />
                 </Paper>
                   </Stack>
             </SimpleGrid>

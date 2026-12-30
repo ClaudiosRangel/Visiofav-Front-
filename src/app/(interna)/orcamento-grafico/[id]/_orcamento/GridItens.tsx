@@ -224,6 +224,12 @@ export default function GridItens({
       render: (i) => (
         <Stack gap={2} align="flex-start">
           <Badge variant="light" color={corDoStatus(i.status)}>{i.status}</Badge>
+          {i.conferenciaCalculo === 'EM_CONFERENCIA' && (
+            <Badge variant="light" color="yellow" title={i.conferenciaInvalidada ? 'O total mudou depois da conferência: conferir de novo' : 'Pedido pelo Comercial depois do aceite do cliente'}>
+              {i.conferenciaInvalidada ? 'Conferir de novo' : 'Conferir cálculo'}
+            </Badge>
+          )}
+          {i.conferenciaCalculo === 'CONCLUIDA' && <Badge variant="light" color="green">Cálculo conferido</Badge>}
           {i.op ? (
             <Anchor component={Link} href={`/pcp/ordens-producao/${i.op.id}`} size="xs" onClick={(e) => e.stopPropagation()}>
               OP: {i.op.numero}

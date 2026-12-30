@@ -22,6 +22,10 @@ export interface ItemResumoDTO {
   /** Pedido de venda gerado do orçamento ("Ped: N"). Ausente em respostas antigas. */
   pedido?: { id: string; numero: number } | null
   temCalculo: boolean
+  /** Conferência do cálculo pedida pelo Comercial (vale para os itens do orçamento). */
+  conferenciaCalculo?: 'EM_CONFERENCIA' | 'CONCLUIDA' | null
+  /** Conferido, mas o total mudou depois (conferir de novo). */
+  conferenciaInvalidada?: boolean
 }
 
 export interface ItensResumoResposta {

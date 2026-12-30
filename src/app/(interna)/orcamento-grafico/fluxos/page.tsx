@@ -262,8 +262,9 @@ export default function FluxosPage() {
                   <Text fw={600} w={120}>{idx + 1}. {ROTULO[e.etapa]}</Text>
                   <Switch
                     label="Ativa"
-                    checked={e.ativa}
-                    disabled={e.etapa === 'COMERCIAL'}
+                    checked={e.etapa === 'PRE_IMPRESSAO' ? true : e.ativa}
+                    disabled={e.etapa === 'COMERCIAL' || e.etapa === 'PRE_IMPRESSAO'}
+                    title={e.etapa === 'PRE_IMPRESSAO' ? 'Obrigatória: toda proposta passa pela verificação da Pré-impressão.' : undefined}
                     onChange={(ev) => alterarEtapa(e.etapa, { ativa: ev.currentTarget.checked })}
                   />
                 </Group>
