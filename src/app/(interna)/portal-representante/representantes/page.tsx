@@ -280,6 +280,7 @@ export default function RepresentantesPage() {
           <Table striped highlightOnHover>
             <Table.Thead>
               <Table.Tr>
+                <Table.Th style={{ width: 80 }}>Código</Table.Th>
                 <Table.Th>Nome do Vendedor</Table.Th>
                 <Table.Th>E-mail</Table.Th>
                 <Table.Th>Status</Table.Th>
@@ -291,6 +292,7 @@ export default function RepresentantesPage() {
             <Table.Tbody>
               {items.map((rep) => (
                 <Table.Tr key={rep.id}>
+                  <Table.Td>{rep.vendedorCodigo ?? '—'}</Table.Td>
                   <Table.Td>
                     <Group gap={6}>
                       <Text size="sm" fw={500}>{rep.vendedorNome}</Text>
@@ -354,7 +356,7 @@ export default function RepresentantesPage() {
               ))}
               {!isLoading && items.length === 0 && !error && (
                 <Table.Tr>
-                  <Table.Td colSpan={6} className="text-center py-8 text-zinc-500">
+                  <Table.Td colSpan={7} className="text-center py-8 text-zinc-500">
                     Nenhum representante encontrado
                   </Table.Td>
                 </Table.Tr>

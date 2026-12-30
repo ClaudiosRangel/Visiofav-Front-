@@ -18,6 +18,7 @@ export interface Representante {
   id: string
   vendedorId: string
   vendedorNome: string
+  vendedorCodigo?: number | null
   email: string
   status: StatusRepresentante
   senhaTemporaria: boolean

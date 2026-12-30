@@ -433,7 +433,8 @@ const MODULE_MENUS: Record<string, ModuleConfig> = {
     title: 'PCP',
     entries: [
       { icon: IconHome, label: 'Dashboard', href: '/pcp/dashboard' },
-      { icon: IconClipboardCheck, label: 'Análise de Produção', href: '/pcp/analise-producao' },
+      // Análise de Produção oculta do menu a pedido do usuário. A tela continua
+      // acessível pela rota /pcp/analise-producao.
       { icon: IconInbox, label: 'Pedidos em Andamento', href: '/pcp/pedidos-andamento' },
       { icon: IconListDetails, label: 'Ordens de Produção', href: '/pcp/ordens-producao' },
       // Requisição de Corte agora é criada por botão na tela de Ordens de
