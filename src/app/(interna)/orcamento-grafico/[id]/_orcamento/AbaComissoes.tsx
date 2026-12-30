@@ -176,7 +176,12 @@ export default function AbaComissoes({ dados, carregando = false, erro, onTentar
             Agentes vindos do cadastro do cliente. A soma dos % entra nos custos de venda do preço ao recalcular os itens.
           </Text>
         </Group>
-        {editavel && (
+        {editavel && dados.podeAlterarPercentual === false && (
+          <Tooltip label="Só o responsável pelo orçamento, supervisor autorizado ou administrador altera o percentual de comissão.">
+            <Text size="xs" c="orange">Percentual protegido</Text>
+          </Tooltip>
+        )}
+        {editavel && dados.podeAlterarPercentual !== false && (
           <Group gap="xs">
             <Tooltip label="Descarta os ajustes e carrega de novo os agentes do cadastro do cliente">
               <Button size="xs" variant="default" leftSection={<IconRefresh size={14} />} onClick={recarregar} loading={salvando}>

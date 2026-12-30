@@ -68,6 +68,8 @@ export interface PedidoVenda {
   condicaoPagId?: string
   prioridade: PrioridadePedido
   origemPedido: OrigemPedido
+  /** Situação de liberação pelo Comercial: PRODUZINDO = efetivado, ainda não liberado para faturamento. */
+  situacaoLiberacao?: string | null
   numeroPedidoCliente?: string
   dataValidade?: string
   dataEntrega?: string

@@ -147,6 +147,7 @@ export default function DetalhePedidoStatusPage() {
   const [pedido, setPedido] = useState<any>(null)
   const [loading, setLoading] = useState(true)
   const [acao, setAcao] = useState(false)
+  const [pedidoVenda, setPedidoVenda] = useState<{ id: string; numero: number; status: string; situacaoLiberacao: string | null } | null>(null)
 
   const [devolverSetor, setDevolverSetor] = useState<string | null>(null)
   const [devolverMotivo, setDevolverMotivo] = useState('')
@@ -155,16 +156,18 @@ export default function DetalhePedidoStatusPage() {
   const carregar = useCallback(async () => {
     setLoading(true)
     try {
-      const [sit, tr, lt, det] = await Promise.all([
+      const [sit, tr, lt, det, pv] = await Promise.all([
         api.get(`/orcamento-grafico/pedidos-proposta/${id}/situacao`).then((r) => r.data).catch(() => null),
         api.get(`/orcamento-grafico/pedidos-proposta/${id}/transicoes`).then((r) => r.data).catch(() => null),
         api.get(`/orcamento-grafico/pedidos-proposta/${id}/linha-do-tempo`, { params: { size: 200 } }).then((r) => r.data).catch(() => null),
         api.get(`/orcamento-grafico/pedidos-proposta/${id}`).then((r) => r.data).catch(() => null),
+        api.get(`/orcamento-grafico/pedidos-proposta/${id}/pedido-venda`).then((r) => r.data).catch(() => null),
       ])
       setSituacao(sit)
       setTransicoes(tr)
       setEventos(lt?.itens ?? [])
       setPedido(det)
+      setPedidoVenda(pv?.pedidoVenda ?? null)
     } catch (err: any) {
       notifications.show({ title: 'Erro', message: err?.response?.data?.message || 'Falha ao carregar', color: 'red' })
     } finally {
@@ -187,6 +190,20 @@ export default function DetalhePedidoStatusPage() {
       setAcao(false)
     }
   }
+
+async function efetivarPedido() {
+  if (!window.confirm('Efetivar o pedido? Será criado o Pedido de Venda em Vendas, ainda não liberado para faturamento.')) return
+  setAcao(true)
+  try {
+    const { data } = await api.post(`/orcamento-grafico/pedidos-proposta/${id}/efetivar`, {})
+    notifications.show({ title: 'Pedido efetivado', message: `Pedido de Venda ${data?.numeroPedido ?? ''} criado (produzindo, ainda não liberado para faturamento).`, color: 'green' })
+    carregar()
+  } catch (err: any) {
+    notifications.show({ title: 'Não foi possível efetivar', message: err?.response?.data?.message || 'Falha ao efetivar o pedido', color: 'red' })
+  } finally {
+    setAcao(false)
+  }
+}
 
   async function solicitarConferencia() {
     setAcao(true)
@@ -269,6 +286,18 @@ export default function DetalhePedidoStatusPage() {
               </Button>
             </span>
           </Tooltip>
+          {pedido?.orcamentoStatus === 'APROVADO' && !pedidoVenda && (
+            <Button color="teal" leftSection={<IconArrowRight size={16} />} loading={acao} onClick={() => void efetivarPedido()}>
+              Efetivar pedido
+            </Button>
+          )}
+          {pedidoVenda && (
+            <Tooltip label="Abrir o Pedido de Venda em Vendas">
+              <Button variant="light" color="teal" onClick={() => router.push(`/vendas/pedidos/${pedidoVenda.id}`)}>
+                Pedido de Venda nº {pedidoVenda.numero}{pedidoVenda.situacaoLiberacao === 'PRODUZINDO' ? ' · Produzindo' : ''}
+              </Button>
+            </Tooltip>
+          )}
           {pedido?.podeSolicitarConferencia && (
             <Button color="cyan" leftSection={<IconCalculator size={16} />} loading={acao} onClick={() => void solicitarConferencia()}>
               Enviar para conferência de cálculo

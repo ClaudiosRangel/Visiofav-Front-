@@ -186,7 +186,14 @@ export default function PedidosVendaPage() {
                   <Badge variant="light" size="sm">{item.origemPedido}</Badge>
                 </Table.Td>
                 <Table.Td>
-                  <Badge color={statusColors[item.status] || 'gray'}>{item.status}</Badge>
+                  <Group gap={4} wrap="nowrap">
+                    <Badge color={statusColors[item.status] || 'gray'}>{item.status}</Badge>
+                    {item.situacaoLiberacao === 'PRODUZINDO' && (
+                      <Tooltip label="Efetivado no Comercial. Ainda não liberado para faturamento.">
+                        <Badge variant="light" color="yellow">Produzindo</Badge>
+                      </Tooltip>
+                    )}
+                  </Group>
                 </Table.Td>
                 <Table.Td>
                   <Group gap={4}>

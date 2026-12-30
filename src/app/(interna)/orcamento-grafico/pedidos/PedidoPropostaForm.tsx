@@ -707,18 +707,18 @@ export default function PedidoPropostaForm({ pedidoId }: { pedidoId?: string }) 
           ]} value={form.origem} onChange={(v) => {
             const o = (v as FormState['origem']) || 'INTERNA'
             set('origem', o)
-            if (o !== 'VENDEDOR') set('vendedorId', null)
-            if (o !== 'REPRESENTANTE') set('representanteId', null)
+            if (o !== 'VENDEDOR' && o !== 'INTERNA') set('vendedorId', null)
+            if (o !== 'REPRESENTANTE' && o !== 'INTERNA') set('representanteId', null)
           }} />
-          {form.origem === 'REPRESENTANTE' && (
-            <Select label="Representante" required searchable clearable
+          {(form.origem === 'REPRESENTANTE' || form.origem === 'INTERNA') && (
+            <Select label="Representante" required={form.origem === 'REPRESENTANTE'} searchable clearable
               placeholder={representantes.length ? 'Selecione o representante' : 'Nenhum representante ativo'}
               nothingFoundMessage="Nenhum representante encontrado"
               data={representantes} value={form.representanteId ?? null}
               onChange={(v) => set('representanteId', v)} />
           )}
-          {form.origem === 'VENDEDOR' && (
-            <Select label="Vendedor" required searchable clearable
+          {(form.origem === 'VENDEDOR' || form.origem === 'INTERNA') && (
+            <Select label="Vendedor" required={form.origem === 'VENDEDOR'} searchable clearable
               placeholder={vendedores.length ? 'Selecione o vendedor' : 'Nenhum vendedor cadastrado'}
               nothingFoundMessage="Nenhum vendedor encontrado"
               data={vendedores} value={form.vendedorId ?? null}

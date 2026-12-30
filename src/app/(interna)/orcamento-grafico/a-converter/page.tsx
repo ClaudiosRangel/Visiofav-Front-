@@ -91,8 +91,15 @@ export default function OrcamentosAConverterPage() {
   async function converter(orcamentoId: string, desconto?: number) {
     setConvertendo(orcamentoId)
     try {
+      // O orçamento não converte mais: o pedido é efetivado no Pedido/Proposta ligado a ele.
+      const { data: vinc } = await api.get(`/orcamento-grafico/comercial/orcamentos/${orcamentoId}/proposta`)
+      const propostaId: string | undefined = vinc?.proposta?.id
+      if (!propostaId) {
+        notifications.show({ title: 'Sem proposta', message: 'Este orçamento ainda não virou proposta. Abra o orçamento e use "Transformar em proposta".', color: 'orange', autoClose: 9000 })
+        return
+      }
       const { data } = await api.post(
-        `/orcamento-grafico/${orcamentoId}/converter`,
+        `/orcamento-grafico/pedidos-proposta/${propostaId}/efetivar`,
         desconto && desconto > 0 ? { descontoPercent: desconto } : {},
       )
       notifications.show({

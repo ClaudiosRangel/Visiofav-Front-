@@ -5,7 +5,7 @@
  *  - "Visualizar Proposta" (ver PDF; enviar ao cliente ou ao representante);
  *  - "Ações" (copiar versão, reaproveitar cálculo, relatório, Ficha Master, solicitação de origem,
  *    amostras, localizar cálculo);
- *  - o passo do status em destaque (Enviar Proposta / Recusar + Aprovar / Converter em pedido).
+ *  - o passo do status em destaque (Enviar Proposta / Recusar + Aprovar) e "Transformar em proposta" (rascunho).
  * Depois de qualquer mudança de estado chama `onRecarregar`.
  */
 
@@ -16,13 +16,14 @@ import {
 } from '@mantine/core'
 import {
   IconCheck, IconChevronDown, IconClipboardText, IconCopy, IconDotsVertical, IconFileText, IconPhoto, IconRepeat,
-  IconSearch, IconSend, IconShoppingCartPlus, IconX,
+  IconSearch, IconSend, IconX,
 } from '@tabler/icons-react'
 import { notifications } from '@mantine/notifications'
 
 import { api } from '@/lib/api'
 import MenuPropostaComercial from '@/components/comercial/MenuPropostaComercial'
 import PedidoOrigemDrawer from '@/components/comercial/PedidoOrigemDrawer'
+import TransformarEmPropostaBotao from '@/components/comercial/TransformarEmPropostaBotao'
 
 import AmostrasModal from '../AmostrasModal'
 import PreviewFichaMaster from './PreviewFichaMaster'
@@ -192,29 +193,6 @@ export default function AcoesOrcamento({ orcamento, onRecarregar, onLocalizarCal
     }
   }
 
-  const handleConverter = async () => {
-    setActionLoading(true)
-    try {
-      const { data } = await api.post(`/orcamento-grafico/${id}/converter`)
-      notifications.show({
-        title: 'Convertido em pedido',
-        message: `Pedido ${data?.numeroPedido ?? ''} gerado com ${data?.itensCriados ?? 0} item(ns).`,
-        color: 'green',
-      })
-      await carregar()
-    } catch (err: any) {
-      const code = err?.response?.data?.code
-      const msg =
-        code === 'AMOSTRA_PENDENTE' ? 'Amostra exigida e ainda não aprovada. Aprove a amostra antes de converter.'
-        : code === 'MARGEM_PENDENTE' ? 'Desconto acima da alçada — aprovação necessária.'
-        : code === 'JA_CONVERTIDO' ? 'Este orçamento já foi convertido em pedido.'
-        : err?.response?.data?.message || 'Falha ao converter'
-      notifications.show({ title: 'Não foi possível converter', message: msg, color: 'red' })
-    } finally {
-      setActionLoading(false)
-    }
-  }
-
   return (
     <>
       <MenuPropostaComercial orcamentoId={id} />
@@ -254,13 +232,10 @@ export default function AcoesOrcamento({ orcamento, onRecarregar, onLocalizarCal
           </Button>
         </>
       )}
-      {orcamento.status === 'APROVADO' && (
-        <Button color="teal" leftSection={<IconShoppingCartPlus size={16} />} onClick={handleConverter} loading={actionLoading}>
-          Converter em pedido
-        </Button>
-      )}
+      {/* O orçamento não converte em pedido: vira proposta (rascunho) e o pedido é efetivado em Pedidos/Propostas. */}
+      <TransformarEmPropostaBotao orcamentoId={id} status={orcamento.status} onFeito={carregar} />
       {orcamento.status === 'CONVERTIDO' && (
-        <Badge color="teal" variant="light" size="lg">Convertido em pedido</Badge>
+        <Badge color="teal" variant="light" size="lg">Pedido efetivado</Badge>
       )}
 
       <PreviewFichaMaster orcamentoId={id} aberto={fichaOpen} onFechar={() => setFichaOpen(false)} />

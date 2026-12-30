@@ -89,6 +89,8 @@ export interface ComissaoTiragemDTO {
 export interface ComissoesDTO {
   linhas: ComissaoLinhaDTO[]
   percentualTotal?: number
+  /** false quando o usuário não pode alterar o percentual (só o responsável pelo orçamento, supervisor autorizado ou admin). */
+  podeAlterarPercentual?: boolean
   tiragens?: ComissaoTiragemDTO[]
 }
 
