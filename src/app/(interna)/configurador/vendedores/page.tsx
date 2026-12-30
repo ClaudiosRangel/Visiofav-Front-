@@ -34,6 +34,7 @@ import { useModuloGuard } from '@/hooks/useModuloGuard'
 
 interface Vendedor {
   id: string
+  codigo: number | null
   nome: string
   cpf: string
   comissao: number | string
@@ -51,6 +52,7 @@ const schema = z.object({
   nome: z.string().min(1, 'Nome é obrigatório').max(150, 'Máximo 150 caracteres'),
   cpf: z.string().min(1, 'CPF é obrigatório'),
   comissao: z.number({ required_error: 'Comissão é obrigatória' }).min(0, 'Mínimo 0').max(100, 'Máximo 100'),
+  codigo: z.number().int('Código inteiro').positive('Código maior que zero').nullable(),
 })
 
 type FormValues = z.infer<typeof schema>
@@ -109,7 +111,7 @@ export default function VendedoresPage() {
 
   function handleNew() {
     setEditItem(null)
-    reset({ nome: '', cpf: '', comissao: 0 })
+    reset({ nome: '', cpf: '', comissao: 0, codigo: null })
     setModalOpen(true)
   }
 
@@ -119,6 +121,7 @@ export default function VendedoresPage() {
       nome: item.nome,
       cpf: item.cpf,
       comissao: Number(item.comissao),
+      codigo: item.codigo ?? null,
     })
     setModalOpen(true)
   }
@@ -167,7 +170,7 @@ export default function VendedoresPage() {
         <Group justify="space-between" mb="md">
           <Group>
             <TextInput
-              placeholder="Pesquisar por nome..."
+              placeholder="Pesquisar por nome ou código..."
               leftSection={<IconSearch size={16} />}
               value={search}
               onChange={(e) => { setSearch(e.currentTarget.value); setPage(1) }}
@@ -198,6 +201,7 @@ export default function VendedoresPage() {
         <Table striped highlightOnHover>
           <Table.Thead>
             <Table.Tr>
+              <Table.Th className="w-20">Código</Table.Th>
               <Table.Th>Nome</Table.Th>
               <Table.Th>CPF</Table.Th>
               <Table.Th>Comissão (%)</Table.Th>
@@ -208,6 +212,7 @@ export default function VendedoresPage() {
           <Table.Tbody>
             {items.map((item) => (
               <Table.Tr key={item.id}>
+                <Table.Td>{item.codigo ?? '—'}</Table.Td>
                 <Table.Td>{item.nome}</Table.Td>
                 <Table.Td className="text-sm text-zinc-500">{item.cpf}</Table.Td>
                 <Table.Td>{Number(item.comissao).toFixed(2)}</Table.Td>
@@ -236,7 +241,7 @@ export default function VendedoresPage() {
             ))}
             {!isLoading && items.length === 0 && (
               <Table.Tr>
-                <Table.Td colSpan={5} className="text-center py-8 text-zinc-500">
+                <Table.Td colSpan={6} className="text-center py-8 text-zinc-500">
                   Nenhum vendedor encontrado
                 </Table.Td>
               </Table.Tr>
@@ -262,6 +267,22 @@ export default function VendedoresPage() {
         <form onSubmit={handleSubmit(onSubmit)}>
           {/* MAIN FIELDS - Always visible at top */}
           <div className="flex flex-col gap-4 mb-4">
+            <Controller
+              name="codigo"
+              control={control}
+              render={({ field }) => (
+                <NumberInput
+                  label="Código"
+                  description="Mesmo código do representante no sistema anterior, para ligar clientes e itens."
+                  error={errors.codigo?.message}
+                  min={1}
+                  allowDecimal={false}
+                  className="max-w-xs"
+                  value={field.value ?? ''}
+                  onChange={(val) => field.onChange(val === '' || val == null ? null : Number(val))}
+                />
+              )}
+            />
             <Controller
               name="nome"
               control={control}
