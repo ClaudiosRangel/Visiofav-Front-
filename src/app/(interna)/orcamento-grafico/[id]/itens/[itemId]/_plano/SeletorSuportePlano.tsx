@@ -104,6 +104,8 @@ export default function SeletorSuportePlano({
   const [termo, setTermo] = useState('')
   const [debounced] = useDebouncedValue(termo, 300)
   const [opcoes, setOpcoes] = useState<OpcaoSuporte[]>([])
+  // Papéis fora das famílias do tipo de plano: aparecem num grupo à parte e podem ser escolhidos (só aviso).
+  const [outros, setOutros] = useState<OpcaoSuporte[]>([])
   const [carregando, setCarregando] = useState(false)
   // Por que a busca não achou nada (cadastro sem preço, tipo errado ou fora das famílias do tipo de plano).
   const [motivo, setMotivo] = useState<string | null>(null)
@@ -147,8 +149,10 @@ export default function SeletorSuportePlano({
     const pedidos = restringe
       ? familias.slice(0, 20).map((suporteId) => api.get('/orcamento-grafico/precos-mp', { params: { ...base, suporteId } }))
       : [api.get('/orcamento-grafico/precos-mp', { params: base })]
-    Promise.all(pedidos)
-      .then((respostas) => {
+    // Com restrição e busca digitada, traz também os papéis de qualquer família (grupo "Outros papéis").
+    const pedidoOutros = restringe && t.length >= 2 ? api.get('/orcamento-grafico/precos-mp', { params: base }) : null
+    Promise.all([Promise.all(pedidos), pedidoOutros ?? Promise.resolve(null)])
+      .then(([respostas, respOutros]) => {
         if (cancelado) return
         const vistos = new Set<string>()
         const lista: OpcaoSuporte[] = []
@@ -161,12 +165,24 @@ export default function SeletorSuportePlano({
           }
         }
         lista.sort((a, b) => a.label.localeCompare(b.label, 'pt-BR'))
+        const fora: OpcaoSuporte[] = []
+        if (respOutros) {
+          const data = respOutros.data
+          const itens: PapelApi[] = Array.isArray(data?.data) ? data.data : Array.isArray(data) ? data : []
+          for (const p of itens) {
+            if (typeof p?.id !== 'string' || vistos.has(p.id)) continue
+            vistos.add(p.id)
+            fora.push({ value: p.id, label: rotuloPapel(p) })
+          }
+          fora.sort((a, b) => a.label.localeCompare(b.label, 'pt-BR'))
+        }
         setOpcoes(lista)
+        setOutros(fora)
         setMotivo(null)
-        if (lista.length === 0 && t.length >= 2) void diagnosticarBusca(t, restringe, () => cancelado, setMotivo)
+        if (lista.length === 0 && fora.length === 0 && t.length >= 2) void diagnosticarBusca(t, restringe, () => cancelado, setMotivo)
       })
       .catch(() => {
-        if (!cancelado) setOpcoes([])
+        if (!cancelado) { setOpcoes([]); setOutros([]) }
       })
       .finally(() => {
         if (!cancelado) setCarregando(false)
@@ -176,12 +192,21 @@ export default function SeletorSuportePlano({
     }
   }, [debounced, restringe, familias, modo])
 
+  // Lista plana (para achar o nome escolhido) e lista em grupos (para a tela).
+  const todas = useMemo(() => {
+    const base = [...opcoes, ...outros]
+    return value && !base.some((o) => o.value === value) ? [{ value, label: nomeAtual || 'Suporte selecionado' }, ...base] : base
+  }, [opcoes, outros, value, nomeAtual])
   const dados = useMemo(() => {
-    if (value && !opcoes.some((o) => o.value === value)) {
-      return [{ value, label: nomeAtual || 'Suporte selecionado' }, ...opcoes]
-    }
-    return opcoes
-  }, [opcoes, value, nomeAtual])
+    const atual = value && ![...opcoes, ...outros].some((o) => o.value === value) ? [{ value, label: nomeAtual || 'Suporte selecionado' }] : []
+    if (!outros.length) return [...atual, ...opcoes]
+    return [
+      ...(atual.length ? [{ group: 'Selecionado', items: atual }] : []),
+      ...(opcoes.length ? [{ group: 'Do catálogo deste tipo de plano', items: opcoes }] : []),
+      { group: 'Outros papéis (fora do catálogo do tipo de plano)', items: outros },
+    ]
+  }, [opcoes, outros, value, nomeAtual])
+  const escolhidoForaDoCatalogo = !!value && outros.some((o) => o.value === value)
 
   return (
     <Select
@@ -191,19 +216,19 @@ export default function SeletorSuportePlano({
       clearable
       data={dados}
       value={value}
-      onChange={(id) => onChange(id, id ? (dados.find((o) => o.value === id)?.label.split(' · ')[0] ?? null) : null)}
+      onChange={(id) => onChange(id, id ? (todas.find((o) => o.value === id)?.label.split(' · ')[0] ?? null) : null)}
       onSearchChange={setTermo}
       nothingFoundMessage={carregando ? 'Carregando…' : (motivo ?? 'Nenhum papel com preço encontrado')}
       filter={({ options, search }) => {
         // Por palavras, igual à busca do servidor: "stora 276" acha "Stora Enzo Bobina 276".
         const palavras = search.trim().toLowerCase().split(/\s+/).filter(Boolean)
         if (!palavras.length) return options
-        return options.filter((o) => {
-          if (!('label' in o)) return true
-          const l = o.label.toLowerCase()
-          return palavras.every((p) => l.includes(p))
-        })
+        const casa = (l: string) => palavras.every((p) => l.toLowerCase().includes(p))
+        return options
+          .map((o) => ('group' in o ? { ...o, items: o.items.filter((i) => casa(i.label)) } : o))
+          .filter((o) => ('group' in o ? o.items.length > 0 : casa(o.label)))
       }}
+      description={escolhidoForaDoCatalogo ? 'Papel fora do catálogo deste tipo de plano. Confira se está correto.' : undefined}
       error={error}
       disabled={disabled}
       required={required}
