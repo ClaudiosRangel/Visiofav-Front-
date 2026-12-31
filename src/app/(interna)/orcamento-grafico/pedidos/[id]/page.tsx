@@ -10,10 +10,11 @@ import { useCallback, useEffect, useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import {
   Title, Stack, Group, Paper, Text, Badge, Button, Loader, Center, Timeline,
-  Select, Textarea, Modal, Tooltip, Alert, Tabs, Menu, ActionIcon, Stepper, PasswordInput,
+  Select, Textarea, Modal, Tooltip, Alert, Tabs, Menu, ActionIcon, Stepper,
 } from '@mantine/core'
 import PedidoPropostaForm from '../PedidoPropostaForm'
 import PreImpressaoCard from '@/components/comercial/PreImpressaoCard'
+import LiberacaoEntregasModal from '@/components/comercial/LiberacaoEntregasModal'
 import AlteracaoRepBanner from '@/components/comercial/AlteracaoRepBanner'
 import { BotaoChatDocumento } from '@/components/comercial/PainelChatRepresentante'
 import FluxoPedidoBanner from '@/components/comercial/FluxoPedidoBanner'
@@ -154,7 +155,6 @@ export default function DetalhePedidoStatusPage() {
   const [devolverMotivo, setDevolverMotivo] = useState('')
   const [modalDevolver, setModalDevolver] = useState(false)
   const [modalLiberar, setModalLiberar] = useState(false)
-  const [senhaLiberar, setSenhaLiberar] = useState('')
 
   const carregar = useCallback(async () => {
     setLoading(true)
@@ -193,26 +193,6 @@ export default function DetalhePedidoStatusPage() {
       setAcao(false)
     }
   }
-
-async function liberarPcp() {
-  setAcao(true)
-  try {
-    const { data } = await api.post(`/orcamento-grafico/pedidos-proposta/${id}/liberar`, { senha: senhaLiberar || undefined })
-    const ops = (data?.opsEmitidas ?? []).filter((o: any) => o.status === 'ok').map((o: any) => o.numero)
-    notifications.show({ title: 'Liberado para o PCP', message: ops.length ? `OP(s) gerada(s): ${ops.join(', ')}.` : 'Liberado. Nenhuma OP nova foi gerada.', color: 'green' })
-    setModalLiberar(false)
-    setSenhaLiberar('')
-    carregar()
-  } catch (err: any) {
-    const d = err?.response?.data
-    const msg = d?.code === 'FASES_PENDENTES'
-      ? (d?.fasesPendentes ?? []).map((f: any) => `• ${f.motivo}`).join('\n')
-      : d?.message || 'Falha ao liberar para o PCP'
-    notifications.show({ title: 'Não foi possível liberar', message: msg, color: 'red', autoClose: 9000 })
-  } finally {
-    setAcao(false)
-  }
-}
 
 async function efetivarPedido() {
   if (!window.confirm('Efetivar o pedido? Será criado o Pedido de Venda em Vendas, ainda não liberado para faturamento.')) return
@@ -311,13 +291,22 @@ async function efetivarPedido() {
             </span>
           </Tooltip>
           {!pedido?.liberadoPcpEm && (pedido?.orcamentoStatus === 'APROVADO' || pedido?.orcamentoStatus === 'CONVERTIDO') && (
-            <Tooltip label="Gera as OPs dos itens e libera o PCP. É diferente de efetivar a venda.">
-              <Button color="indigo" leftSection={<IconArrowRight size={16} />} loading={acao} onClick={() => { setSenhaLiberar(''); setModalLiberar(true) }}>
+            <Tooltip label="Gera a OP com toda a programação ou só com as entregas escolhidas. É diferente de efetivar a venda.">
+              <Button color="indigo" leftSection={<IconArrowRight size={16} />} loading={acao} onClick={() => setModalLiberar(true)}>
                 Liberar para PCP
               </Button>
             </Tooltip>
           )}
-          {pedido?.liberadoPcpEm && <Badge color="indigo" variant="light" size="lg">Liberado para o PCP</Badge>}
+          {pedido?.liberadoPcpEm && (
+            <>
+              <Badge color="indigo" variant="light" size="lg">Liberado para o PCP</Badge>
+              <Tooltip label="Liberar mais entregas para o PCP ou liberar para o Faturamento.">
+                <Button variant="light" color="indigo" leftSection={<IconArrowRight size={16} />} onClick={() => setModalLiberar(true)}>
+                  Liberar entregas
+                </Button>
+              </Tooltip>
+            </>
+          )}
           {pedido?.orcamentoStatus === 'APROVADO' && !pedidoVenda && (
             <Button color="teal" leftSection={<IconArrowRight size={16} />} loading={acao} onClick={() => void efetivarPedido()}>
               Efetivar pedido
@@ -494,16 +483,7 @@ async function efetivarPedido() {
         </Tabs.Panel>
       </Tabs>
 
-      <Modal opened={modalLiberar} onClose={() => setModalLiberar(false)} title="Liberar para o PCP" centered>
-        <Stack gap="sm">
-          <Text size="sm">Gera as OPs dos itens do orçamento e libera o PCP para acompanhar a produção. A venda é efetivada à parte.</Text>
-          <PasswordInput label="Sua senha (assinatura)" description="Exigida quando a empresa pede assinatura na liberação." value={senhaLiberar} onChange={(e) => setSenhaLiberar(e.currentTarget.value)} />
-          <Group justify="flex-end">
-            <Button variant="default" onClick={() => setModalLiberar(false)}>Cancelar</Button>
-            <Button color="indigo" loading={acao} onClick={() => void liberarPcp()}>Liberar</Button>
-          </Group>
-        </Stack>
-      </Modal>
+      <LiberacaoEntregasModal pedidoId={id} aberto={modalLiberar} onFechar={() => setModalLiberar(false)} onLiberado={() => carregar()} />
       <Modal opened={modalDevolver} onClose={() => setModalDevolver(false)} title="Devolver para setor" centered>
         <Stack gap="md">
           <Select

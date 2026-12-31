@@ -28,6 +28,7 @@ interface PermissoesComercial {
   podeEditarProposta?: boolean
   podeConferirCalculo?: boolean
   podeAlterarComissao?: boolean
+  podeLiberarSemEstoque?: boolean
 }
 interface UsuarioPerm {
   usuarioId: string
@@ -52,6 +53,7 @@ const ACOES: Array<{ chave: keyof PermissoesComercial; label: string }> = [
   { chave: 'podeEditarProposta', label: 'Editar proposta (PDF)' },
   { chave: 'podeConferirCalculo', label: 'Conferir cálculo (orçamentista)' },
   { chave: 'podeAlterarComissao', label: 'Alterar percentual de comissão' },
+  { chave: 'podeLiberarSemEstoque', label: 'Liberar para faturar além do produzido (com PIN)' },
 ]
 
 export default function PermissoesComercialPage() {
