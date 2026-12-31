@@ -19,6 +19,7 @@ import MateriaisPedidoPanel from '@/components/comercial/MateriaisPedidoPanel'
 import ItensOpPedido from '@/components/pcp/ItensOpPedido'
 import AjusteProducaoPanel from '@/components/pcp/AjusteProducaoPanel'
 import VariacoesProducaoPanel from '@/components/pcp/VariacoesProducaoPanel'
+import PreImpressaoAcompanhamento, { type PreImpressaoDetalhe } from '@/components/pcp/PreImpressaoAcompanhamento'
 
 interface Linha {
   id: string
@@ -48,6 +49,7 @@ interface Observacao { id: string; texto: string; criadoEm: string; autor: strin
 interface Detalhe extends Linha {
   orcamento: { id: string; numero: number | null; status: string; valor: number | null } | null
   observacoes: Observacao[]
+  preImpressao?: PreImpressaoDetalhe
   eventos: Array<{ id: string; tipoEvento: string | null; setorOrigem: string | null; setorDestino: string | null; motivo: string | null; criadoEm: string }>
 }
 
@@ -261,6 +263,7 @@ export default function PedidosAndamentoPage() {
                 <Tabs.Tab value="op">Gerar OP</Tabs.Tab>
                 <Tabs.Tab value="variacoes">Variações</Tabs.Tab>
                 <Tabs.Tab value="ajuste">Ajuste de produção</Tabs.Tab>
+                <Tabs.Tab value="pre">Pré-impressão</Tabs.Tab>
                 <Tabs.Tab value="ficha">Ficha Master</Tabs.Tab>
                 <Tabs.Tab value="materiais">Imagens e envios</Tabs.Tab>
                 <Tabs.Tab value="obs">Observações ({detalhe.observacoes.length})</Tabs.Tab>
@@ -292,6 +295,9 @@ export default function PedidosAndamentoPage() {
               </Tabs.Panel>
               <Tabs.Panel value="ajuste">
                 <AjusteProducaoPanel pedidoId={detalhe.id} onMudou={() => { void carregar(); void abrir(detalhe.id) }} />
+              </Tabs.Panel>
+              <Tabs.Panel value="pre">
+                <PreImpressaoAcompanhamento dados={detalhe.preImpressao} />
               </Tabs.Panel>
               <Tabs.Panel value="ficha">
                 <FichaMasterPedidoPanel
