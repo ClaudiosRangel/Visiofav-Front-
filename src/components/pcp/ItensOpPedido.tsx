@@ -19,6 +19,7 @@ interface ItemPedido {
   pendencias: string[]
   op: { id: string; numero: number; status: string } | null
   variacao?: boolean
+  versaoProducao?: boolean
   precisaCalcular?: boolean
 }
 
@@ -63,7 +64,7 @@ export default function ItensOpPedido({ pedidoId, onMudou }: { pedidoId: string;
         <Paper key={i.itemId} withBorder p="sm" radius="md">
           <Group justify="space-between" wrap="nowrap">
             <div style={{ minWidth: 0 }}>
-              <Text fw={600} size="sm" truncate="end">{i.variacao ? 'Variação' : 'Item'} {i.sequencia}{i.descricao ? ` · ${i.descricao}` : ''}</Text>
+              <Text fw={600} size="sm" truncate="end">{i.variacao ? 'Variação' : i.versaoProducao ? 'Item (versão de produção)' : 'Item'} {i.sequencia}{i.descricao ? ` · ${i.descricao}` : ''}</Text>
               <Text size="xs" c="dimmed">{i.quantidade.toLocaleString('pt-BR')} un</Text>
             </div>
             <Group gap="xs" wrap="nowrap">

@@ -16,6 +16,8 @@ interface Linha {
   valorVenda: number; custoProducaoOrcado: number; transformacaoOrcada: number | null; transformacaoRealEstimada: number
   horasReaisEstimadas: number; desvioTransformacaoPerc: number | null
   margemOrcadaPerc: number | null; margemRealizadaEstimadaPerc: number | null; semaforo: Semaforo; avisos: string[]
+  custoAjustado: number; temVersaoProducao: boolean; margemAjustadaPerc: number | null
+  lucroOrcado: number; lucroAjustado: number; lucroRealizadoEstimado: number | null
 }
 interface ProducaoOrcado {
   linhas: Linha[]
@@ -39,8 +41,8 @@ export default function GerencialProducaoOrcadoPage() {
     if (!dados) return
     baixarCsv(
       `gerencial-producao-orcado-${periodoCtl.periodo.inicio}`,
-      ['Orçamento', 'Cliente', 'Produto', 'OPs', 'Qtd orçada', 'Qtd produzida', 'Qtd rejeitada', 'Perda %', 'Valor venda', 'Custo produção orçado', 'Transformação orçada', 'Transformação real (est.)', 'Horas (est.)', 'Desvio %', 'Margem orçada %', 'Margem realizada (est.) %', 'Avisos'],
-      dados.linhas.map((l) => [l.orcamentoNumero, l.cliente, l.produto, l.ops.join(' '), l.quantidadeOrcada, l.quantidadeProduzida, l.quantidadeRejeitada, l.perdaPerc ?? '', l.valorVenda, l.custoProducaoOrcado, l.transformacaoOrcada ?? '', l.transformacaoRealEstimada, l.horasReaisEstimadas, l.desvioTransformacaoPerc ?? '', l.margemOrcadaPerc ?? '', l.margemRealizadaEstimadaPerc ?? '', l.avisos.join(' | ')]),
+      ['Orçamento', 'Cliente', 'Produto', 'OPs', 'Qtd orçada', 'Qtd produzida', 'Qtd rejeitada', 'Perda %', 'Valor venda', 'Custo produção orçado', 'Transformação orçada', 'Transformação real (est.)', 'Horas (est.)', 'Desvio %', 'Margem orçada %', 'Margem realizada (est.) %', 'Custo ajustado', 'Margem ajustada %', 'Lucro orçado', 'Lucro ajustado', 'Lucro realizado (est.)', 'Avisos'],
+      dados.linhas.map((l) => [l.orcamentoNumero, l.cliente, l.produto, l.ops.join(' '), l.quantidadeOrcada, l.quantidadeProduzida, l.quantidadeRejeitada, l.perdaPerc ?? '', l.valorVenda, l.custoProducaoOrcado, l.transformacaoOrcada ?? '', l.transformacaoRealEstimada, l.horasReaisEstimadas, l.desvioTransformacaoPerc ?? '', l.margemOrcadaPerc ?? '', l.margemRealizadaEstimadaPerc ?? '', l.custoAjustado, l.margemAjustadaPerc ?? '', l.lucroOrcado, l.lucroAjustado, l.lucroRealizadoEstimado ?? '', l.avisos.join(' | ')]),
     )
   }
 
@@ -60,7 +62,7 @@ export default function GerencialProducaoOrcadoPage() {
       {carregando && !dados ? <Carregando /> : erro ? <ErroCarga mensagem={erro} aoTentar={recarregar} /> : dados && r ? (
         <>
           <Alert variant="light" color="blue" icon={<IconInfoCircle size={16} />}>
-            <Text size="sm">{dados.aviso} Base: OPs concluídas no período ligadas a um orçamento pelo pedido de venda.</Text>
+            <Text size="sm">{dados.aviso} Base: OPs concluídas no período ligadas a um orçamento (pelo item do orçamento, pela versão de produção ou pelo pedido de venda).</Text>
           </Alert>
 
           <SimpleGrid cols={{ base: 1, xs: 2, md: 3, lg: 6 }} spacing="md">
@@ -103,16 +105,17 @@ export default function GerencialProducaoOrcadoPage() {
             )}
           </CartaoSecao>
 
-          <CartaoSecao titulo="Orçado × realizado por orçamento">
+          <CartaoSecao titulo="Orçado × ajustado × realizado por orçamento" descricao="Lucro = valor de venda − custo. Ajustado = versão de produção (modo produção); sem versão, igual ao orçado.">
             {dados.linhas.length === 0 ? <Vazio texto="Nenhuma OP concluída com orçamento vinculado no período." /> : (
-              <Table.ScrollContainer minWidth={1100}>
+              <Table.ScrollContainer minWidth={1500}>
                 <Table striped highlightOnHover verticalSpacing={6}>
                   <Table.Thead>
                     <Table.Tr>
                       <Table.Th>Orçamento</Table.Th><Table.Th>Cliente</Table.Th><Table.Th>OPs</Table.Th>
                       <Table.Th ta="right">Qtd orçada</Table.Th><Table.Th ta="right">Produzida</Table.Th><Table.Th ta="right">Perda</Table.Th>
                       <Table.Th ta="right">Transf. orçada</Table.Th><Table.Th ta="right">Transf. real (est.)</Table.Th><Table.Th ta="right">Desvio</Table.Th>
-                      <Table.Th ta="right">Margem orçada</Table.Th><Table.Th ta="right">Margem real (est.)</Table.Th>
+                      <Table.Th ta="right">Margem orçada</Table.Th><Table.Th ta="right">Margem ajustada</Table.Th><Table.Th ta="right">Margem real (est.)</Table.Th>
+                      <Table.Th ta="right">Lucro orçado</Table.Th><Table.Th ta="right">Lucro ajustado</Table.Th><Table.Th ta="right">Lucro real (est.)</Table.Th>
                     </Table.Tr>
                   </Table.Thead>
                   <Table.Tbody>
@@ -134,16 +137,22 @@ export default function GerencialProducaoOrcadoPage() {
                           <Badge variant="light" color={COR_SEMAFORO[l.semaforo]}>{perc(l.desvioTransformacaoPerc)}</Badge>
                         </Table.Td>
                         <Table.Td ta="right">{perc(l.margemOrcadaPerc)}</Table.Td>
+                        <Table.Td ta="right" c={l.temVersaoProducao ? ((l.margemAjustadaPerc ?? 0) < (l.margemOrcadaPerc ?? 0) ? 'red' : 'teal') : undefined}>
+                          {perc(l.margemAjustadaPerc)}{l.temVersaoProducao ? '' : ' ='}
+                        </Table.Td>
                         <Table.Td ta="right" c={(l.margemRealizadaEstimadaPerc ?? 0) < (l.margemOrcadaPerc ?? 0) ? 'red' : 'teal'}>
                           {perc(l.margemRealizadaEstimadaPerc)}
                         </Table.Td>
+                        <Table.Td ta="right">{brl(l.lucroOrcado)}</Table.Td>
+                        <Table.Td ta="right" c={l.lucroAjustado < 0 ? 'red' : undefined}>{brl(l.lucroAjustado)}</Table.Td>
+                        <Table.Td ta="right" c={(l.lucroRealizadoEstimado ?? 0) < 0 ? 'red' : undefined}>{l.lucroRealizadoEstimado == null ? '—' : brl(l.lucroRealizadoEstimado)}</Table.Td>
                       </Table.Tr>
                     ))}
                   </Table.Tbody>
                 </Table>
               </Table.ScrollContainer>
             )}
-            <Group mt="xs"><Text size="xs" c="dimmed">* Estimativa parcial: passe o mouse para ver o motivo.</Text></Group>
+            <Group mt="xs"><Text size="xs" c="dimmed">* Estimativa parcial: passe o mouse para ver o motivo. &quot;=&quot; na margem ajustada: sem versão de produção (igual ao orçado).</Text></Group>
           </CartaoSecao>
         </>
       ) : null}

@@ -9,7 +9,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
   Alert, Badge, Button, Center, Drawer, Group, Loader, Pagination, Paper, Select, SimpleGrid, Stack, Table,
-  Tabs, Text, TextInput, Textarea, Title,
+  Tabs, Text, TextInput, Textarea, Title, Accordion,
 } from '@mantine/core'
 import { notifications } from '@mantine/notifications'
 import { IconExternalLink, IconRefresh, IconSearch } from '@tabler/icons-react'
@@ -17,7 +17,7 @@ import { api } from '@/lib/api'
 import FichaMasterPedidoPanel from '@/components/comercial/FichaMasterPedidoPanel'
 import MateriaisPedidoPanel from '@/components/comercial/MateriaisPedidoPanel'
 import ItensOpPedido from '@/components/pcp/ItensOpPedido'
-import AjusteProducaoPanel from '@/components/pcp/AjusteProducaoPanel'
+import ModoProducaoPanel from '@/components/pcp/ModoProducaoPanel'
 import VariacoesProducaoPanel from '@/components/pcp/VariacoesProducaoPanel'
 import PreImpressaoAcompanhamento, { type PreImpressaoDetalhe } from '@/components/pcp/PreImpressaoAcompanhamento'
 
@@ -261,8 +261,7 @@ export default function PedidosAndamentoPage() {
               <Tabs.List mb="md">
                 <Tabs.Tab value="resumo">Resumo</Tabs.Tab>
                 <Tabs.Tab value="op">Gerar OP</Tabs.Tab>
-                <Tabs.Tab value="variacoes">Variações</Tabs.Tab>
-                <Tabs.Tab value="ajuste">Ajuste de produção</Tabs.Tab>
+                <Tabs.Tab value="producao">Orçamento de produção</Tabs.Tab>
                 <Tabs.Tab value="pre">Pré-impressão</Tabs.Tab>
                 <Tabs.Tab value="ficha">Ficha Master</Tabs.Tab>
                 <Tabs.Tab value="materiais">Imagens e envios</Tabs.Tab>
@@ -290,11 +289,16 @@ export default function PedidosAndamentoPage() {
                 <ItensOpPedido pedidoId={detalhe.id} onMudou={() => { void carregar(); void abrir(detalhe.id) }} />
               </Tabs.Panel>
 
-              <Tabs.Panel value="variacoes">
-                <VariacoesProducaoPanel pedidoId={detalhe.id} onMudou={() => { void carregar(); void abrir(detalhe.id) }} />
-              </Tabs.Panel>
-              <Tabs.Panel value="ajuste">
-                <AjusteProducaoPanel pedidoId={detalhe.id} onMudou={() => { void carregar(); void abrir(detalhe.id) }} />
+              <Tabs.Panel value="producao">
+                <ModoProducaoPanel pedidoId={detalhe.id} onMudou={() => { void carregar(); void abrir(detalhe.id) }} />
+                <Accordion variant="contained" mt="md">
+                  <Accordion.Item value="variacoes">
+                    <Accordion.Control>Variações (outra quantidade, outro acabado ou plano, cada uma com a sua OP)</Accordion.Control>
+                    <Accordion.Panel>
+                      <VariacoesProducaoPanel pedidoId={detalhe.id} onMudou={() => { void carregar(); void abrir(detalhe.id) }} />
+                    </Accordion.Panel>
+                  </Accordion.Item>
+                </Accordion>
               </Tabs.Panel>
               <Tabs.Panel value="pre">
                 <PreImpressaoAcompanhamento dados={detalhe.preImpressao} />
