@@ -195,9 +195,14 @@ export default function SeletorSuportePlano({
       onSearchChange={setTermo}
       nothingFoundMessage={carregando ? 'Carregando…' : (motivo ?? 'Nenhum papel com preço encontrado')}
       filter={({ options, search }) => {
-        const s = search.trim().toLowerCase()
-        if (!s) return options
-        return options.filter((o) => ('label' in o ? o.label.toLowerCase().includes(s) : true))
+        // Por palavras, igual à busca do servidor: "stora 276" acha "Stora Enzo Bobina 276".
+        const palavras = search.trim().toLowerCase().split(/\s+/).filter(Boolean)
+        if (!palavras.length) return options
+        return options.filter((o) => {
+          if (!('label' in o)) return true
+          const l = o.label.toLowerCase()
+          return palavras.every((p) => l.includes(p))
+        })
       }}
       error={error}
       disabled={disabled}
