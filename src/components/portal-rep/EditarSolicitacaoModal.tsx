@@ -8,7 +8,7 @@ import { Alert, Button, Group, Modal, Stack, Switch, Text, TextInput, Textarea }
 import { useMediaQuery } from '@mantine/hooks'
 import { notifications } from '@mantine/notifications'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import EntregasFracionadas, { LINHA_VAZIA, entregasValidas, type EntregaLinha } from './EntregasFracionadas'
+import EntregasFracionadas, { LINHA_VAZIA, entregasValidas, type EntregaLinha, type ModoProgramacao } from './EntregasFracionadas'
 import { portalRepApi } from '@/data/hooks/portal-rep-app/portal-rep-api'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -58,13 +58,19 @@ export default function EditarSolicitacaoModal({
   // Na repetição o produto não muda: só impressão, quantidade e entrega.
   const repeticao = String(solicitacao.tipoPedido || '').toUpperCase() === 'REPETICAO'
   const camposVisiveis = repeticao ? CAMPOS_TEXTO.filter((c) => ['quantidade', 'numeroCompraCliente', 'tiragensTexto', 'variacoesArte'].includes(c.chave)) : CAMPOS_TEXTO
+  const listaBase = (Array.isArray(solicitacao.entregasProgramadas) ? solicitacao.entregasProgramadas : []) as Array<{ data: string; quantidade: number; porMes?: boolean; variacao?: unknown }>
+  /** Programação por variação (grade da família): só o Comercial altera, para não perder as variações. */
+  const porVariacao = listaBase.some((e) => !!e.variacao)
+  const modoBase: ModoProgramacao = listaBase.length && listaBase.every((e) => e.porMes) ? 'MES' : 'DATA'
   const entregasBase = useMemo<EntregaLinha[]>(
-    () => (Array.isArray(solicitacao.entregasProgramadas) && solicitacao.entregasProgramadas.length
-      ? solicitacao.entregasProgramadas.map((e: { data: string; quantidade: number }) => ({ data: String(e.data).slice(0, 10), quantidade: Number(e.quantidade) }))
+    () => (listaBase.length
+      ? listaBase.map((e) => ({ data: String(e.data).slice(0, modoBase === 'MES' ? 7 : 10), quantidade: Number(e.quantidade) }))
       : [{ ...LINHA_VAZIA }]),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [solicitacao],
   )
   const [entregas, setEntregas] = useState<EntregaLinha[]>(entregasBase)
+  const [modoEntrega, setModoEntrega] = useState<ModoProgramacao>(modoBase)
 
   useEffect(() => { if (aberto) { setV(base); setMesmoEnd(baseMesmoEnd); setEntregas(entregasBase); setErro(null) } }, [aberto, base, baseMesmoEnd, entregasBase])
 
@@ -109,9 +115,9 @@ export default function EditarSolicitacaoModal({
         corpo[k] = v[k].trim() === '' ? null : v[k].trim()
       }
     }
-    if (fracionada) {
-      const novas = entregasValidas(entregas)
-      const antigas = entregasValidas(entregasBase)
+    if (fracionada && !porVariacao) {
+      const novas = entregasValidas(entregas, modoEntrega)
+      const antigas = entregasValidas(entregasBase, modoBase)
       if (novas.length === 0) { setErro('Informe ao menos uma data e quantidade de entrega.'); return }
       if (JSON.stringify(novas) !== JSON.stringify(antigas)) corpo.entregasProgramadas = novas
       delete corpo.dataEntrega
@@ -145,8 +151,13 @@ export default function EditarSolicitacaoModal({
               onChange={(e) => set(c.chave, e.currentTarget.value)} />
           ),
         )}
-        {fracionada ? (
-          <EntregasFracionadas value={entregas} onChange={setEntregas} quantidadeTotal={Number(solicitacao.quantidade) || null} />
+        {fracionada && porVariacao ? (
+          <Alert color="gray" variant="light" p="xs">
+            <Text size="xs">A entrega deste pedido está programada por variação. Para mudar, fale com o Comercial pela conversa do orçamento.</Text>
+          </Alert>
+        ) : fracionada ? (
+          <EntregasFracionadas value={entregas} onChange={setEntregas} quantidadeTotal={Number(solicitacao.quantidade) || null}
+            modo={modoEntrega} onModoChange={setModoEntrega} />
         ) : (
           <TextInput label="Data de entrega desejada" type="date" value={v.dataEntrega} onChange={(e) => set('dataEntrega', e.currentTarget.value)} />
         )}

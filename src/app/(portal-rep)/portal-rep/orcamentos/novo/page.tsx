@@ -17,7 +17,10 @@ import { usePortalRepClientes, useConsultarCnpj, useCriarCliente } from '@/data/
 import { useCriarSolicitacao } from '@/data/hooks/portal-rep-app/usePortalRepOrcamentos'
 import { CidadeAutocomplete } from '@/components/portal-rep/CidadeAutocomplete'
 import { portalRepApi } from '@/data/hooks/portal-rep-app/portal-rep-api'
-import EntregasFracionadas, { LINHA_VAZIA, entregasValidas, type EntregaLinha } from '@/components/portal-rep/EntregasFracionadas'
+import EntregasFracionadas, { LINHA_VAZIA, entregasValidas, type EntregaLinha, type ModoProgramacao } from '@/components/portal-rep/EntregasFracionadas'
+import GradeVariacoes, {
+  gradeVazia, gradeParaEntregas, totalGrade, pendenciasGrade, type GradeEstado,
+} from '@/components/portal-rep/GradeVariacoes'
 import ExplicacaoArte from '@/components/portal-rep/ExplicacaoArte'
 import { useGravadorAudio } from '@/components/comercial/useGravadorAudio'
 import {
@@ -86,6 +89,25 @@ function usePedidosDoProduto(produtoId: string | null, clienteId: string | null)
     staleTime: 60 * 1000,
   })
 }
+
+// Produtos já vendidos ao cliente (histórico) e famílias de variações dele.
+interface FamiliaDoCliente {
+  id: string; nome: string; vezes: number; ultimaData: string | null
+  itens: Array<{ sigla: string; descricao: string; ultimaQuantidade: number | null }>
+}
+interface ProdutoVendido {
+  sigla: string; descricao: string; produtoId: string | null; vezes: number
+  ultimaData: string | null; ultimaQuantidade: number | null
+}
+function useProdutosDoCliente(clienteId: string | null, ativo: boolean) {
+  return useQuery<{ familias: FamiliaDoCliente[]; produtos: ProdutoVendido[] }>({
+    queryKey: ['portal-rep-catalogo-produtos-do-cliente', clienteId],
+    enabled: ativo && !!clienteId,
+    queryFn: async () => (await portalRepApi.get('/catalogo/produtos-do-cliente', { params: { clienteId } })).data,
+    staleTime: 60 * 1000,
+  })
+}
+const fmtData = (d: string | null) => (d ? new Date(d).toLocaleDateString('pt-BR', { month: '2-digit', year: 'numeric' }) : '')
 
 const MAX_ANEXOS = 5
 const EXT_IMAGEM = /\.(jpe?g|png|gif|webp|bmp|tiff?|heic|heif|avif|ico)$/i
@@ -311,6 +333,10 @@ export default function NovaSolicitacaoPage() {
   const [alteracaoImpressao, setAlteracaoImpressao] = useState('')
   const [explicacaoArte, setExplicacaoArte] = useState('')
   const [entregas, setEntregas] = useState<EntregaLinha[]>([{ ...LINHA_VAZIA }])
+  const [modoEntrega, setModoEntrega] = useState<ModoProgramacao>('DATA')
+  // Repetição: 'P:<produtoId>' (pedido no Vizor), 'H:<sigla>' (vendido antes) ou 'F:<familiaId>' (família).
+  const [selecaoRep, setSelecaoRep] = useState<string | null>(null)
+  const [grade, setGrade] = useState<GradeEstado>({ modo: 'MES', colunas: [''], qtd: {} })
   const gravadorArte = useGravadorAudio()
   const [tipoEmbalagem, setTipoEmbalagem] = useState<string | null>(null)
   const [tiragensTexto, setTiragensTexto] = useState('')
@@ -338,7 +364,7 @@ export default function NovaSolicitacaoPage() {
   const setW = (k: keyof typeof w, v: string | boolean) => setWega((s) => ({ ...s, [k]: v }))
 
   const repeticao = tipoPedido === 'REPETICAO'
-  const entregasOk = entregasValidas(entregas)
+  const entregasOk = entregasValidas(entregas, modoEntrega)
   // Nova arte (pedido novo) ou alteração (arte/faca ou impressão na repetição): pede a explicação.
   const pedeExplicacaoArte = tipoPedido === 'NOVO' || solicitaAlteracao || (repeticao && alteraImpressao)
   const { data: meusProdutos, isLoading: carregandoProdutos } = useMeusProdutos(clienteId, repeticao)
@@ -347,7 +373,51 @@ export default function NovaSolicitacaoPage() {
   const [pedidoOrigemChave, setPedidoOrigemChave] = useState<string | null>(null)
   const [acabamentosRep, setAcabamentosRep] = useState<Array<{ acabamentoId: string | null; nome: string }>>([])
   const origemSemDados = !!pedidoOrigemChave && !pedidosOrigem.find((p) => p.chave === pedidoOrigemChave)?.dados
-  const semProdutosParaRepetir = repeticao && !!clienteId && !carregandoProdutos && (meusProdutos ?? []).length === 0
+  const { data: doCliente, isLoading: carregandoDoCliente } = useProdutosDoCliente(clienteId, repeticao)
+  const familiaSel = selecaoRep?.startsWith('F:') ? (doCliente?.familias ?? []).find((f) => f.id === selecaoRep.slice(2)) ?? null : null
+  const vendidoSel = selecaoRep?.startsWith('H:') ? (doCliente?.produtos ?? []).find((h) => h.sigla === selecaoRep.slice(2)) ?? null : null
+  /** Repetição do histórico (família ou produto vendido sem pedido no Vizor): o Comercial puxa o cálculo. */
+  const repeticaoHistorico = repeticao && (!!familiaSel || (!!vendidoSel && !vendidoSel.produtoId))
+  const semProdutosParaRepetir = repeticao && !!clienteId && !carregandoProdutos && !carregandoDoCliente &&
+    (meusProdutos ?? []).length === 0 && (doCliente?.familias ?? []).length === 0 && (doCliente?.produtos ?? []).length === 0
+  const idsMeusProdutos = new Set((meusProdutos ?? []).map((p) => p.id))
+  const opcoesRepeticao = [
+    ...((doCliente?.familias ?? []).length ? [{
+      group: 'Famílias com variações',
+      items: (doCliente?.familias ?? []).map((f) => ({
+        value: `F:${f.id}`, label: `${f.nome} (${f.itens.length} variações${f.ultimaData ? `, último ${fmtData(f.ultimaData)}` : ''})`,
+      })),
+    }] : []),
+    ...((meusProdutos ?? []).length ? [{
+      group: 'Pedidos no Vizor',
+      items: (meusProdutos ?? []).map((p) => ({ value: `P:${p.id}`, label: `${p.codigo} - ${p.nome}` })),
+    }] : []),
+    ...((doCliente?.produtos ?? []).filter((h) => !h.produtoId || !idsMeusProdutos.has(h.produtoId)).length ? [{
+      group: 'Produtos já vendidos',
+      items: (doCliente?.produtos ?? []).filter((h) => !h.produtoId || !idsMeusProdutos.has(h.produtoId)).map((h) => ({
+        value: `H:${h.sigla}`,
+        label: `${h.sigla} - ${h.descricao}${h.ultimaData ? ` (último ${fmtData(h.ultimaData)}${h.ultimaQuantidade ? `, ${h.ultimaQuantidade.toLocaleString('pt-BR')} un` : ''})` : ''}`,
+      })),
+    }] : []),
+  ]
+  function escolherRepeticao(v: string | null) {
+    setSelecaoRep(v); setPedidoOrigemChave(null); setAcabamentosRep([])
+    if (!v) { setProdutoId(null); return }
+    const id = v.slice(2)
+    if (v.startsWith('P:')) {
+      setProdutoId(id)
+      const p = (meusProdutos ?? []).find((x) => x.id === id)
+      if (p) setW('produtoNome', p.nome)
+    } else if (v.startsWith('H:')) {
+      const h = (doCliente?.produtos ?? []).find((x) => x.sigla === id)
+      setProdutoId(h?.produtoId ?? null)
+      if (h) setW('produtoNome', h.descricao)
+    } else {
+      setProdutoId(null)
+      const f = (doCliente?.familias ?? []).find((x) => x.id === id)
+      if (f) { setW('produtoNome', f.nome); setGrade(gradeVazia(f.itens, 'MES')) }
+    }
+  }
 
   // Preenche o formulário com os dados do pedido escolhido (tudo é mantido na repetição).
   /** UF e cidade de origem seguem o cadastro do cliente (o representante ainda pode ajustar). */
@@ -427,11 +497,13 @@ export default function NovaSolicitacaoPage() {
   }
 
   // Tiragens: lista (a primeira é a quantidade principal).
-  const tiragensValidas = tiragensTexto
+  const tiragensDigitadas = tiragensTexto
     .split(/[,;]/)
     .map((s) => Number(s.replace(/\D/g, '')))
     .filter((n) => Number.isFinite(n) && n > 0)
     .slice(0, 6)
+  // Família com variações: a quantidade é o total da grade.
+  const tiragensValidas = familiaSel ? (totalGrade(grade) > 0 ? [totalGrade(grade)] : []) : tiragensDigitadas
   // Quantidade total = soma das tiragens; a programação de entrega fracionada precisa fechar exatamente nela.
   const quantidadeTotal = tiragensValidas.reduce((s, n) => s + n, 0)
   const somaEntregas = entregasOk.reduce((s, e) => s + e.quantidade, 0)
@@ -441,32 +513,33 @@ export default function NovaSolicitacaoPage() {
   const cidadeInformada = !!w.cidade.trim()
   const formValido =
     !!clienteId && !!tipoEmbalagem && tiragensValidas.length > 0 && cidadeInformada && !!w.mercado.trim() &&
-    (!repeticao || (!!produtoId && !!pedidoOrigemChave)) &&
+    (!repeticao || repeticaoHistorico || (!!produtoId && !!pedidoOrigemChave)) &&
     (entregaMesmoEndereco || !!w.entregaEndereco.trim()) &&
-    (w.tipoEntrega !== 'FRACIONADA' || (entregasOk.length > 0 && entregaFechaTotal)) &&
+    (familiaSel ? pendenciasGrade(grade).length === 0 : (w.tipoEntrega !== 'FRACIONADA' || (entregasOk.length > 0 && entregaFechaTotal))) &&
     !!w.quemEnviaProposta &&
-    (camadasPreenchidas || (repeticao && origemSemDados))
+    (camadasPreenchidas || (repeticao && (origemSemDados || repeticaoHistorico)))
 
   // Lista do que ainda falta, para o representante saber por que o botão está desabilitado.
   const pendencias: string[] = []
   if (!clienteId) pendencias.push('Cliente')
-  if (repeticao && !produtoId) pendencias.push('Produto a repetir')
-  if (repeticao && !!produtoId && !pedidoOrigemChave) pendencias.push('Pedido a repetir')
+  if (repeticao && !produtoId && !repeticaoHistorico) pendencias.push('Produto a repetir')
+  if (repeticao && !!produtoId && !pedidoOrigemChave && !repeticaoHistorico) pendencias.push('Pedido a repetir')
   if (!tipoEmbalagem) pendencias.push('Tipo de embalagem')
   if (tiragensValidas.length === 0) pendencias.push('Quantidade (tiragens)')
-  if (!(camadasPreenchidas || (repeticao && origemSemDados))) pendencias.push('Matéria-prima (cartão)')
+  if (!(camadasPreenchidas || (repeticao && (origemSemDados || repeticaoHistorico)))) pendencias.push('Matéria-prima (cartão)')
   if (!w.mercado.trim()) pendencias.push('Mercado atuante')
   if (!cidadeInformada) pendencias.push(w.ufOrigem ? 'Cidade de origem' : 'UF e cidade de origem')
-  if (w.tipoEntrega === 'FRACIONADA' && entregasOk.length === 0) pendencias.push('Datas e quantidades da entrega fracionada')
+  if (familiaSel) pendencias.push(...pendenciasGrade(grade))
+  else if (w.tipoEntrega === 'FRACIONADA' && entregasOk.length === 0) pendencias.push('Datas e quantidades da entrega fracionada')
   else if (w.tipoEntrega === 'FRACIONADA' && !entregaFechaTotal) pendencias.push(`Soma das entregas (${somaEntregas.toLocaleString('pt-BR')}) deve ser igual à quantidade total (${quantidadeTotal.toLocaleString('pt-BR')})`)
   if (!entregaMesmoEndereco && !w.entregaEndereco.trim()) pendencias.push('Endereço de entrega')
   if (!w.quemEnviaProposta) pendencias.push('Quem enviará o orçamento ao cliente')
   // Situação de cada etapa (só para o indicador visual; a validação é a de cima).
   const secaoCliente = !!clienteId
   const secaoProduto = !!tipoEmbalagem && !!w.mercado.trim() && tiragensValidas.length > 0 &&
-    (camadasPreenchidas || (repeticao && origemSemDados)) && (!repeticao || (!!produtoId && !!pedidoOrigemChave))
+    (camadasPreenchidas || (repeticao && (origemSemDados || repeticaoHistorico))) && (!repeticao || repeticaoHistorico || (!!produtoId && !!pedidoOrigemChave))
   const secaoEntrega = cidadeInformada && !!w.quemEnviaProposta &&
-    (entregaMesmoEndereco || !!w.entregaEndereco.trim()) && (w.tipoEntrega !== 'FRACIONADA' || (entregasOk.length > 0 && entregaFechaTotal))
+    (entregaMesmoEndereco || !!w.entregaEndereco.trim()) && (familiaSel ? pendenciasGrade(grade).length === 0 : (w.tipoEntrega !== 'FRACIONADA' || (entregasOk.length > 0 && entregaFechaTotal)))
   const secaoAnexos = pdfs.length > 0 || !!explicacaoArte.trim() || !!gravadorArte.audio || !!w.anexo1Url.trim() || !!w.anexo2Url.trim() || !!w.discriminacao.trim()
   const etapasObrigatorias = [true, secaoCliente, secaoProduto, secaoEntrega]
   const progresso = Math.round((etapasObrigatorias.filter(Boolean).length / etapasObrigatorias.length) * 100)
@@ -499,7 +572,13 @@ export default function NovaSolicitacaoPage() {
               acabamentosSelecionados: acabamentosEnviar.map((a) => ({ ...(a.acabamentoId ? { acabamentoId: a.acabamentoId } : {}), nome: a.nome, ...(a.detalhe?.trim() ? { detalhe: a.detalhe.trim() } : {}) })),
             }
           : {}),
-        ...(observacoes.trim() ? { observacoes: observacoes.trim() } : {}),
+        ...(() => {
+          const ref = familiaSel
+            ? `Repetição da família ${familiaSel.nome} (Siglas: ${familiaSel.itens.map((i) => i.sigla).join(', ')})`
+            : vendidoSel && !vendidoSel.produtoId ? `Repetição do produto ${vendidoSel.sigla} - ${vendidoSel.descricao}` : ''
+          const obs = [ref, observacoes.trim()].filter(Boolean).join('\n')
+          return obs ? { observacoes: obs } : {}
+        })(),
         tipoPedido,
         exigeAmostra: mostruario,
         solicitaAlteracao,
@@ -512,10 +591,12 @@ export default function NovaSolicitacaoPage() {
         ...(w.ufOrigem ? { ufOrigem: w.ufOrigem } : {}),
         cidade: w.cidade.trim(),
         ...(w.produtoNome.trim() ? { produtoNome: w.produtoNome.trim() } : {}),
-        tipoEntrega: w.tipoEntrega,
+        tipoEntrega: familiaSel ? 'FRACIONADA' : w.tipoEntrega,
         ...(w.numeroCompraCliente.trim() ? { numeroCompraCliente: w.numeroCompraCliente.trim() } : {}),
-        ...(w.tipoEntrega === 'FRACIONADA' ? { entregasProgramadas: entregasOk } : {}),
-        ...(w.tipoEntrega !== 'FRACIONADA' && w.dataEntrega ? { dataEntrega: w.dataEntrega } : {}),
+        ...(familiaSel
+          ? { entregasProgramadas: gradeParaEntregas(grade, familiaSel.itens) }
+          : w.tipoEntrega === 'FRACIONADA' ? { entregasProgramadas: entregasOk } : {}),
+        ...(!familiaSel && w.tipoEntrega !== 'FRACIONADA' && w.dataEntrega ? { dataEntrega: w.dataEntrega } : {}),
         entregaMesmoEndereco,
         ...(!entregaMesmoEndereco ? { entregaEndereco: w.entregaEndereco.trim() } : {}),
         quemEnviaProposta: 'REPRESENTANTE' as const,
@@ -610,7 +691,7 @@ export default function NovaSolicitacaoPage() {
                 <OpcaoTipo key={o.value} ativo={tipoPedido === o.value} icone={o.icone} titulo={o.titulo} descricao={o.descricao}
                   onClick={() => {
                     setTipoPedido(o.value as typeof tipoPedido)
-                    if (o.value !== 'REPETICAO') { setProdutoId(null); setAlteraImpressao(false); setPedidoOrigemChave(null); setAcabamentosRep([]) }
+                    if (o.value !== 'REPETICAO') { setSelecaoRep(null); setProdutoId(null); setAlteraImpressao(false); setPedidoOrigemChave(null); setAcabamentosRep([]) }
                   }} />
               ))}
             </SimpleGrid>
@@ -643,7 +724,7 @@ export default function NovaSolicitacaoPage() {
               data={clienteOptions}
               value={clienteId}
               onChange={(v) => {
-                setClienteId(v); setProdutoId(null); setPedidoOrigemChave(null); setAcabamentosRep([])
+                setClienteId(v); setProdutoId(null); setPedidoOrigemChave(null); setAcabamentosRep([]); setSelecaoRep(null)
                   preencherOrigemDoCliente((clientes ?? []).find((c) => c.id === v))
                 // Prazo padrão = o mais usado pelo cliente (só quando ainda não há prazo escolhido).
                 if (v && !w.prazoPagamentoId) {
@@ -708,21 +789,26 @@ export default function NovaSolicitacaoPage() {
               {repeticao && !semProdutosParaRepetir && (
                 <Select
                   label="Produto a repetir"
-                  placeholder={!clienteId ? 'Selecione o cliente primeiro' : carregandoProdutos ? 'Carregando...' : 'Selecione um produto já fabricado'}
-                  description="Itens dos seus pedidos concluídos para este cliente."
-                  data={(meusProdutos ?? []).map((p) => ({ value: p.id, label: `${p.codigo} - ${p.nome}` }))}
-                  value={produtoId}
-                  onChange={(v) => {
-                    setProdutoId(v)
-                    setPedidoOrigemChave(null)
-                    setAcabamentosRep([])
-                    const p = (meusProdutos ?? []).find((x) => x.id === v)
-                    if (p) setW('produtoNome', p.nome)
-                  }}
-                  searchable clearable withAsterisk
-                  disabled={!clienteId || carregandoProdutos}
+                  placeholder={!clienteId ? 'Selecione o cliente primeiro' : (carregandoProdutos || carregandoDoCliente) ? 'Carregando...' : 'Selecione um produto já vendido a este cliente'}
+                  description="Famílias com variações, pedidos feitos no Vizor e produtos já vendidos a este cliente."
+                  data={opcoesRepeticao}
+                  value={selecaoRep}
+                  onChange={escolherRepeticao}
+                  searchable clearable withAsterisk limit={300}
+                  disabled={!clienteId || carregandoProdutos || carregandoDoCliente}
                   nothingFoundMessage="Nenhum produto encontrado para este cliente"
                 />
+              )}
+
+              {repeticaoHistorico && (
+                <Alert color="blue" variant="light">
+                  Repetição pelo histórico: o Comercial puxa a especificação do último cálculo deste produto.
+                  Informe a quantidade e a entrega{familiaSel ? ' de cada variação na grade abaixo' : ''}.
+                </Alert>
+              )}
+
+              {familiaSel && (
+                <GradeVariacoes variacoes={familiaSel.itens} value={grade} onChange={setGrade} />
               )}
 
               {repeticao && produtoId && (
@@ -786,7 +872,7 @@ export default function NovaSolicitacaoPage() {
               <Autocomplete label="Mercado atuante" withAsterisk placeholder="Ex.: Alimentício, Cosméticos"
                 data={SUG_MERCADO} value={w.mercado} onChange={(v) => setW('mercado', v)} />
               {/* Tiragens (mais de uma) */}
-              <Group align="flex-start" grow wrap="nowrap">
+              {!familiaSel && <Group align="flex-start" grow wrap="nowrap">
                 <TextInput style={{ flex: 2 }}
                 label="Quantidade (tiragens)"
                 withAsterisk
@@ -797,7 +883,7 @@ export default function NovaSolicitacaoPage() {
               />
                 <NumberInput label="Quantidade total" description="Soma das tiragens" readOnly hideControls
                   thousandSeparator="." decimalSeparator="," value={quantidadeTotal || ''} style={{ flex: 1 }} />
-              </Group>
+              </Group>}
 
               {repeticao ? (
                 <>
@@ -956,14 +1042,17 @@ export default function NovaSolicitacaoPage() {
               <SimpleGrid cols={{ base: 1, sm: 2 }}>
                 <div>
                   <Text size="sm" mb={4}>Entrega</Text>
-                  <SegmentedControl fullWidth value={w.tipoEntrega} onChange={(v) => setW('tipoEntrega', v)}
+                  <SegmentedControl fullWidth disabled={!!familiaSel} value={familiaSel ? 'FRACIONADA' : w.tipoEntrega} onChange={(v) => setW('tipoEntrega', v)}
                     data={[{ label: 'Única', value: 'UNICA' }, { label: 'Fracionada', value: 'FRACIONADA' }]} />
                 </div>
               </SimpleGrid>
               <TextInput label="Nº da compra do cliente" description="Número do pedido de compra emitido pelo cliente (opcional)" maxLength={60}
                 value={w.numeroCompraCliente} onChange={(e) => setW('numeroCompraCliente', e.currentTarget.value)} />
-              {w.tipoEntrega === 'FRACIONADA' ? (
-                <EntregasFracionadas value={entregas} onChange={setEntregas} quantidadeTotal={quantidadeTotal || null} />
+              {familiaSel ? (
+                <Alert color="blue" variant="light">A programação de entrega deste pedido está na grade de variações (etapa 3).</Alert>
+              ) : w.tipoEntrega === 'FRACIONADA' ? (
+                <EntregasFracionadas value={entregas} onChange={setEntregas} quantidadeTotal={quantidadeTotal || null}
+                  modo={modoEntrega} onModoChange={setModoEntrega} />
               ) : (
                 <TextInput type="date" label="Data de entrega" description="Quando o cliente precisa receber"
                   min={new Date(Date.now() - 3 * 3600 * 1000).toISOString().slice(0, 10)}
