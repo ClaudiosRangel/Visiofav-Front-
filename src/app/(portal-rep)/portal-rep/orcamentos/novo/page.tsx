@@ -19,7 +19,7 @@ import { CidadeAutocomplete } from '@/components/portal-rep/CidadeAutocomplete'
 import { portalRepApi } from '@/data/hooks/portal-rep-app/portal-rep-api'
 import EntregasFracionadas, { LINHA_VAZIA, entregasValidas, type EntregaLinha, type ModoProgramacao } from '@/components/portal-rep/EntregasFracionadas'
 import GradeVariacoes, {
-  gradeVazia, gradeParaEntregas, totalGrade, pendenciasGrade, type GradeEstado,
+  gradeVazia, gradeParaEntregas, totalGrade, pendenciasGrade, novaVariacao, type GradeEstado, type VariacaoFamilia,
 } from '@/components/portal-rep/GradeVariacoes'
 import ExplicacaoArte from '@/components/portal-rep/ExplicacaoArte'
 import { useGravadorAudio } from '@/components/comercial/useGravadorAudio'
@@ -337,6 +337,17 @@ export default function NovaSolicitacaoPage() {
   // Repetição: 'P:<produtoId>' (pedido no Vizor), 'H:<sigla>' (vendido antes) ou 'F:<familiaId>' (família).
   const [selecaoRep, setSelecaoRep] = useState<string | null>(null)
   const [grade, setGrade] = useState<GradeEstado>({ modo: 'MES', colunas: [''], qtd: {} })
+  // Pedido Novo com variações (cores, sabores, versões) digitadas pelo representante.
+  const [novoComVariacoes, setNovoComVariacoes] = useState(false)
+  const [variacoesNovas, setVariacoesNovas] = useState<VariacaoFamilia[]>([])
+  function ligarVariacoesNovo(ligar: boolean) {
+    setNovoComVariacoes(ligar)
+    if (ligar) {
+      const iniciais = [novaVariacao(), novaVariacao()]
+      setVariacoesNovas(iniciais)
+      setGrade(gradeVazia(iniciais, 'MES'))
+    }
+  }
   const gravadorArte = useGravadorAudio()
   const [tipoEmbalagem, setTipoEmbalagem] = useState<string | null>(null)
   const [tiragensTexto, setTiragensTexto] = useState('')
@@ -378,6 +389,10 @@ export default function NovaSolicitacaoPage() {
   const vendidoSel = selecaoRep?.startsWith('H:') ? (doCliente?.produtos ?? []).find((h) => h.sigla === selecaoRep.slice(2)) ?? null : null
   /** Repetição do histórico (família ou produto vendido sem pedido no Vizor): o Comercial puxa o cálculo. */
   const repeticaoHistorico = repeticao && (!!familiaSel || (!!vendidoSel && !vendidoSel.produtoId))
+  /** Variações da grade: as da família (repetição) ou as digitadas (pedido Novo). Null = sem grade. */
+  const variacoesGrade: VariacaoFamilia[] | null = familiaSel
+    ? familiaSel.itens
+    : !repeticao && novoComVariacoes ? variacoesNovas : null
   const semProdutosParaRepetir = repeticao && !!clienteId && !carregandoProdutos && !carregandoDoCliente &&
     (meusProdutos ?? []).length === 0 && (doCliente?.familias ?? []).length === 0 && (doCliente?.produtos ?? []).length === 0
   const idsMeusProdutos = new Set((meusProdutos ?? []).map((p) => p.id))
@@ -503,7 +518,7 @@ export default function NovaSolicitacaoPage() {
     .filter((n) => Number.isFinite(n) && n > 0)
     .slice(0, 6)
   // Família com variações: a quantidade é o total da grade.
-  const tiragensValidas = familiaSel ? (totalGrade(grade) > 0 ? [totalGrade(grade)] : []) : tiragensDigitadas
+  const tiragensValidas = variacoesGrade ? (totalGrade(grade) > 0 ? [totalGrade(grade)] : []) : tiragensDigitadas
   // Quantidade total = soma das tiragens; a programação de entrega fracionada precisa fechar exatamente nela.
   const quantidadeTotal = tiragensValidas.reduce((s, n) => s + n, 0)
   const somaEntregas = entregasOk.reduce((s, e) => s + e.quantidade, 0)
@@ -515,7 +530,7 @@ export default function NovaSolicitacaoPage() {
     !!clienteId && !!tipoEmbalagem && tiragensValidas.length > 0 && cidadeInformada && !!w.mercado.trim() &&
     (!repeticao || repeticaoHistorico || (!!produtoId && !!pedidoOrigemChave)) &&
     (entregaMesmoEndereco || !!w.entregaEndereco.trim()) &&
-    (familiaSel ? pendenciasGrade(grade).length === 0 : (w.tipoEntrega !== 'FRACIONADA' || (entregasOk.length > 0 && entregaFechaTotal))) &&
+    (variacoesGrade ? pendenciasGrade(grade, variacoesGrade).length === 0 : (w.tipoEntrega !== 'FRACIONADA' || (entregasOk.length > 0 && entregaFechaTotal))) &&
     !!w.quemEnviaProposta &&
     (camadasPreenchidas || (repeticao && (origemSemDados || repeticaoHistorico)))
 
@@ -529,7 +544,7 @@ export default function NovaSolicitacaoPage() {
   if (!(camadasPreenchidas || (repeticao && (origemSemDados || repeticaoHistorico)))) pendencias.push('Matéria-prima (cartão)')
   if (!w.mercado.trim()) pendencias.push('Mercado atuante')
   if (!cidadeInformada) pendencias.push(w.ufOrigem ? 'Cidade de origem' : 'UF e cidade de origem')
-  if (familiaSel) pendencias.push(...pendenciasGrade(grade))
+  if (variacoesGrade) pendencias.push(...pendenciasGrade(grade, variacoesGrade))
   else if (w.tipoEntrega === 'FRACIONADA' && entregasOk.length === 0) pendencias.push('Datas e quantidades da entrega fracionada')
   else if (w.tipoEntrega === 'FRACIONADA' && !entregaFechaTotal) pendencias.push(`Soma das entregas (${somaEntregas.toLocaleString('pt-BR')}) deve ser igual à quantidade total (${quantidadeTotal.toLocaleString('pt-BR')})`)
   if (!entregaMesmoEndereco && !w.entregaEndereco.trim()) pendencias.push('Endereço de entrega')
@@ -539,7 +554,7 @@ export default function NovaSolicitacaoPage() {
   const secaoProduto = !!tipoEmbalagem && !!w.mercado.trim() && tiragensValidas.length > 0 &&
     (camadasPreenchidas || (repeticao && (origemSemDados || repeticaoHistorico))) && (!repeticao || repeticaoHistorico || (!!produtoId && !!pedidoOrigemChave))
   const secaoEntrega = cidadeInformada && !!w.quemEnviaProposta &&
-    (entregaMesmoEndereco || !!w.entregaEndereco.trim()) && (familiaSel ? pendenciasGrade(grade).length === 0 : (w.tipoEntrega !== 'FRACIONADA' || (entregasOk.length > 0 && entregaFechaTotal)))
+    (entregaMesmoEndereco || !!w.entregaEndereco.trim()) && (variacoesGrade ? pendenciasGrade(grade, variacoesGrade).length === 0 : (w.tipoEntrega !== 'FRACIONADA' || (entregasOk.length > 0 && entregaFechaTotal)))
   const secaoAnexos = pdfs.length > 0 || !!explicacaoArte.trim() || !!gravadorArte.audio || !!w.anexo1Url.trim() || !!w.anexo2Url.trim() || !!w.discriminacao.trim()
   const etapasObrigatorias = [true, secaoCliente, secaoProduto, secaoEntrega]
   const progresso = Math.round((etapasObrigatorias.filter(Boolean).length / etapasObrigatorias.length) * 100)
@@ -575,7 +590,8 @@ export default function NovaSolicitacaoPage() {
         ...(() => {
           const ref = familiaSel
             ? `Repetição da família ${familiaSel.nome} (Siglas: ${familiaSel.itens.map((i) => i.sigla).join(', ')})`
-            : vendidoSel && !vendidoSel.produtoId ? `Repetição do produto ${vendidoSel.sigla} - ${vendidoSel.descricao}` : ''
+            : vendidoSel && !vendidoSel.produtoId ? `Repetição do produto ${vendidoSel.sigla} - ${vendidoSel.descricao}`
+            : variacoesGrade ? `Produto novo com variações: ${variacoesGrade.map((v) => v.descricao.trim()).filter(Boolean).join(', ')}` : ''
           const obs = [ref, observacoes.trim()].filter(Boolean).join('\n')
           return obs ? { observacoes: obs } : {}
         })(),
@@ -591,12 +607,12 @@ export default function NovaSolicitacaoPage() {
         ...(w.ufOrigem ? { ufOrigem: w.ufOrigem } : {}),
         cidade: w.cidade.trim(),
         ...(w.produtoNome.trim() ? { produtoNome: w.produtoNome.trim() } : {}),
-        tipoEntrega: familiaSel ? 'FRACIONADA' : w.tipoEntrega,
+        tipoEntrega: variacoesGrade ? 'FRACIONADA' : w.tipoEntrega,
         ...(w.numeroCompraCliente.trim() ? { numeroCompraCliente: w.numeroCompraCliente.trim() } : {}),
-        ...(familiaSel
-          ? { entregasProgramadas: gradeParaEntregas(grade, familiaSel.itens) }
+        ...(variacoesGrade
+          ? { entregasProgramadas: gradeParaEntregas(grade, variacoesGrade) }
           : w.tipoEntrega === 'FRACIONADA' ? { entregasProgramadas: entregasOk } : {}),
-        ...(!familiaSel && w.tipoEntrega !== 'FRACIONADA' && w.dataEntrega ? { dataEntrega: w.dataEntrega } : {}),
+        ...(!variacoesGrade && w.tipoEntrega !== 'FRACIONADA' && w.dataEntrega ? { dataEntrega: w.dataEntrega } : {}),
         entregaMesmoEndereco,
         ...(!entregaMesmoEndereco ? { entregaEndereco: w.entregaEndereco.trim() } : {}),
         quemEnviaProposta: 'REPRESENTANTE' as const,
@@ -691,6 +707,7 @@ export default function NovaSolicitacaoPage() {
                 <OpcaoTipo key={o.value} ativo={tipoPedido === o.value} icone={o.icone} titulo={o.titulo} descricao={o.descricao}
                   onClick={() => {
                     setTipoPedido(o.value as typeof tipoPedido)
+                    if (o.value === 'REPETICAO') setNovoComVariacoes(false)
                     if (o.value !== 'REPETICAO') { setSelecaoRep(null); setProdutoId(null); setAlteraImpressao(false); setPedidoOrigemChave(null); setAcabamentosRep([]) }
                   }} />
               ))}
@@ -783,7 +800,7 @@ export default function NovaSolicitacaoPage() {
             <Stack gap="sm">
               {semProdutosParaRepetir && (
                 <Alert color="orange" variant="light" title="Nada para repetir ainda">
-                  Ainda não existe pedido concluído para repetir deste cliente. Faça um pedido do tipo Novo.
+                  Este cliente ainda não tem produtos no histórico nem pedidos concluídos. Faça um pedido do tipo Novo.
                 </Alert>
               )}
               {repeticao && !semProdutosParaRepetir && (
@@ -809,6 +826,18 @@ export default function NovaSolicitacaoPage() {
 
               {familiaSel && (
                 <GradeVariacoes variacoes={familiaSel.itens} value={grade} onChange={setGrade} />
+              )}
+
+              {!repeticao && (
+                <Switch
+                  label="Este produto tem variações (cores, sabores, versões)"
+                  description="Informe cada variação e a quantidade dela em cada entrega."
+                  checked={novoComVariacoes}
+                  onChange={(e) => ligarVariacoesNovo(e.currentTarget.checked)}
+                />
+              )}
+              {!repeticao && novoComVariacoes && (
+                <GradeVariacoes variacoes={variacoesNovas} value={grade} onChange={setGrade} onVariacoesChange={setVariacoesNovas} />
               )}
 
               {repeticao && produtoId && (
@@ -872,7 +901,7 @@ export default function NovaSolicitacaoPage() {
               <Autocomplete label="Mercado atuante" withAsterisk placeholder="Ex.: Alimentício, Cosméticos"
                 data={SUG_MERCADO} value={w.mercado} onChange={(v) => setW('mercado', v)} />
               {/* Tiragens (mais de uma) */}
-              {!familiaSel && <Group align="flex-start" grow wrap="nowrap">
+              {!variacoesGrade && <Group align="flex-start" grow wrap="nowrap">
                 <TextInput style={{ flex: 2 }}
                 label="Quantidade (tiragens)"
                 withAsterisk
@@ -1042,13 +1071,13 @@ export default function NovaSolicitacaoPage() {
               <SimpleGrid cols={{ base: 1, sm: 2 }}>
                 <div>
                   <Text size="sm" mb={4}>Entrega</Text>
-                  <SegmentedControl fullWidth disabled={!!familiaSel} value={familiaSel ? 'FRACIONADA' : w.tipoEntrega} onChange={(v) => setW('tipoEntrega', v)}
+                  <SegmentedControl fullWidth disabled={!!variacoesGrade} value={variacoesGrade ? 'FRACIONADA' : w.tipoEntrega} onChange={(v) => setW('tipoEntrega', v)}
                     data={[{ label: 'Única', value: 'UNICA' }, { label: 'Fracionada', value: 'FRACIONADA' }]} />
                 </div>
               </SimpleGrid>
               <TextInput label="Nº da compra do cliente" description="Número do pedido de compra emitido pelo cliente (opcional)" maxLength={60}
                 value={w.numeroCompraCliente} onChange={(e) => setW('numeroCompraCliente', e.currentTarget.value)} />
-              {familiaSel ? (
+              {variacoesGrade ? (
                 <Alert color="blue" variant="light">A programação de entrega deste pedido está na grade de variações (etapa 3).</Alert>
               ) : w.tipoEntrega === 'FRACIONADA' ? (
                 <EntregasFracionadas value={entregas} onChange={setEntregas} quantidadeTotal={quantidadeTotal || null}

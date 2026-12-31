@@ -4,13 +4,22 @@
  * uma coluna por entrega (data ou mês). O representante informa a quantidade de cada variação em
  * cada entrega; a soma vira a quantidade total do pedido.
  */
-import { ActionIcon, Button, Group, NumberInput, ScrollArea, Stack, Table, Text } from '@mantine/core'
+import { ActionIcon, Button, Group, NumberInput, ScrollArea, Stack, Table, Text, TextInput } from '@mantine/core'
 import { IconPlus, IconTrash, IconCopy } from '@tabler/icons-react'
 import {
   CampoDataOuMes, SeletorModoProgramacao, dataValida, type EntregaApi, type ModoProgramacao,
 } from './EntregasFracionadas'
 
 export interface VariacaoFamilia { sigla: string; descricao: string; ultimaQuantidade?: number | null }
+
+/** Prefixo da chave de variação digitada no pedido Novo (ainda sem Sigla). */
+export const PREFIXO_NOVA = 'nova-'
+let seqNova = 0
+export function novaVariacao(descricao = ''): VariacaoFamilia {
+  seqNova += 1
+  return { sigla: `${PREFIXO_NOVA}${Date.now().toString(36)}-${seqNova}`, descricao }
+}
+const ehNova = (v: VariacaoFamilia) => v.sigla.startsWith(PREFIXO_NOVA)
 
 export interface GradeEstado {
   modo: ModoProgramacao
@@ -33,7 +42,12 @@ export function gradeParaEntregas(g: GradeEstado, variacoes: VariacaoFamilia[]):
     if (!dataValida(data, g.modo)) return
     for (const v of variacoes) {
       const q = num(g.qtd[v.sigla]?.[c])
-      if (q > 0) out.push({ data, quantidade: q, ...(g.modo === 'MES' ? { porMes: true } : {}), variacao: { sigla: v.sigla, descricao: v.descricao } })
+      if (q > 0) {
+        out.push({
+          data, quantidade: q, ...(g.modo === 'MES' ? { porMes: true } : {}),
+          variacao: { sigla: ehNova(v) ? '' : v.sigla, descricao: v.descricao.trim() },
+        })
+      }
     }
   })
   return out
@@ -44,8 +58,13 @@ export function totalGrade(g: GradeEstado): number {
 }
 
 /** O que falta para a grade valer (vazio = ok). */
-export function pendenciasGrade(g: GradeEstado): string[] {
+export function pendenciasGrade(g: GradeEstado, variacoes: VariacaoFamilia[] = []): string[] {
   const p: string[] = []
+  if (variacoes.some((v) => ehNova(v) && !v.descricao.trim() && num((g.qtd[v.sigla] ?? []).reduce<number>((a, q) => a + num(q), 0)) > 0)) {
+    p.push('Nome de cada variação')
+  }
+  const nomes = variacoes.filter(ehNova).map((v) => v.descricao.trim().toUpperCase()).filter(Boolean)
+  if (new Set(nomes).size !== nomes.length) p.push('Variações com nomes repetidos')
   const preenchidas = g.colunas.map((_, c) => Object.values(g.qtd).some((l) => num(l[c]) > 0))
   if (!preenchidas.some(Boolean)) p.push('Quantidade de pelo menos uma variação')
   if (g.colunas.some((d, c) => preenchidas[c] && !dataValida(d, g.modo))) {
@@ -55,8 +74,25 @@ export function pendenciasGrade(g: GradeEstado): string[] {
 }
 
 export default function GradeVariacoes({
-  variacoes, value, onChange,
-}: { variacoes: VariacaoFamilia[]; value: GradeEstado; onChange: (g: GradeEstado) => void }) {
+  variacoes, value, onChange, onVariacoesChange,
+}: {
+  variacoes: VariacaoFamilia[]
+  value: GradeEstado
+  onChange: (g: GradeEstado) => void
+  /** Informado = o representante digita, inclui e remove variações (pedido Novo). */
+  onVariacoesChange?: (v: VariacaoFamilia[]) => void
+}) {
+  const editavel = !!onVariacoesChange
+  const incluirVariacao = () => {
+    const nv = novaVariacao()
+    onVariacoesChange?.([...variacoes, nv])
+    onChange({ ...value, qtd: { ...value.qtd, [nv.sigla]: value.colunas.map(() => '') } })
+  }
+  const removerVariacao = (sigla: string) => {
+    onVariacoesChange?.(variacoes.filter((v) => v.sigla !== sigla))
+    const { [sigla]: _removida, ...resto } = value.qtd
+    onChange({ ...value, qtd: resto })
+  }
   const fmt = (n: number) => n.toLocaleString('pt-BR')
   const setQtd = (sigla: string, c: number, q: number | '') =>
     onChange({ ...value, qtd: { ...value.qtd, [sigla]: value.colunas.map((_, i) => (i === c ? q : value.qtd[sigla]?.[i] ?? '')) } })
@@ -82,7 +118,11 @@ export default function GradeVariacoes({
       <Group justify="space-between" align="flex-end">
         <div>
           <Text size="sm" fw={600}>Quantidade por variação <span style={{ color: 'var(--mantine-color-red-6)' }}>*</span></Text>
-          <Text size="xs" c="dimmed">Uma coluna por entrega. Deixe em branco a variação que não vai neste pedido.</Text>
+          <Text size="xs" c="dimmed">
+            {editavel
+              ? 'Digite o nome de cada variação (cor, sabor, versão). Uma coluna por entrega.'
+              : 'Uma coluna por entrega. Deixe em branco a variação que não vai neste pedido.'}
+          </Text>
         </div>
         <SeletorModoProgramacao value={value.modo} onChange={(m) => onChange({
           ...value, modo: m,
@@ -114,10 +154,24 @@ export default function GradeVariacoes({
             {variacoes.map((v) => (
               <Table.Tr key={v.sigla}>
                 <Table.Td>
-                  <Text size="sm" lh={1.2}>{v.descricao}</Text>
-                  <Text size="xs" c="dimmed">
-                    Sigla {v.sigla}{v.ultimaQuantidade ? ` · último pedido ${fmt(v.ultimaQuantidade)}` : ''}
-                  </Text>
+                  {editavel && ehNova(v) ? (
+                    <Group gap={4} wrap="nowrap">
+                      <TextInput size="xs" placeholder="Ex.: Lavanda" maxLength={200} style={{ flex: 1 }}
+                        aria-label="Nome da variação" value={v.descricao}
+                        onChange={(e) => onVariacoesChange?.(variacoes.map((x) => (x.sigla === v.sigla ? { ...x, descricao: e.currentTarget.value } : x)))} />
+                      <ActionIcon variant="subtle" color="red" size="sm" aria-label="Remover variação"
+                        disabled={variacoes.length <= 1} onClick={() => removerVariacao(v.sigla)}>
+                        <IconTrash size={14} />
+                      </ActionIcon>
+                    </Group>
+                  ) : (
+                    <>
+                      <Text size="sm" lh={1.2}>{v.descricao}</Text>
+                      <Text size="xs" c="dimmed">
+                        Sigla {v.sigla}{v.ultimaQuantidade ? ` · último pedido ${fmt(v.ultimaQuantidade)}` : ''}
+                      </Text>
+                    </>
+                  )}
                 </Table.Td>
                 {value.colunas.map((_, c) => (
                   <Table.Td key={c}>
@@ -141,6 +195,11 @@ export default function GradeVariacoes({
         </Table>
       </ScrollArea>
       <Group gap="xs">
+        {editavel && (
+          <Button size="xs" variant="light" leftSection={<IconPlus size={14} />} disabled={variacoes.length >= 40} onClick={incluirVariacao}>
+            Adicionar variação
+          </Button>
+        )}
         <Button size="xs" variant="light" leftSection={<IconPlus size={14} />} disabled={value.colunas.length >= 6} onClick={addColuna}>
           {value.modo === 'MES' ? 'Adicionar mês' : 'Adicionar data'}
         </Button>
