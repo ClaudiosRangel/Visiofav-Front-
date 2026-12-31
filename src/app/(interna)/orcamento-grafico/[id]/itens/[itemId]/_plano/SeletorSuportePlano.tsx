@@ -146,8 +146,10 @@ export default function SeletorSuportePlano({
     const t = debounced.trim()
     setCarregando(true)
     const base = { tipo: 'PAPEL', comPreco: 'true', limit: 100, ...(t.length >= 2 ? { busca: t } : {}) }
+    // Todas as famílias do tipo de plano numa consulta só (antes eram só as 20 primeiras, e famílias como
+    // "Stora Enzo Bobina" ficavam de fora mesmo sendo permitidas).
     const pedidos = restringe
-      ? familias.slice(0, 20).map((suporteId) => api.get('/orcamento-grafico/precos-mp', { params: { ...base, suporteId } }))
+      ? [api.get('/orcamento-grafico/precos-mp', { params: { ...base, suporteIds: familias.join(',') } })]
       : [api.get('/orcamento-grafico/precos-mp', { params: base })]
     // Com restrição e busca digitada, traz também os papéis de qualquer família (grupo "Outros papéis").
     const pedidoOutros = restringe && t.length >= 2 ? api.get('/orcamento-grafico/precos-mp', { params: base }) : null
