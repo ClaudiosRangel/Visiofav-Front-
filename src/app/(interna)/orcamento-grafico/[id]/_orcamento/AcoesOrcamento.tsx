@@ -24,6 +24,7 @@ import { api } from '@/lib/api'
 import MenuPropostaComercial from '@/components/comercial/MenuPropostaComercial'
 import PedidoOrigemDrawer from '@/components/comercial/PedidoOrigemDrawer'
 import TransformarEmPropostaBotao from '@/components/comercial/TransformarEmPropostaBotao'
+import { usePedidoFluxo } from '@/components/comercial/usePedidoFluxo'
 
 import AmostrasModal from '../AmostrasModal'
 import PreviewFichaMaster from './PreviewFichaMaster'
@@ -58,6 +59,9 @@ export default function AcoesOrcamento({ orcamento, onRecarregar, onLocalizarCal
   const carregar = onRecarregar
 
   const [actionLoading, setActionLoading] = useState(false)
+  // Pedido no fluxo: enquanto a etapa é do Orçamento, enviar/aprovar a proposta é do Comercial (depois de concluir).
+  const fluxo = usePedidoFluxo({ orcamentoId: id })
+  const naEtapaOrcamento = !!fluxo.ctx && !fluxo.ctx.concluido && fluxo.ctx.etapaAtual === 'ORCAMENTO'
 
   const [recusaModalOpen, setRecusaModalOpen] = useState(false)
   const [motivoRecusa, setMotivoRecusa] = useState('')
@@ -217,12 +221,12 @@ export default function AcoesOrcamento({ orcamento, onRecarregar, onLocalizarCal
         </Menu.Dropdown>
       </Menu>
 
-      {orcamento.status === 'RASCUNHO' && (
+      {orcamento.status === 'RASCUNHO' && !naEtapaOrcamento && (
         <Button leftSection={<IconSend size={16} />} onClick={handleEnviar} loading={actionLoading}>
           Enviar Proposta
         </Button>
       )}
-      {orcamento.status === 'ENVIADO' && (
+      {orcamento.status === 'ENVIADO' && !naEtapaOrcamento && (
         <>
           <Button color="red" variant="outline" leftSection={<IconX size={16} />} onClick={() => setRecusaModalOpen(true)} disabled={actionLoading}>
             Recusar

@@ -53,6 +53,8 @@ interface PedidoProposta {
   conferenciaInvalidada?: boolean
   podeSolicitarConferencia?: boolean
   liberadoPcpEm?: string | null
+  /** Situação comercial em palavras do dia a dia (calculada no servidor). */
+  situacaoComercial?: { codigo: string; rotulo: string; cor: string } | null
   preImpressaoVerificadaEm?: string | null
 }
 
@@ -424,20 +426,16 @@ export default function PedidosPropostasPage() {
                   <Table.Td>
                     {p.statusMacro ? (
                       <Group gap={4} wrap="nowrap">
-                        <StatusMacroBadge
-                          statusMacro={p.statusMacro}
-                          resumo={preImp[p.id]}
-                          onAbrirPreImpressao={() => router.push(`/orcamento-grafico/pre-impressao?pedido=${p.id}`)}
-                        />
-                        {p.conferenciaCalculo === 'EM_CONFERENCIA' && (
-                          <Tooltip label={p.conferenciaInvalidada ? 'O orçamento mudou depois de conferido: conferir de novo' : 'Aguardando o orçamentista conferir o cálculo'}>
-                            <Badge variant="light" color="yellow">em conferência</Badge>
+                        {p.situacaoComercial && p.situacaoComercial.codigo !== 'EM_PRE_IMPRESSAO' ? (
+                          <Tooltip label={p.conferenciaInvalidada ? 'O orçamento mudou depois de conferido: conferir de novo' : p.situacaoComercial.rotulo}>
+                            <Badge variant="light" color={p.situacaoComercial.cor}>{p.situacaoComercial.rotulo}</Badge>
                           </Tooltip>
-                        )}
-                        {p.conferenciaCalculo === 'CONCLUIDA' && (
-                          <Tooltip label="Cálculo conferido: o pedido pode ser efetivado">
-                            <Badge variant="light" color="green">conferido</Badge>
-                          </Tooltip>
+                        ) : (
+                          <StatusMacroBadge
+                            statusMacro={p.statusMacro}
+                            resumo={preImp[p.id]}
+                            onAbrirPreImpressao={() => router.push(`/orcamento-grafico/pre-impressao?pedido=${p.id}`)}
+                          />
                         )}
                         {p.classificacaoAConfirmar && (
                           <Tooltip label="Classificação a confirmar pelo comercial">
@@ -557,7 +555,7 @@ export default function PedidosPropostasPage() {
                               Registrar aceite do cliente
                             </Menu.Item>
                           )}
-                          {!['ACEITO', 'PERDIDO', 'CANCELADO'].includes(p.estado) && (
+                          {!['ACEITO', 'PERDIDO', 'CANCELADO'].includes(p.estado) && !p.liberadoPcpEm && (
                             <>
                               <Menu.Divider />
                               <Menu.Item color="orange" leftSection={<IconThumbDown size={15} />}

@@ -38,7 +38,17 @@ interface OrcamentoGrafico {
   /** Pedido/Proposta de origem (quando o orçamento nasceu de um). */
   pedidoNumero?: number | null
   pedidoOrigem?: string | null // REPRESENTANTE | VENDEDOR | INTERNA
+  /** Conferência do cálculo pedida pelo Comercial (EM_CONFERENCIA) ou feita (CONFERIDO). */
+  conferenciaCalculoStatus?: string | null
+  conferenciaSolicitadaEm?: string | null
   criadoEm: string
+}
+
+/** Selo da conferência do cálculo (o orçamentista vê o que precisa conferir). */
+function SeloConferencia({ orc }: { orc: OrcamentoGrafico }) {
+  if (orc.conferenciaCalculoStatus === 'EM_CONFERENCIA') return <Badge size="xs" color="orange" variant="filled">Conferir cálculo</Badge>
+  if (orc.conferenciaCalculoStatus === 'CONFERIDO') return <Badge size="xs" color="green" variant="light">Cálculo conferido</Badge>
+  return null
 }
 
 const ORIGEM_PEDIDO_LABEL: Record<string, string> = { REPRESENTANTE: 'Representante', VENDEDOR: 'Vendedor', INTERNA: 'Venda interna' }
@@ -154,6 +164,8 @@ export default function OrcamentosGraficoPage() {
   // ── Grids do Comercial ──
   const [aOrcar, setAOrcar] = useState<OrcamentoGrafico[]>([])
   const [emAndamento, setEmAndamento] = useState<OrcamentoGrafico[]>([])
+  const [aConferir, setAConferir] = useState<OrcamentoGrafico[]>([])
+  const [conferenciaFiltro, setConferenciaFiltro] = useState<string | null>(null)
   const [loadingGrids, setLoadingGrids] = useState(true)
   const [acaoLoading, setAcaoLoading] = useState<string | null>(null)
 
@@ -177,6 +189,7 @@ export default function OrcamentosGraficoPage() {
       if (statusFiltro) params.status = statusFiltro
       if (dataInicio) params.dataInicio = dataInicio.toISOString()
       if (dataFim) params.dataFim = dataFim.toISOString()
+      if (conferenciaFiltro === 'A_CONFERIR') params.etapa = 'A_CONFERIR'
 
       const res = await api.get('/orcamento-grafico', { params })
       const result: PaginatedResponse = res.data
@@ -192,21 +205,24 @@ export default function OrcamentosGraficoPage() {
     } finally {
       setLoading(false)
     }
-  }, [page, busca, statusFiltro, dataInicio, dataFim])
+  }, [page, busca, statusFiltro, dataInicio, dataFim, conferenciaFiltro])
 
   // Carrega os dois grids do funil (entrada + em andamento).
   const carregarGrids = useCallback(async () => {
     setLoadingGrids(true)
     try {
-      const [r1, r2] = await Promise.all([
+      const [r1, r2, r3] = await Promise.all([
         api.get('/orcamento-grafico', { params: { etapa: 'A_ORCAR', limit: 100 } }),
         api.get('/orcamento-grafico', { params: { etapa: 'EM_ANDAMENTO', limit: 100 } }),
+        api.get('/orcamento-grafico', { params: { etapa: 'A_CONFERIR', limit: 100 } }),
       ])
       setAOrcar(r1.data?.data || [])
       setEmAndamento(r2.data?.data || [])
+      setAConferir(r3.data?.data || [])
     } catch {
       setAOrcar([])
       setEmAndamento([])
+      setAConferir([])
     } finally {
       setLoadingGrids(false)
     }
@@ -214,7 +230,7 @@ export default function OrcamentosGraficoPage() {
 
   useEffect(() => { carregar() }, [carregar])
   useEffect(() => { carregarGrids() }, [carregarGrids])
-  useEffect(() => { setPage(1) }, [busca, statusFiltro, dataInicio, dataFim])
+  useEffect(() => { setPage(1) }, [busca, statusFiltro, dataInicio, dataFim, conferenciaFiltro])
 
   function recarregarTudo() {
     carregar()
@@ -413,6 +429,56 @@ export default function OrcamentosGraficoPage() {
         )}
       </Paper>
 
+      {/* ── A conferir: o Comercial pediu a conferência do cálculo (cliente já aprovou) ── */}
+      <Paper withBorder p="md" style={aConferir.length ? { borderColor: 'var(--mantine-color-orange-5)' } : undefined}>
+        <Group justify="space-between" mb="xs">
+          <Group gap="xs">
+            <Text fw={700}>A conferir (cálculo)</Text>
+            <Badge color="orange" variant={aConferir.length ? 'filled' : 'light'}>{aConferir.length}</Badge>
+          </Group>
+          <Text size="xs" c="dimmed">Aprovados pelo cliente: o Comercial pediu a conferência do cálculo. Abra e confirme com o PIN.</Text>
+        </Group>
+        {loadingGrids ? (
+          <Center py="md"><Loader size="sm" /></Center>
+        ) : aConferir.length === 0 ? (
+          <Text c="dimmed" size="sm" py="sm">Nenhum cálculo aguardando conferência.</Text>
+        ) : (
+          <ScrollArea>
+            <Table striped highlightOnHover>
+              <Table.Thead>
+                <Table.Tr>
+                  <Table.Th>Nº</Table.Th>
+                  <Table.Th>Pedido/Proposta</Table.Th>
+                  <Table.Th>Cliente</Table.Th>
+                  <Table.Th>Produto</Table.Th>
+                  <Table.Th ta="right">Preço</Table.Th>
+                  <Table.Th>Pedido em</Table.Th>
+                  <Table.Th>Ações</Table.Th>
+                </Table.Tr>
+              </Table.Thead>
+              <Table.Tbody>
+                {aConferir.map((orc) => (
+                  <Table.Tr key={orc.id}>
+                    <Table.Td fw={600}>{orc.numero}</Table.Td>
+                    <Table.Td><CelulaPedido orc={orc} /></Table.Td>
+                    <Table.Td>{orc.clienteNome || '—'}</Table.Td>
+                    <Table.Td><CelulaProduto orc={orc} /></Table.Td>
+                    <Table.Td ta="right">{formatCurrency(orc.precoVenda)}</Table.Td>
+                    <Table.Td>{orc.conferenciaSolicitadaEm ? new Date(orc.conferenciaSolicitadaEm).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '—'}</Table.Td>
+                    <Table.Td>
+                      <Button size="compact-sm" color="orange" leftSection={<IconExternalLink size={15} />}
+                        onClick={() => router.push(`/orcamento-grafico/${orc.id}`)}>
+                        Conferir
+                      </Button>
+                    </Table.Td>
+                  </Table.Tr>
+                ))}
+              </Table.Tbody>
+            </Table>
+          </ScrollArea>
+        )}
+      </Paper>
+
       {/* ── GRID 2 — Em andamento (orçamentos sendo calculados/validados) ── */}
       <Paper withBorder p="md">
         <Group justify="space-between" mb="xs">
@@ -465,7 +531,15 @@ export default function OrcamentosGraficoPage() {
                           </Button>
                         </Tooltip>
 
-                        {orc.etapaCalculo === 'EM_CALCULO' && (
+                        {orc.etapaCalculo === 'EM_CALCULO' && orc.pedidoNumero != null && (
+                          <Tooltip label="Abra o orçamento e use Concluir Orçamento: ele valida o cálculo e passa o pedido para o Comercial.">
+                            <Button size="compact-sm" color="indigo" variant="light" leftSection={<IconExternalLink size={15} />}
+                              onClick={() => router.push(`/orcamento-grafico/${orc.id}`)}>
+                              Concluir no orçamento
+                            </Button>
+                          </Tooltip>
+                        )}
+                        {orc.etapaCalculo === 'EM_CALCULO' && orc.pedidoNumero == null && (
                           <Button size="compact-sm" color="orange" leftSection={<IconFileText size={15} />}
                             loading={acaoLoading === orc.id}
                             onClick={() => enviarValidacao(orc)}>
@@ -535,6 +609,14 @@ export default function OrcamentosGraficoPage() {
               clearable
               w={160}
             />
+            <Select
+              placeholder="Conferência"
+              data={[{ value: 'A_CONFERIR', label: 'A conferir (cálculo)' }]}
+              value={conferenciaFiltro}
+              onChange={setConferenciaFiltro}
+              clearable
+              w={190}
+            />
             <DatePickerInput placeholder="Data início" value={dataInicio} onChange={setDataInicio} clearable w={150} valueFormat="DD/MM/YYYY" />
             <DatePickerInput placeholder="Data fim" value={dataFim} onChange={setDataFim} clearable w={150} valueFormat="DD/MM/YYYY" />
           </Group>
@@ -578,7 +660,7 @@ export default function OrcamentosGraficoPage() {
                     <Table.Td><CelulaProduto orc={orc} /></Table.Td>
                     <Table.Td ta="right">{orc.quantidade?.toLocaleString('pt-BR') || '—'}</Table.Td>
                     <Table.Td ta="right">{formatCurrency(orc.precoVenda)}</Table.Td>
-                    <Table.Td><StatusBadge status={orc.status} /></Table.Td>
+                    <Table.Td><Group gap={4} wrap="nowrap"><StatusBadge status={orc.status} /><SeloConferencia orc={orc} /></Group></Table.Td>
                     <Table.Td><EtapaBadge etapa={orc.etapaCalculo} /></Table.Td>
                     <Table.Td>{formatDate(orc.criadoEm)}</Table.Td>
                   </Table.Tr>

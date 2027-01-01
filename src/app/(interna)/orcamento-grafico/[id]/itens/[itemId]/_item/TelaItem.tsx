@@ -656,7 +656,8 @@ export default function TelaItem({ orcamentoId, itemId, linhaProdutoIdNovo = nul
     setPlanoGaveta(null)
     if (planoInicial && idItemAtual) router.replace(`/orcamento-grafico/${orcamentoId}/itens/${idItemAtual}`)
   }
-  const podeEditar = orcamento.status === 'RASCUNHO'
+  // Orçamento de produção (cópia da OP) também é editável; o orçamento aprovado continua intocado.
+  const podeEditar = orcamento.status === 'RASCUNHO' || orcamento.status === 'PRODUCAO'
   const estrutura = layout?.estrutura ?? null
   const ocupado = salvando || calculando
   const doForm = leituraCalculada(formFinal ?? form)

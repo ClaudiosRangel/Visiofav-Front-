@@ -10,7 +10,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import {
   Title, Stack, Group, Paper, Text, Badge, Button, Loader, Center, Timeline,
-  Select, Textarea, Modal, Tooltip, Alert, Tabs, Menu, ActionIcon, Stepper,
+  Select, Textarea, Modal, Tooltip, Alert, Tabs, Menu, ActionIcon,
 } from '@mantine/core'
 import PedidoPropostaForm from '../PedidoPropostaForm'
 import PreImpressaoCard from '@/components/comercial/PreImpressaoCard'
@@ -72,23 +72,6 @@ const ORCAMENTO_STATUS_LABEL: Record<string, { label: string; color: string }> =
   APROVADO: { label: 'Aprovado', color: 'teal' },
   CONVERTIDO: { label: 'Convertido em pedido', color: 'green' },
   RECUSADO: { label: 'Recusado', color: 'red' },
-}
-
-/** Fases exibidas na barra, em ordem. APROVADO conta como Aprovação concluída. */
-const FASES: { macro: string; label: string }[] = [
-  { macro: 'RECEBIDO', label: 'Recebido' },
-  { macro: 'EM_PRE_IMPRESSAO', label: 'Pré-impressão' },
-  { macro: 'EM_ORCAMENTO', label: 'Orçamento' },
-  { macro: 'EM_APROVACAO', label: 'Aprovação' },
-  { macro: 'EM_PRODUCAO', label: 'Produção' },
-]
-
-function indiceFase(macro?: string): number {
-  if (!macro) return 0
-  if (macro === 'APROVADO') return 4
-  if (macro === 'FATURADO') return FASES.length
-  const i = FASES.findIndex((f) => f.macro === macro)
-  return i < 0 ? 0 : i
 }
 
 function fmtTempo(min?: number | null): string {
@@ -248,7 +231,6 @@ async function efetivarPedido() {
   const macro = situacao?.statusMacro
   const macroCfg = macro ? STATUS_MACRO_CONFIG[macro] : null
   const encerrado = macro === 'PERDIDO' || macro === 'CANCELADO'
-  const faseAtual = indiceFase(macro)
   const podeConferir = !!pedido?.podeConferirCalculo && !!pedido?.orcamentoGraficoId
   const avancos = (transicoes?.avanco ?? []).filter((d) => d !== 'PERDIDO' && d !== 'CANCELADO')
   const podePerdido = transicoes?.avanco.includes('PERDIDO')
@@ -266,7 +248,9 @@ async function efetivarPedido() {
             Voltar
           </Button>
           <Title order={3}>Pedido / Proposta nº {pedido?.numero ?? '—'}</Title>
-          {macroCfg && <Badge color={macroCfg.color} size="lg">{macroCfg.label}</Badge>}
+          {pedido?.situacaoComercial
+            ? <Badge color={pedido.situacaoComercial.cor} size="lg">{pedido.situacaoComercial.rotulo}</Badge>
+            : macroCfg && <Badge color={macroCfg.color} size="lg">{macroCfg.label}</Badge>}
           {pedido?.origem === 'REPRESENTANTE' && <Badge variant="light" color="grape">Representante</Badge>}
           {pedido?.tipoPedidoDerivado && (
             <Badge variant="light" color="gray">{TIPO_DERIVADO_LABEL[pedido.tipoPedidoDerivado] || pedido.tipoPedidoDerivado}</Badge>
@@ -275,10 +259,9 @@ async function efetivarPedido() {
           {pedido?.tipoPedidoDivergente && <Badge variant="light" color="orange">tipo divergente</Badge>}
           {situacao && situacao.rodada > 1 && <Badge variant="light" color="orange">{situacao.rodada}ª rodada</Badge>}
           {pedido && !pedido.preImpressaoVerificadaEm && <Badge color="yellow" variant="light" size="lg">Pré-impressão a verificar</Badge>}
-          {pedido?.conferenciaCalculo === 'EM_CONFERENCIA' && (
-            <Badge color="yellow" variant="light" size="lg">{pedido.conferenciaInvalidada ? 'Conferência de cálculo a refazer' : 'Em conferência de cálculo'}</Badge>
+          {pedido?.conferenciaCalculo === 'EM_CONFERENCIA' && pedido.conferenciaInvalidada && (
+            <Badge color="yellow" variant="light" size="lg">Conferência de cálculo a refazer</Badge>
           )}
-          {pedido?.conferenciaCalculo === 'CONCLUIDA' && <Badge color="green" variant="light" size="lg">Conferência de cálculo concluída</Badge>}
         </Group>
         <Group gap="xs">
           {pedido?.origem === 'REPRESENTANTE' && <BotaoChatDocumento origem={{ tipo: 'pedido', id }} soIcone />}
@@ -325,7 +308,7 @@ async function efetivarPedido() {
             </Button>
           )}
           {pedido?.orcamentoGraficoId && <MenuPropostaComercial orcamentoId={pedido.orcamentoGraficoId} rotulo="Proposta" />}
-          {!encerrado && (avancos.length > 0 || podePerdido || podeCancelar || temRetorno) && (
+          {!encerrado && !pedido?.liberadoPcpEm && !pedidoVenda && (avancos.length > 0 || podePerdido || podeCancelar || temRetorno) && (
             <Menu position="bottom-end" withinPortal>
               <Menu.Target>
                 <ActionIcon variant="default" size="lg" aria-label="Mais ações" loading={acao}><IconDots size={18} /></ActionIcon>
@@ -366,23 +349,10 @@ async function efetivarPedido() {
           </Group>
         </Paper>
       )}
-      {temStatusFiel && !encerrado && (
-        <Paper p="md" withBorder radius="md">
-          <Stepper active={faseAtual} size="sm" allowNextStepsSelect={false}>
-            {FASES.map((f, i) => (
-              <Stepper.Step
-                key={f.macro}
-                label={f.label}
-                description={i === faseAtual && comQuem ? `Com: ${comQuem}${tempo ? ` · ${tempo}` : ''}` : undefined}
-              />
-            ))}
-          </Stepper>
-          {situacao && (
-            <Text size="xs" c="dimmed" mt="sm">
-              Situação: {SITUACAO_LABEL[situacao.situacaoInterna] || situacao.situacaoInterna}
-            </Text>
-          )}
-        </Paper>
+      {situacao && !encerrado && (
+        <Text size="xs" c="dimmed">
+          Com: {comQuem ?? '—'}{tempo ? ` · há ${tempo}` : ''}
+        </Text>
       )}
 
       {encerrado && (

@@ -301,7 +301,7 @@ function OrcamentoDetalheConteudo() {
     }
   }, [searchParams, loading, orcamento, router, id])
 
-  const podeEditarItens = orcamento?.status === 'RASCUNHO'
+  const podeEditarItens = orcamento?.status === 'RASCUNHO' || orcamento?.status === 'PRODUCAO'
 
   const avisarSoRascunho = (acao: string) =>
     notifications.show({ title: 'Ação indisponível', message: `${acao} só é possível com o orçamento em rascunho.`, color: 'orange' })

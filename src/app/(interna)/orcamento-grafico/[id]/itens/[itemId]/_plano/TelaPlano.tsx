@@ -361,7 +361,7 @@ export default function TelaPlano({
     )
   }
 
-  const podeEditar = orcamento.status === 'RASCUNHO'
+  const podeEditar = orcamento.status === 'RASCUNHO' || orcamento.status === 'PRODUCAO'
   const travado = !podeEditar || gravando
   const opcoesTipo = tiposPermitidos.map((t) => ({ value: t.id, label: t.nome }))
   if (estado.tipoPlanoId && !opcoesTipo.some((o) => o.value === estado.tipoPlanoId)) {

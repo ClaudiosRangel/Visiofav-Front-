@@ -9,7 +9,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   Title, Stack, Group, Paper, Text, Badge, Button, Loader, Center, Progress,
-  Modal, Textarea, Tooltip, TextInput, Image, FileButton, NumberInput, Select, SimpleGrid,
+  Modal, Textarea, Tooltip, TextInput, Image, FileButton, NumberInput, Select, SimpleGrid, SegmentedControl,
 } from '@mantine/core'
 import {
   IconRefresh, IconLayoutColumns, IconPlayerPlay, IconCheck, IconArrowBackUp,
@@ -67,6 +67,27 @@ interface ResumoPedido {
   etapaCalculo?: string | null
   notasRepresentante?: Array<{ rotulo: string; texto: string }>
   preImpressaoVerificada?: boolean
+  preImpressaoVerificadaEm?: string | null
+  iniciado?: boolean
+  statusMacro?: string | null
+}
+
+/** Abas da lista: as duas primeiras dividem a fila de trabalho; Conferidos e Todos consultam o servidor. */
+type AbaPre = 'A_EXECUTAR' | 'EM_ANDAMENTO' | 'CONFERIDOS' | 'TODOS'
+const ABAS_PRE: { value: AbaPre; label: string }[] = [
+  { value: 'A_EXECUTAR', label: 'A executar' },
+  { value: 'EM_ANDAMENTO', label: 'Em andamento' },
+  { value: 'CONFERIDOS', label: 'Conferidos' },
+  { value: 'TODOS', label: 'Todos' },
+]
+function visaoDaAba(aba: AbaPre): 'ATIVOS' | 'CONFERIDOS' | 'TODOS' {
+  return aba === 'CONFERIDOS' ? 'CONFERIDOS' : aba === 'TODOS' ? 'TODOS' : 'ATIVOS'
+}
+/** Fila de trabalho: sem o ok e sem nenhuma etapa começada = a executar; o resto da fila = em andamento. */
+function filtrarPorAba(lista: ResumoPedido[], aba: AbaPre): ResumoPedido[] {
+  if (aba === 'A_EXECUTAR') return lista.filter((p) => !p.preImpressaoVerificada && !p.iniciado)
+  if (aba === 'EM_ANDAMENTO') return lista.filter((p) => p.preImpressaoVerificada || p.iniciado)
+  return lista
 }
 
 interface EtapaView {
@@ -102,6 +123,8 @@ function fmtTempo(min: number | null): string {
 export default function PreImpressaoPage() {
   useEffect(() => { document.title = 'Pré-Impressão' }, [])
   const [lista, setLista] = useState<ResumoPedido[]>([])
+  const [aba, setAba] = useState<AbaPre>('A_EXECUTAR')
+  const listaVisivel = filtrarPorAba(lista, aba)
   const [loading, setLoading] = useState(true)
   const [aberto, setAberto] = useState<ResumoPedido | null>(null)
   const [etapas, setEtapas] = useState<EtapaView[]>([])
@@ -241,7 +264,7 @@ export default function PreImpressaoPage() {
   const carregar = useCallback(async () => {
     setLoading(true)
     try {
-      const { data } = await api.get('/orcamento-grafico/pre-impressao/pedidos')
+      const { data } = await api.get('/orcamento-grafico/pre-impressao/pedidos', { params: { visao: visaoDaAba(aba) } })
       setLista(Array.isArray(data) ? data : [])
     } catch (err: any) {
       notifications.show({ title: 'Erro', message: err?.response?.data?.message || 'Falha ao carregar', color: 'red' })
@@ -249,7 +272,7 @@ export default function PreImpressaoPage() {
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [aba])
 
   useEffect(() => { carregar() }, [carregar])
 
@@ -260,6 +283,7 @@ export default function PreImpressaoPage() {
     if (!alvo) return
     const p = lista.find((x) => x.pedidoId === alvo)
     if (p) abrirBoard(p)
+    else if (aba !== 'TODOS') setAba('TODOS') // pode estar em outra aba (ex.: já conferido)
     // se não está na lista (ex.: saiu da pré-impressão), ignora silenciosamente
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loading, lista])
@@ -317,18 +341,23 @@ export default function PreImpressaoPage() {
       <Group justify="space-between">
         <div>
           <Title order={3}>Pré-Impressão</Title>
-          <Text size="sm" c="dimmed">Pedidos em pré-impressão: Mockup → Arte → Padrão → Ficha Técnica. {lista.length} pedido(s).</Text>
+          <Text size="sm" c="dimmed">Pedidos em pré-impressão: Mockup → Arte → Padrão → Ficha Técnica. {listaVisivel.length} pedido(s).</Text>
         </div>
         <Button variant="light" leftSection={<IconRefresh size={16} />} onClick={carregar}>Atualizar</Button>
       </Group>
-
+      <SegmentedControl value={aba} onChange={(v) => setAba(v as AbaPre)} data={ABAS_PRE} style={{ alignSelf: 'flex-start' }} />
+      {aba === 'CONFERIDOS' && (
+        <Text size="xs" c="dimmed">Pedidos em que a Pré-impressão já deu o ok (os 200 mais recentes).</Text>
+      )}
       {loading ? (
         <Center py="xl"><Loader /></Center>
-      ) : lista.length === 0 ? (
-        <Paper p="xl" withBorder><Text c="dimmed" ta="center">Nenhum pedido em pré-impressão.</Text></Paper>
+      ) : listaVisivel.length === 0 ? (
+        <Paper p="xl" withBorder><Text c="dimmed" ta="center">
+          {aba === 'A_EXECUTAR' ? 'Nenhum pedido aguardando início.' : aba === 'EM_ANDAMENTO' ? 'Nenhum pedido em andamento.' : aba === 'CONFERIDOS' ? 'Nenhum pedido conferido.' : 'Nenhum pedido.'}
+        </Text></Paper>
       ) : (
         <Stack gap="sm">
-          {lista.map((p) => {
+          {listaVisivel.map((p) => {
             const pct = p.totalRelevantes > 0 ? Math.round((p.concluidas / p.totalRelevantes) * 100) : 0
             return (
               <Paper key={p.pedidoId} p="md" withBorder style={{ cursor: 'pointer' }} onClick={() => abrirBoard(p)}>
@@ -345,7 +374,9 @@ export default function PreImpressaoPage() {
                   <Group gap="md" wrap="nowrap" align="center">
                     <Badge variant="light" color="grape">{CAMINHO_LABEL[p.caminho] || p.caminho}</Badge>
                     {p.preImpressaoVerificada
-                      ? <Badge variant="light" color="green">Verificada</Badge>
+                      ? <Badge variant="light" color="green">
+                          Verificada{p.preImpressaoVerificadaEm ? ` em ${new Date(p.preImpressaoVerificadaEm).toLocaleDateString('pt-BR')}` : ''}
+                        </Badge>
                       : <Badge variant="light" color="yellow">Verificar faca e arte</Badge>}
                     <div style={{ width: 140 }}>
                       <Text size="xs" c="dimmed" ta="right">{p.concluidas}/{p.totalRelevantes} etapas · {fmtTempo(p.tempoParadoMinutos)}</Text>
