@@ -34,6 +34,9 @@ interface Dados {
   tipoColagem: string | null
   pasta?: string | null
   observacoes: string | null
+  obsImpressao?: string | null
+  obsAcabamentos?: string | null
+  obsMateriais?: string | null
 }
 interface Visao {
   item: { id: string; sequencia: number; descricao: string | null; quantidade: number; orcamentoNumero: number | null; clienteNome: string | null }
@@ -41,7 +44,11 @@ interface Visao {
   salvo: boolean
   pendencias: string[]
   avisos: string[]
-  sugestoes: { tipoOp: string | null; facaSituacao: string | null; numeroMatriz: string | null; cartaoDescricao: string | null; necessarioKg: number | null }
+  sugestoes: {
+    tipoOp: string | null; facaSituacao: string | null; numeroMatriz: string | null; cartaoDescricao: string | null; necessarioKg: number | null
+    /** De onde veio cada dado pré-preenchido. */
+    origens?: string[]
+  }
   op: { id: string; numero: number; status: string } | null
 }
 interface Saldo {
@@ -200,6 +207,12 @@ export default function DadosOpModal({
             </Alert>
           )}
           {erros.length > 0 && <Alert color="red">{erros.map((x) => <div key={x}>{x}</div>)}</Alert>}
+          {!visao.salvo && (visao.sugestoes.origens?.length ?? 0) > 0 && (
+            <Alert color="teal" title="Preenchido com o que o pedido já tem">
+              {visao.sugestoes.origens!.map((x) => <div key={x}>{x}</div>)}
+              <div>Confira e clique em Salvar ou Gerar OP.</div>
+            </Alert>
+          )}
 
           <Text fw={600} size="sm">Entrega e prioridade</Text>
           <SimpleGrid cols={{ base: 1, sm: 3 }}>
@@ -289,6 +302,20 @@ export default function DadosOpModal({
           </SimpleGrid>
           <Textarea label="Observações para a produção" autosize minRows={2} maxLength={4000} value={d.observacoes ?? ''}
             onChange={(e) => set('observacoes', e.currentTarget.value || null)} />
+
+          <Text fw={600} size="sm">Observações da folha da OP</Text>
+          <Text size="xs" c="dimmed" mt={-10}>
+            Saem impressas na OP logo abaixo de cada bloco. {jaTemOp ? 'Com a OP já gerada, basta salvar: a próxima impressão da OP já traz o texto novo.' : ''}
+          </Text>
+          <Textarea label="Obs. da impressão" autosize minRows={2} maxLength={2000} value={d.obsImpressao ?? ''}
+            placeholder="Ex.: conferir registro de cor com a prova aprovada"
+            onChange={(e) => set('obsImpressao', e.currentTarget.value || null)} />
+          <Textarea label="Obs. dos acabamentos" autosize minRows={2} maxLength={2000} value={d.obsAcabamentos ?? ''}
+            placeholder="Ex.: acondicionamento em pallet"
+            onChange={(e) => set('obsAcabamentos', e.currentTarget.value || null)} />
+          <Textarea label="Obs. dos materiais" autosize minRows={2} maxLength={2000} value={d.obsMateriais ?? ''}
+            placeholder="Ex.: usar sobra do lote anterior antes de abrir bobina nova"
+            onChange={(e) => set('obsMateriais', e.currentTarget.value || null)} />
 
           {visao.avisos.length > 0 && visao.salvo && (
             <Alert color="yellow">{visao.avisos.map((x) => <div key={x}>{x}</div>)}</Alert>
